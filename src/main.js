@@ -126,7 +126,7 @@ async function launch(){
   let rescueDroneTime=0,rescueDroneCD=0,rescueDronePose=0,rescueDroneShot=0
   let autoTurretTime=0,autoTurretCD=0,autoTurretPose=0,autoTurretShot=0,turretYaw=0
   let stealthCamoOn=false,stealthCamoPose=0,stealthCD=0,ambushReady=false
-  let priorVeronicaSuit=-1,veronicaCD=0,juggernautCD=0,breakerCD=0,barrierCD=0,lastHp=100
+  let priorVeronicaSuit=-1,veronicaCD=0,juggernautCD=0,breakerCD=0,barrierCD=0
  const heading=new V(),lateral=new V()
  const gear=equipment({scene,hero,pos,vel,eye,camera,trace,heading,notify,fx,sound,
    recharge:inc=>{power=Math.min(1,power+inc)}})
@@ -143,14 +143,14 @@ async function launch(){
    notify('Stealth ambush   /   2.2× damage',1.1)
    return 2.2
  }
- const actions=pilotActions({externalFight,externalRay:(...args)=>deckFight?.ray(...args),consumeAmbush,
+ const actions=pilotActions({externalFight,externalRay:(...args)=>deckFight?.ray(...args),consumeAmbush,wounded:()=>arena.onHurt(),
   externalTarget:(...args)=>invasion?.target(...args),scene,camera,fx,land,trace,sound,notify,alarm:scene.userData.alarm,interceptHit:stealthIntercept,
   city,hero,pos,vel,heading,lateral,eye,pressed,breakAt,debris,
   rebound:()=>flying&&!diving&&aero.spring(pos,vel,direction(yaw,0),true),
    kick:(amount,light,hold=0)=>{shake=Math.max(shake,amount);glare=Math.max(glare,light);stutter=Math.max(stutter,hold)},
   knocked:()=>{
     by('retry').firstElementChild.textContent=invasion.active?'Retry invasion':arena.active?'Retry combat sim':actions.incidents.active?'Retry patrol':'Retry encounter'
-    stealthCamoOn=ambushReady=false
+    resetSpecialty(false)
     document.body.classList.add('knocked');gear.clear();clearKeys()
     flying=false;landed=true;diving=false;vel.setScalar(0)
     if(document.pointerLockElement===canvas)document.exitPointerLock()
@@ -222,14 +222,18 @@ async function launch(){
  const direction=(a,b)=>new V(-Math.sin(a)*Math.cos(b),Math.sin(b),-Math.cos(a)*Math.cos(b))
  function eye(){return pos.clone().addScaledVector(up,1.03)}
  function notify(text,seconds=2){by('status').textContent=text;notice=seconds}
- function resetSpecialty(){
-   nanoGunTime=nanoGunCD=nanoGunShot=nanoGunPose=nanoGunRounds=0
-   nanoRocketTime=nanoRocketCD=nanoRocketShot=nanoRocketPose=0
-   crabTime=crabCD=crabShot=crabPose=0
-   dispTime=dispCD=dispPose=0;dispFired=false
-   rescueDroneTime=rescueDroneCD=rescueDronePose=rescueDroneShot=0
-   autoTurretTime=autoTurretCD=autoTurretPose=autoTurretShot=turretYaw=0
-   stealthCamoPose=stealthCD=0;stealthCamoOn=ambushReady=false
+ // Stop every running specialty weapon. Field swaps and knockouts keep the
+ // cooldowns, otherwise ejecting would make the next Veronica drop free.
+ function resetSpecialty(cooldowns=true){
+   nanoGunTime=nanoGunShot=nanoGunPose=nanoGunRounds=0
+   nanoRocketTime=nanoRocketShot=nanoRocketPose=0
+   crabTime=crabShot=crabPose=0
+   dispTime=dispPose=0;dispFired=false
+   rescueDroneTime=rescueDronePose=rescueDroneShot=0
+   autoTurretTime=autoTurretPose=autoTurretShot=turretYaw=0
+   stealthCamoPose=0;stealthCamoOn=ambushReady=false
+   if(!cooldowns)return
+   nanoGunCD=nanoRocketCD=crabCD=dispCD=rescueDroneCD=autoTurretCD=stealthCD=0
    veronicaCD=juggernautCD=breakerCD=barrierCD=0
  }
  // live=true swaps armor in the field (Stark Gantry, Veronica drop, Hall
@@ -239,7 +243,8 @@ async function launch(){
    if(mode==='home')lockSuit()
    if(!init){sound.init();sound.click();poseFlash=1}
    suit=(n+suits.length)%suits.length;kit=suits[suit]
-   resetSpecialty()
+   resetSpecialty(mode!=='play')
+   if(!kit.hulkbuster)priorVeronicaSuit=-1
    missiles.clear();rounds.clear()
    hero.setSuit(suit);bay.select(suit);fx.tint(suit?kit.color:null,kit);sound.suit(suit)
    if(mode==='play'&&hero.root.parent!==scene)scene.add(hero.root)
@@ -353,7 +358,7 @@ async function launch(){
      }
    }else turretYaw=damp(turretYaw,0,6,dt)
    // Hulkbuster Juggernaut charge: sprinting or boosting bulldozes anything close.
-   if(kit?.hulkbuster&&juggernautCD<=0&&(sprint>.6||boost>.5)&&vel.length()>9){
+   if(kit?.hulkbuster&&!actions.dead&&juggernautCD<=0&&(sprint>.6||boost>.5)&&vel.length()>9){
      const front=eye().addScaledVector(heading,1.2)
      let hit=0
      if(actions.incidents.active)hit+=actions.incidents.area(front,3.1,48*kit.damage,heading,'ram')||0
@@ -365,15 +370,15 @@ async function launch(){
  }
  function updateNanoWeapons(dt){
    updateSpecialty(dt)
+   nanoGunCD=Math.max(0,nanoGunCD-dt)
+   nanoRocketCD=Math.max(0,nanoRocketCD-dt)
+   crabCD=Math.max(0,crabCD-dt)
+   dispCD=Math.max(0,dispCD-dt)
    const nanoSuit=!!(kit?.nano||kit?.modularPod)
    if(!nanoSuit){
      nanoGunTime=nanoRocketTime=nanoGunPose=nanoRocketPose=crabTime=crabPose=dispTime=dispPose=0
      return
    }
-   nanoGunCD=Math.max(0,nanoGunCD-dt)
-   nanoRocketCD=Math.max(0,nanoRocketCD-dt)
-   crabCD=Math.max(0,crabCD-dt)
-   dispCD=Math.max(0,dispCD-dt)
    nanoGunTime=Math.max(0,nanoGunTime-dt)
    nanoRocketTime=Math.max(0,nanoRocketTime-dt)
    crabTime=Math.max(0,crabTime-dt)
@@ -515,7 +520,7 @@ async function launch(){
    stats.flush()
    projectiles.clear();missiles.clear();rounds.clear();actions.reset();gear.clear(true);clearMotion()
    power=1;lockedOut=false;shotDelay=shockCD=ruptureCD=0;rupture=null
-   resetSpecialty();lastHp=100
+   resetSpecialty()
    if(jump){
      if(invade){
        arena.clear();actions.clear();course.clear();invasion.start()
@@ -621,7 +626,7 @@ async function launch(){
  }
  function menu(){
    if(pier.riding)leaveRide()
-   visorOff()
+   visorOff();priorVeronicaSuit=-1
    clearKeys();course.clear();arena.clear();actions.clear();reset(false)
    mode='home';document.body.dataset.mode=mode
    manual.hide()
@@ -1633,8 +1638,6 @@ async function launch(){
    by('rift').classList.toggle('hot',!!rupture)
    setText(by('rift').lastElementChild,ruptureCD>0?ruptureCD.toFixed(1):'X')
    const combatStats=actions.stats()
-   if(combatStats.hp<lastHp-.05)arena.onHurt()
-   lastHp=combatStats.hp
    const nanoOn=!!kit?.nano,gunOn=!!(nanoOn||kit?.rotaryGun),podOn=!!(nanoOn||kit?.modularPod)
    const bladeOn=!!(nanoOn||kit?.blades),hammerOn=!!(nanoOn||kit?.heavySlam),shieldOn=!!(nanoOn||kit?.rescueDrones)
    const crabOn=!!(nanoOn||kit?.rescueDrones||kit?.autoTurret),dispOn=!!(nanoOn||kit?.veronica||kit?.hulkbuster||kit?.stealthCamo)
@@ -1691,7 +1694,7 @@ async function launch(){
      for(const e of hostiles())targets.push({x:e.pos[0],y:e.pos[1]+1.15,z:e.pos[2],label:(e.type||'HOSTILE').toUpperCase(),kind:'hostile'})
      if(invasion.active){
        const inv=invasion.target(camera.position,heading,1400,.98)
-       if(inv?.point)targets.push({x:inv.point.x,y:inv.point.y,z:inv.point.z,label:'INVASION CRAFT',kind:'hostile'})
+       if(inv)targets.push({x:inv.x,y:inv.y,z:inv.z,label:'INVASION TARGET',kind:'hostile'})
      }
      if(gantry.intact&&!gantry.occupied&&(combatStats.hp<95||power<.7))
        targets.push({x:gantry.position.x,y:gantry.position.y+1.2,z:gantry.position.z,label:'STARK GANTRY',kind:'friendly'})

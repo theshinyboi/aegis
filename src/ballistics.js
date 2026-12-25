@@ -7,17 +7,17 @@ export function ballisticRounds(scene,trace,impact,{capacity=64,speed=285,gravit
   const geometry=new T.CylinderGeometry(.012,.018,.19,6)
   const material=new T.MeshBasicMaterial({color:0xffd28b})
   const pool=Array.from({length:capacity},(_,i)=>{
-    const mesh=new T.Mesh(geometry,material);mesh.name='Ballistic tracer '+i;mesh.rotation.x=Math.PI/2;mesh.visible=false;root.add(mesh)
+    const mesh=new T.Mesh(geometry,material);mesh.name='Ballistic tracer '+i;mesh.visible=false;root.add(mesh)
     return {mesh,p:new T.Vector3(),v:new T.Vector3(),age:0,active:false,damage:1}
   })
-  const next=new T.Vector3(),axis=new T.Vector3(),forward=new T.Vector3(0,0,-1)
+  const next=new T.Vector3(),axis=new T.Vector3(),shaft=new T.Vector3(0,1,0)
   let fired=0,hits=0
   function launch(origin,target,damage=1,spread=0){
     const b=pool.find(x=>!x.active);if(!b)return false
     axis.subVectors(target,origin).normalize()
     if(spread){const n=fired+1;axis.x+=Math.sin(n*12.9898)*spread;axis.y+=Math.sin(n*78.233)*spread;axis.z+=Math.sin(n*39.425)*spread;axis.normalize()}
     b.p.copy(origin);b.v.copy(axis).multiplyScalar(speed);b.age=0;b.damage=damage;b.active=true;b.mesh.visible=true;b.mesh.position.copy(origin)
-    b.mesh.quaternion.setFromUnitVectors(forward,axis);fired++;return true
+    b.mesh.quaternion.setFromUnitVectors(shaft,axis);fired++;return true
   }
   function update(dt){
     if(!(dt>0))return

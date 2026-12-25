@@ -46,6 +46,7 @@ body.touch33[data-mode=play]:not(.knocked) #touch33{
  box-shadow:0 0 14px #41c5fa77,inset 0 0 0 2px #baf5ff30
 }
 #touch33 button.held{transform:scale(.94)}
+#touch33 button:disabled{opacity:.35}
 #stick33{
  position:fixed;width:clamp(82px,24vmin,124px);aspect-ratio:1;transform:translate(-50%,-50%);
  background:radial-gradient(circle,#9be8ff42 0 7%,#0b213280 9% 62%,#7cdaff38 64% 66%,#12243c70 68%);
