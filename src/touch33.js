@@ -101,13 +101,15 @@ export function touch33({canvas,mode,aim,shoot,pause,riding,dead,options}){
      const caption=val.includes('.')?val:b.getAttribute('aria-label')
      if(b.lastElementChild.textContent!==caption)b.lastElementChild.textContent=caption
      b.classList.toggle('charged',src.classList.contains('hot'))
+     // The HUD hides skills this armor lacks. Their keys mean travel elsewhere.
+     b.disabled=src.hidden
    }
  }
  function bank(name){
    meters.disconnect()
    for(const el of panel.querySelectorAll('[data-bank]'))el.hidden=el.dataset.bank!==name
    if(name==='skills'||name==='nano'){
-     for(const [,src] of controls)meters.observe(src,{childList:true,subtree:true,attributes:true,attributeFilter:['class']})
+     for(const [,src] of controls)meters.observe(src,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']})
      refresh()
    }
  }
@@ -166,6 +168,7 @@ export function touch33({canvas,mode,aim,shoot,pause,riding,dead,options}){
    const ride=target.closest('#ride')
    if(!button&&!ride&&target!==canvas)return
    e.preventDefault()
+   if(button?.disabled)return
    const action=button?.dataset.touch
    const node=button||ride||canvas
    if(action==='Pause'){pause();return}

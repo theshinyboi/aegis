@@ -523,7 +523,7 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
  const beamMat=new T.MeshBasicMaterial({color:0xff3d12,transparent:true,opacity:.81,toneMapped:false,depthWrite:false})
  const orbGeo=new T.SphereGeometry(.156,10,7),orbMat=new T.MeshBasicMaterial({color:0xffdec6,toneMapped:false})
  const jetGeo=new T.ConeGeometry(.064,.55,10).rotateX(PI)
- let active=false,clock=0,wave=0,kills=0,clears=0,title='',countdown=0,event='',relayHP=0
+ let active=false,clock=0,wave=0,kills=0,clears=0,title='',countdown=0,event='',wanted='',relayHP=0
  let grace=0,away=0,quota=0,won=false,slow=0
  const hero=new V(),mid=new V()
  function reserve(role){
@@ -556,7 +556,7 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
  }
  function clear(){
   renew();group.visible=active=false;hud.clear()
-  wave=kills=clears=relayHP=0;event=title='';clock=away=slow=countdown=0
+  wave=kills=clears=relayHP=0;event=title=wanted='';clock=away=slow=countdown=0
  }
  const floor=p=>land.ground(p.x,p.z)
  function sight(a,b,r=.075){
@@ -606,7 +606,7 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
   renew()
   const above=pos.y-floor(pos)>5||floor(pos)<=-4.9
   const bag=['sweep','hold','hunt','siege'].filter(k=>k!==event)
-  event=first?'sweep':above?'sky':bag[Math.floor(Math.random()*bag.length)]
+  event=first?'sweep':above?'sky':wanted||bag[Math.floor(Math.random()*bag.length)]
   wave++;title=names[event];won=false;away=0;countdown=0;quota=0
   grace=first?1.12:.9;relayHP=0
   if(event==='hold'){
@@ -636,14 +636,16 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
   alarm?.(pos,32);alarm?.(enemies[0].p,28)
   notify?.(title,1.35)
  }
- function start(pos,yaw){
+ // A named event replaces the opening ambush, and is kept until it is won.
+ function start(pos,yaw,kind=''){
   clear();active=group.visible=true;hero.copy(pos);mid.copy(pos).y+=1
-  dispatch(pos,yaw,true)
+  wanted=kind
+  dispatch(pos,yaw,!kind)
  }
  function resolve(success){
   if(countdown>0)return
   won=success
-  if(success)clears++
+  if(success){clears++;wanted=''}
   title=success?'Sector secure':event==='hold'&&relayHP<=0?'Relay lost':'Contact lost'
   countdown=success?5:3.3
   notify?.(title,1.8)

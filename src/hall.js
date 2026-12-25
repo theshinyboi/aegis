@@ -652,6 +652,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     if(k==='Tab'){setWing(wing+1);return}
     if(k==='KeyX'&&wearingSuit){stepOutOfArmor();return}
     if((k==='KeyE'||k==='Enter')&&nearBay&&nearBay.suitIdx>=0){
+      e.preventDefault() // a clicked wing tab may still hold focus
       triggerSuitUp(nearBay.suitIdx)
       return
     }
@@ -676,8 +677,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
       const modes=['start','patrol','arena','invasion','course','pier']
       const m=modes[Number(k.slice(-1))-1]
       if(m){
-        active=false;keys.clear();lastMouseX=lastMouseY=null;edgePanX=0
-        releaseLiveHero()
+        exit()
         onLaunch(m)
       }
     }
@@ -686,10 +686,12 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     if(!active)return
     keys.delete(e.code)
   }
+  // A key released in another window never reports its keyup here.
+  function onBlur(){keys.clear();edgePanX=0}
   function onMouseDown(e){
     if(!active||nearConsole)return
     const t=e?.target
-    if(t instanceof Element&&t.closest('#hallUi'))return
+    if(t instanceof Element&&t.closest('#hallHud'))return
     if(gameCanvas&&typeof document!=='undefined'&&document.pointerLockElement!==gameCanvas){
       try{gameCanvas.requestPointerLock?.()?.catch?.(()=>{})}catch{}
     }
@@ -716,6 +718,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
   if(typeof window!=='undefined'){
     window.addEventListener('keydown',onKeyDown,true)
     window.addEventListener('keyup',onKeyUp,true)
+    window.addEventListener('blur',onBlur)
     window.addEventListener('mousedown',onMouseDown)
     window.addEventListener('mousemove',onMouseMove)
   }
@@ -860,6 +863,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     if(typeof window!=='undefined'){
       window.removeEventListener('keydown',onKeyDown,true)
       window.removeEventListener('keyup',onKeyUp,true)
+      window.removeEventListener('blur',onBlur)
       window.removeEventListener('mousedown',onMouseDown)
       window.removeEventListener('mousemove',onMouseMove)
     }

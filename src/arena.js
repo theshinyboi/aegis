@@ -48,10 +48,20 @@ export function makeArena({incidents,notify,sound,onWaveClear,storage}={}){
     if(el.textContent!==next)el.textContent=next
   }
 
-  function waveTitle(w){
-    if(w>=5&&w%5===0)return `Boss siege   /   Wave ${w}`
-    if(w>=3)return `Elite squadron   /   Wave ${w}`
+  // Airborne pilots meet jets instead, and a cramped street can turn a
+  // heavy away, so name the encounter that actually arrived.
+  function waveTitle(w,event=''){
+    if(event==='sky')return `Sky intercept   /   Wave ${w}`
+    const wanted=waveEvent(w)
+    if(wanted==='hunt'&&(!event||event===wanted))return `Boss siege   /   Wave ${w}`
+    if(wanted==='siege'&&(!event||event===wanted))return `Elite squadron   /   Wave ${w}`
     return `Combat simulation   /   Wave ${w}`
+  }
+
+  // The encounter behind each title: two heavies, or a Warden every fifth wave.
+  function waveEvent(w){
+    if(w>=5&&w%5===0)return 'hunt'
+    return w>=3?'siege':''
   }
 
   function start(pos,yaw,alreadyStarted=false){
@@ -71,8 +81,23 @@ export function makeArena({incidents,notify,sound,onWaveClear,storage}={}){
     if(was)syncHud()
   }
 
+  function scoreKills(s){
+    if(s.kills<=lastKills)return
+    const gained=s.kills-lastKills
+    lastKills=s.kills
+    for(let i=0;i<gained;i++){
+      score+=Math.round((100+wave*25)*combo)
+      combo=Math.min(3,+(combo+.25).toFixed(2))
+    }
+    comboTimer=6.5
+    if(score>bestScore){bestScore=score;save()}
+  }
+
   function onHurt(){
-    if(!active||combo<=1)return
+    if(!active)return
+    // Kills earlier in this frame were made before the hit.
+    scoreKills(incidents.stats())
+    if(combo<=1)return
     combo=1;comboTimer=0
     syncHud()
   }
@@ -89,16 +114,7 @@ export function makeArena({incidents,notify,sound,onWaveClear,storage}={}){
       if(comboTimer===0&&combo>1)combo=1
     }
 
-    if(s.kills>lastKills){
-      const gained=s.kills-lastKills
-      lastKills=s.kills
-      for(let i=0;i<gained;i++){
-        score+=Math.round((100+wave*25)*combo)
-        combo=Math.min(3,+(combo+.25).toFixed(2))
-      }
-      comboTimer=6.5
-      if(score>bestScore){bestScore=score;save()}
-    }
+    scoreKills(s)
 
     if(s.clears>lastClears){
       lastClears=s.clears
@@ -114,11 +130,11 @@ export function makeArena({incidents,notify,sound,onWaveClear,storage}={}){
       if(cooldown===0){
         wave++
         if(wave>bestWave){bestWave=wave;save()}
-        incidents.start(pos,yaw)
+        incidents.start(pos,yaw,waveEvent(wave))
         const fresh=incidents.stats()
         lastKills=fresh.kills;lastClears=fresh.clears
         sound?.click?.()
-        notify(waveTitle(wave),1.4)
+        notify(waveTitle(wave,fresh.event),1.4)
       }
     }
     if(wave>bestWave){bestWave=wave;save()}

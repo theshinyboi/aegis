@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs'
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
 const browser = process.argv.includes('--browser')
 const tests = (browser
-  ? 'release34 sites34 altitude36 credits'
+  ? 'release34 sites34 altitude36 stark-modes credits'
   : 'stats harbor fleet17 defense35 tower20 invasion34 spires34 destruction-queue reflection-field rubble17 fracture29 collapse18 fleet33 contacts34 wreck34 carrier34 bridge-fall map23 architecture21 ruins settling interior panes facade32 gamepad32 vehicles21 attack34 gear32 fx32 deck33 carrier33 fracture motion32 airspace36 panels36 mark50 mark85 nano-weapons suit-additions missiles ballistics flight-camera arena stark-expansion').split(' ')
 
 mkdirSync('artifacts', { recursive: true })

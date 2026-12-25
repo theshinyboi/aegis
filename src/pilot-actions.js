@@ -8,7 +8,7 @@ const duration={idle:1,pulse:.244,punch:.365,cross:.435,kick:.58,uppercut:.593,p
 const combo=['punch','cross','kick','uppercut']
 const names={somersault:'Jet rebound',sweep:'Solar sweep',nanoblade:'Nanoblades',chest:'Core burst',salvo:'Salvo',flame:'Fire jets',dodge:'Evade',backroll:'Back roll',parry:'Riposte',lift:'Lift',carry:'Carry',throw:'Throw',airdrop:'Air drop',block:'Guard',hurt:'Hit',uppercut:'Uppercut',cross:'Cross',punch:'Jab',kick:'Kick',ko:'Offline'}
 const moveSkills=['chest','salvo','flame','sweep']
-export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city,hero,pos,vel,heading,lateral,eye,pressed,breakAt,debris,kick,knocked,rebound,interceptHit,externalFight,externalRay,externalTarget,consumeAmbush}){
+export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city,hero,pos,vel,heading,lateral,eye,pressed,breakAt,debris,kick,knocked,rebound,interceptHit,externalFight,externalRay,externalTarget,consumeAmbush,wounded}){
  const evadeDir=new V(),tmpV=new V(),palmA=new V(),palmB=new V()
  let hp=100,elapsed=0,phase=0,action='idle',stance=0,dodgeSide=1,chain=0,chainLife=0,invuln=0,parry=0
  let age=0,attackDelivered=false,clears=0,target=null,focused=false,queued=false,bruised=0,comboBonus=0
@@ -92,6 +92,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
      sound.combat('hurt')
    }
    const loss=Math.max(1,Math.round(amount));hp=Math.max(0,hp-loss);bruised=4.8;invuln=.25
+   wounded?.()
    fx.flash(eye(),0xff5421,1.31,.16);kick(.105,.18)
    if(dir)vel.addScaledVector(dir,Math.min(5,loss*.39))
    if(!hp){effects.reset();drop();change('ko');sound.combat('ko');knocked()}
@@ -415,7 +416,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
     if(incidents.active){
        incidents.update(dt,pos,yaw,air)
        const n=incidents.stats().clears
-       if(n>clears){hp=Math.min(100,hp+32);clears=n}
+       if(n>clears){if(hp>0)hp=Math.min(100,hp+32);clears=n}
     }
     indicators()
  }
