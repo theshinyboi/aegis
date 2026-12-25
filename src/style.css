@@ -50,6 +50,13 @@ body[data-mode=play] #menu,body[data-mode=hall] #menu,body:not([data-mode=play])
 .visor-lock b{font-size:9px;letter-spacing:.11em;text-transform:uppercase;white-space:nowrap}
 .visor-lock small{font-size:9px;letter-spacing:.08em;color:#fff;align-self:flex-end;font-variant-numeric:tabular-nums}
 @media(max-width:760px){#visorHud[data-view=third] .visor-wing,.visor-halo span{display:none}}
+#frostHud{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:1;box-shadow:inset 0 0 110px #b8f2ffcc,inset 0 0 38px #eaffffdd;background:radial-gradient(circle at 50% 50%,transparent 54%,#9be8ff36 100%);transition:opacity .12s linear}
+#bossHud{position:fixed;top:9.4vh;left:50%;transform:translateX(-50%);width:min(420px,78vw);padding:7px 14px 9px;background:#07111ed8;border:1px solid #ff6b4a80;border-radius:7px;pointer-events:none;z-index:2;box-shadow:0 8px 26px #0009}
+.boss-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px;letter-spacing:.14em;text-transform:uppercase}
+.boss-head strong{font-size:12px;color:#ffd39a}
+.boss-head small{font-size:10px;color:#ff8466;font-variant-numeric:tabular-nums}
+.boss-track{height:6px;border-radius:99px;background:#ffffff1c;overflow:hidden}
+#bossBar{height:100%;width:100%;background:linear-gradient(90deg,#ff4d38,#ffb649);transition:width .09s linear}
 
 /* Flight deck */
 #menu{background:linear-gradient(90deg,#03070df7 0%,#030811ee 19%,#030814ac 25%,transparent 36%),linear-gradient(0deg,#02060dfc,rgba(2,7,14,.86) 6%,transparent 23%,transparent 85%,#02060daa)}

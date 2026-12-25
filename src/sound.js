@@ -43,7 +43,8 @@ const suits=[
   voice(.58,  'iron', 52,1.38,.74,1.11,.26,-.128), // Hulkbuster
   voice(1.27, 'glass',25,.78,1.09,1.72,.88,.084), // Rescue
   voice(1.09, 'blade',21,.64,.48,1.38,.37,.024), // Stealth
-  voice(.91,  'iron', 31,1.14,.96,1.39,.74,-.044) // Silver Centurion
+  voice(.91,  'iron', 31,1.14,.96,1.39,.74,-.044), // Silver Centurion
+  voice(1.24, 'arc',  20,.88,1.18,1.71,1.18,.118)  // Marvel Rivals
 ]
 
 export function audio(){

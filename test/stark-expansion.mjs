@@ -8,12 +8,20 @@ import {hangar} from '../src/hangar.js'
 import {createHall} from '../src/hall.js'
 import {createGantry} from '../src/gantry.js'
 import {compassHeading,createJarvisVisor,visorPersona} from '../src/jarvis-visor.js'
+import {createRivalsSystem,RIVALS_BLOCKED_KEYS} from '../src/rivals.js'
+import {createHouseParty} from '../src/legion.js'
+import {createPrehensileSuit} from '../src/prehensile.js'
+import {createAtmosphereAndUnibeam} from '../src/atmosphere.js'
+import {BOSS_ROSTER,createBossSystem} from '../src/bosses.js'
+import {createJarvisVoice} from '../src/jarvis-voice.js'
 
 await prepare19()
 
-// 1. 36-suit roster & hardware rigs
-assert.equal(suits.length,36)
-assert.equal(finishes.length,36)
+// 1. 37-suit roster & hardware rigs (including Marvel Rivals Iron Man)
+assert.equal(suits.length,37)
+assert.equal(finishes.length,37)
+assert.equal(suits[36].title,'Marvel Rivals')
+assert.equal(suits[36].rivals,true)
 
 const hero=createHero(new Scene())
 // Hulkbuster (32)
@@ -50,17 +58,26 @@ assert(centBlade&&centBlade.visible,'Silver Centurion energizer blade should dep
 const turret=hero.root.getObjectByName('Silver Centurion shoulder gatling')
 assert(turret,'Silver Centurion shoulder gatling missing')
 
+// Marvel Rivals Iron Man (36): diamond Arc Reactor, flaring Armor Overdrive dorsal wings, missile pods, forearm Nano emitters
+hero.setSuit(36)
+hero.update(1/60,{time:1,suit:36,action:'idle',fly:1,rivalsOverdrive:1,rivalsMissile:1})
+assert(hero.root.getObjectByName('Marvel Rivals diamond reactor'),'Marvel Rivals diamond reactor missing')
+assert(hero.root.getObjectByName('Marvel Rivals overdrive wing 1'),'Marvel Rivals overdrive wing missing')
+assert(hero.root.getObjectByName('Marvel Rivals missile pod 1'),'Marvel Rivals missile pod missing')
+assert(hero.root.getObjectByName('Marvel Rivals nano emitter 1'),'Marvel Rivals nano emitter missing')
+
 // Cleanup when switching back to Titan (0)
 hero.setSuit(0)
 hero.update(1/60,{time:2,suit:0,action:'idle'})
 assert.equal(hero.root.getObjectByName('Hulkbuster exo-yoke'),undefined)
 assert.equal(hero.root.getObjectByName('Rescue drone array'),undefined)
 assert.equal(hero.root.getObjectByName('Silver Centurion shoulder gatling'),undefined)
+assert.equal(hero.root.getObjectByName('Marvel Rivals diamond reactor'),undefined)
 
-// 2. Hangar 36-suit portrait & landscape layout + baked statue export
+// 2. Hangar 37-suit portrait & landscape layout + baked statue export
 const gradient=()=>({addColorStop(){}})
 const ctx=new Proxy({createLinearGradient:gradient,createRadialGradient:gradient,measureText:()=>({width:40})},{get:(target,key)=>target[key]??(()=>{})})
-globalThis.document={createElement:()=>({getContext:()=>ctx})}
+globalThis.document={createElement:()=>({getContext:()=>ctx}),getElementById:()=>null}
 globalThis.innerWidth=600;globalThis.innerHeight=800
 const bayScene=new Scene()
 const bay=hangar(bayScene,hero,suits)
@@ -73,12 +90,12 @@ bay.update(landscapeCam,1.1,0,1/60)
 bay.overview(false)
 bay.update(portraitCam,1.2,0,1/60)
 delete globalThis.document;delete globalThis.innerWidth;delete globalThis.innerHeight
-for(let i=0;i<36;i++){
+for(let i=0;i<37;i++){
   const st=bay.statue(i)
   assert(st,'hangar.statue('+i+') should return a cloned 3D mannequin')
 }
 
-// 3. Hall of Armor: NPC-based Tony Stark, biomechanical walking animation, no-click mouse look & 3 wings
+// 3. Hall of Armor: NPC Tony Stark, civilian & ARMORED walking animations, no-click mouse look & 3 wings (13/13/11)
 const listeners=new Map()
 globalThis.window={
   addEventListener(type,fn){listeners.set(type,fn)},
@@ -95,16 +112,16 @@ const hall=createHall({
 hall.enter(32)
 assert.equal(hall.active,true)
 assert.equal(hall.stats().tonyNpc,true,'Tony Stark should be built from the in-game people21 streetKit NPC sculpts')
-assert.equal(hall.wing,2,'entering with suit 32 (Hulkbuster) should open Wing III (suits 25-36)')
-assert.equal(hall.stats().bays.length,12)
-assert.equal(hall.stats().bays[8],32)
+assert.equal(hall.wing,2,'entering with suit 32 (Hulkbuster) should open Wing III (suits 27-37)')
+assert.equal(hall.stats().bays.length,11)
+assert.equal(hall.stats().bays[6],32)
 
 // Free mouse-move look without mousedown or pointerLockElement
 const yawBefore=hall.stats().yaw,pitchBefore=hall.stats().pitch
 listeners.get('mousemove')?.({movementX:45,movementY:-20,clientX:400,clientY:300})
 assert(hall.stats().yaw!==yawBefore&&hall.stats().pitch!==pitchBefore,'moving the mouse alone should change where Tony Stark looks without clicking')
 
-// Walking animation advances walkPhase and walkWeight when WASD is pressed
+// Civilian Tony walking animation advances walkPhase and walkWeight when WASD is pressed
 listeners.get('keydown')?.({code:'KeyW',preventDefault(){},stopImmediatePropagation(){}})
 for(let f=0;f<15;f++)hall.update(1/60)
 assert(hall.stats().walkPhase>0&&hall.stats().walkWeight>.5,'Tony Stark NPC should animate walking stride when moving in Hall of Armor')
@@ -112,17 +129,22 @@ listeners.get('keyup')?.({code:'KeyW'})
 
 hall.setWing(0)
 assert.equal(hall.wing,0)
+assert.equal(hall.stats().bays.length,13)
 assert.equal(hall.stats().bays[0],0)
 hall.setWing(1)
 assert.equal(hall.wing,1)
-assert.equal(hall.stats().bays[0],12)
-hall.triggerSuitUp(35)
-assert.equal(equipped,35)
+assert.equal(hall.stats().bays.length,13)
+assert.equal(hall.stats().bays[0],13)
+
+// Suited-up walking animation: hero.root world displacement drives makeMotion 26-channel armor stride!
+hall.triggerSuitUp(36)
+assert.equal(equipped,36)
 assert.equal(hall.wearingSuit,true)
-// Suited-up walking uses live articulated hero
+const strideBefore=hero.stridePhase
 listeners.get('keydown')?.({code:'KeyW',preventDefault(){},stopImmediatePropagation(){}})
-for(let f=0;f<10;f++)hall.update(1/60)
+for(let f=0;f<25;f++)hall.update(1/60)
 listeners.get('keyup')?.({code:'KeyW'})
+assert(hero.stridePhase>strideBefore+.5&&hall.stats().armorStride>strideBefore+.5,'armored suits in Hall of Armor must animate full walking stride')
 hall.stepOutOfArmor()
 assert.equal(hall.wearingSuit,false)
 hall.exit()
@@ -155,11 +177,12 @@ intact=false
 assert.equal(gantry.update(1,2,padPos,false,true),false,'damaged tower deck should take the gantry offline')
 assert.equal(gantry.root.visible,false)
 
-// 5. J.A.R.V.I.S. / F.R.I.D.A.Y. / VERONICA First-Person Visor (CapsLock/F2) & Third-Person HUD (F3)
+// 5. J.A.R.V.I.S. / F.R.I.D.A.Y. / VERONICA / CHRONOVIUM Visor & Third-Person HUD (F3)
 assert.match(visorPersona(suits[0]),/^J\.A\.R\.V\.I\.S\./)
 assert.match(visorPersona(suits[27]),/^F\.R\.I\.D\.A\.Y\./)
 assert.match(visorPersona(suits[33],'third'),/^F\.R\.I\.D\.A\.Y\. \/\/ TACTICAL HUD/)
 assert.match(visorPersona(suits[32],'third'),/^VERONICA \/\/ EXO-HUD/)
+assert.match(visorPersona(suits[36],'third'),/^F\.R\.I\.D\.A\.Y\. \/\/ CHRONOVIUM HUD/)
 assert.equal(compassHeading(0).label,'000° N')
 assert.equal(compassHeading(-Math.PI/2).label,'090° E')
 assert.equal(compassHeading(Math.PI).label,'180° S')
@@ -173,7 +196,6 @@ const pilotPos=new Vector3(10,20,30)
 assert.equal(visor.applyCamera(pilotPos,new Vector3(0,0,-1),new Vector3(1,0,0),new Vector3(0,1,0),0,0,0,0,0,0,0),true)
 assert(Math.abs(fpvCam.position.y-21.56)<.05,'first-person visor camera should sit at helmet eye height')
 
-// Switch directly to third-person F3 HUD: active stays true, chase camera is NOT overridden
 visor.toggleThird(suits[30])
 assert.equal(visor.active,true)
 assert.equal(visor.thirdPerson,true)
@@ -182,17 +204,169 @@ assert.equal(visor.applyCamera(pilotPos,new Vector3(0,0,-1),new Vector3(1,0,0),n
 visor.toggleThird(suits[30])
 assert.equal(visor.active,false)
 
-// 6. Sound profiles, F3 third-person HUD wiring, no setStealthVisual freeze, and ZERO = or - bindings
+// 6. Marvel Rivals Iron Man Exclusive Combat & Flight System
+const rivalsScene=new Scene()
+let areaHits=0,launchedMissiles=0
+const rivalsSys=createRivalsSystem({
+  scene:rivalsScene,
+  hero,
+  trace:(o,d)=>({point:o.clone().addScaledVector(d,18),normal:new Vector3(0,1,0)}),
+  missiles:{launch(){launchedMissiles++}},
+  damageArea:()=>{areaHits++},
+  getHostiles:()=>[{pos:[0,2,-18]}]
+})
+// Verify strict Marvel Rivals skill exclusivity (non-Rivals AEGIS keys are blocked)
+for(const blocked of ['Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','KeyY','KeyX','KeyT','KeyI','KeyJ','KeyK']){
+  assert.equal(rivalsSys.allowsKey(blocked),false,`${blocked} must be blocked on Marvel Rivals Iron Man`)
+  assert(RIVALS_BLOCKED_KEYS.has(blocked))
+}
+assert.equal(rivalsSys.allowsKey('Digit1'),true)
+assert.equal(rivalsSys.allowsKey('Digit2'),true)
+assert.equal(rivalsSys.allowsKey('KeyE'),true)
+assert.equal(rivalsSys.allowsKey('KeyQ'),true)
+// Micro-Missile Barrage is strictly gated to Hyper-Velocity or Armor Overdrive
+assert.equal(rivalsSys.triggerMicroMissiles(false),false,'Micro-Missiles must NOT fire outside Hyper-Velocity / Armor Overdrive')
+assert.equal(rivalsSys.triggerMicroMissiles(true),true,'Micro-Missiles must fire during Hyper-Velocity')
+// 1-2-Twin Repulsor Blast consumes 4, 4, 8 ammo from shared 100 Nano Core pool
+const rOrigin=new Vector3(0,2,0),rEye=new Vector3(0,3.4,0),rFwd=new Vector3(0,0,-1),rRight=new Vector3(1,0,0),rVel=new Vector3()
+assert.equal(rivalsSys.fireRepulsor(rOrigin,rEye,rFwd),true)
+assert.equal(rivalsSys.ammo,96)
+for(let f=0;f<25;f++)rivalsSys.update({dt:1/30,active:true,pos:rOrigin,vel:rVel,eyePos:rEye,heading:rFwd,lateral:rRight,lmb:false,rmb:false,unibeamKey:false,hyperActive:true})
+assert(launchedMissiles>0,'Micro-Missile Barrage should launch homing micro-missiles')
+assert(areaHits>0,'Nano Pulse projectile impact should detonate a 5m Spell Field AoE')
+// Armor Overdrive grants +50 bonus shield HP, infinite ammo, and KO participation extends duration by +2.4s
+assert.equal(rivalsSys.triggerOverdrive(),true)
+assert.equal(rivalsSys.bonusHp,50)
+assert.equal(rivalsSys.infiniteAmmo,true)
+rivalsSys.update({dt:4,active:true,pos:rOrigin,vel:rVel,eyePos:rEye,heading:rFwd,lateral:rRight,lmb:false,rmb:false,unibeamKey:true,hyperActive:false})
+const beforeKill=rivalsSys.overdriveTime
+rivalsSys.onKill(1)
+assert(rivalsSys.overdriveTime>beforeKill+2,'KO participation must extend active Armor Overdrive duration')
+assert.equal(rivalsSys.absorbDamage(30),0,'Armor Overdrive bonus shield should soak incoming damage')
+assert.equal(rivalsSys.bonusHp,20)
+// Invincible Pulse Cannon ("MAXIMUM PULSE!") Ultimate
+assert.equal(rivalsSys.triggerUltimate(),true)
+for(let f=0;f<30;f++)rivalsSys.update({dt:1/20,active:true,pos:rOrigin,vel:rVel,eyePos:rEye,heading:rFwd,lateral:rRight,lmb:false,rmb:false,unibeamKey:false,hyperActive:false})
+rivalsSys.reset()
+
+// 7. House Party Protocol (Shift + H): 3 AI Iron Legion wingmen
+let legionDamage=0
+const legion=createHouseParty(new Scene(),{
+  suits,finishes,
+  statue:i=>bay.statue(i),
+  getHostiles:()=>[{pos:[5,2,-20],isBoss:true}],
+  damageTarget:()=>{legionDamage++}
+})
+assert.equal(legion.toggle(0,new Vector3(0,10,0),0),true)
+assert.equal(legion.active,true)
+assert.equal(legion.count,3,'House Party Protocol should deploy 3 Iron Legion wingmen')
+for(let f=0;f<60;f++)legion.update(1/20,f/20,new Vector3(0,10,0),new Vector3(0,0,-5),0)
+assert(legionDamage>0,'Iron Legion wingmen should autonomously engage hostiles')
+legion.dismiss()
+assert.equal(legion.active,false)
+assert.equal(legion.count,0)
+
+// 8. Open-City Civilian Tony Stark & Mark 42 Prehensile Remote Suit-Up (Shift + X)
+let prehensileCompleted=false
+const prehensile=createPrehensileSuit(new Scene(),{
+  suits,finishes,
+  statue:i=>bay.statue(i),
+  hero,
+  land:{ground:()=>0},
+  trace:()=>null,
+  onComplete:()=>{prehensileCompleted=true}
+})
+const tonyPos=new Vector3(12,0,12),tonyVel=new Vector3()
+assert.equal(prehensile.stepOut({suit:27,pos:tonyPos,vel:tonyVel,yaw:0}),true)
+assert.equal(prehensile.active,true)
+// Walk forward as civilian Tony in the open city, then summon Mark 42 prehensile pieces
+const walkPressed=(...codes)=>codes.includes('KeyW')||codes.includes('ShiftLeft')
+const idlePressed=()=>false
+for(let f=0;f<10;f++)prehensile.update({dt:1/30,time:f/30,pos:tonyPos,vel:tonyVel,yaw:0,pitch:0,pressed:walkPressed})
+assert(prehensile.stats().walkPhase>0,'open-city Tony Stark should animate walking in the city')
+assert.equal(prehensile.callArmor(tonyPos,0),true)
+assert.equal(prehensile.calling,true)
+for(let f=0;f<50;f++)prehensile.update({dt:1/30,time:1+f/30,pos:tonyPos,vel:tonyVel,yaw:0,pitch:0,pressed:idlePressed})
+assert.equal(prehensileCompleted,true,'all 8 prehensile armor pieces should fly onto Tony and complete assembly')
+assert.equal(prehensile.active,false)
+
+// 9. High-Altitude Icing, Supersonic Mach Cone & Unibeam Overdrive (Hold 1)
+let stalledFlight=false,unibeamHits=0
+const atmo=createAtmosphereAndUnibeam(new Scene(),{
+  hero,
+  trace:(o,d)=>({point:o.clone().addScaledVector(d,30),normal:new Vector3(0,0,1)}),
+  damageArea:()=>{unibeamHits++}
+})
+assert.equal(atmo.isIceResistant(suits[0],0),false,'standard alloy suit should suffer high-altitude icing above 250 m')
+assert.equal(atmo.isIceResistant(suits[31],31),true,'Starboost space armor should resist high-altitude icing')
+assert.equal(atmo.isIceResistant(suits[36],36),true,'Marvel Rivals Chronovium armor should resist high-altitude icing')
+for(let f=0;f<40;f++){
+  atmo.update({
+    dt:.25,time:f*.25,kit:suits[0],suit:0,
+    pos:new Vector3(0,380,0),vel:new Vector3(0,0,-65),flying:true,heading:new Vector3(0,0,-1),
+    holdingKey1:false,power:1,drainPower:()=>true,cutFlight:()=>{stalledFlight=true}
+  })
+}
+assert.equal(stalledFlight,true,'sustained flight above 250 m in standard alloy armor should trigger an icing stall')
+assert.equal(atmo.supersonic,true,'flying faster than 52 m/s should trigger the 3D supersonic Mach vapor cone')
+// Holding [1] (>0.22s) channels Unibeam Overdrive laser and rapidly thaws icing
+for(let f=0;f<15;f++){
+  atmo.update({
+    dt:.05,time:12+f*.05,kit:suits[0],suit:0,
+    pos:new Vector3(0,120,0),vel:new Vector3(0,0,-10),flying:true,heading:new Vector3(0,0,-1),
+    holdingKey1:true,power:1,drainPower:()=>true,cutFlight(){}
+  })
+}
+assert.equal(atmo.unibeamOverdrive,true,'holding Digit1 should channel continuous Unibeam Overdrive')
+assert(unibeamHits>0,'Unibeam Overdrive should sweep continuous thermal beam damage')
+atmo.reset()
+
+// 10. Multi-Phase Armored Boss Encounters (Iron Monger, Whiplash Mk II, Hammer Drone Vanguard, Crimson Dynamo)
+assert.equal(BOSS_ROSTER.length,4)
+let defeatedBoss=''
+const bosses=createBossSystem(new Scene(),{
+  land:{ground:()=>0},
+  onDefeat:title=>{defeatedBoss=title}
+})
+for(const b of BOSS_ROSTER){
+  bosses.spawn(b.id,new Vector3(0,0,0),0)
+  assert.equal(bosses.active,true)
+  assert.equal(bosses.stats().id,b.id)
+}
+// Crimson Dynamois currently active: verify raycast hit, Phase II overdrive + 220 EM barrier, and defeat
+const bPos=new Vector3(...bosses.stats().pos)
+const rayOrigin=new Vector3(bPos.x,bPos.y+2,bPos.z+12)
+const rayDir=new Vector3(0,0,-1)
+assert(bosses.ray(rayOrigin,rayDir,30,0),'boss raycast capsule should register weapon hits')
+bosses.hurtBoss(520)
+assert.equal(bosses.stats().phase,2,'dropping Crimson Dynamo below 50% HP should trigger Phase II Overdrive')
+assert(bosses.stats().barrierHp>0,'Crimson Dynamo Phase II should deploy his electromagnetic barrier')
+bosses.hurtBoss(900)
+assert.equal(bosses.active,false)
+assert.equal(defeatedBoss,'CRIMSON DYNAMO')
+
+// 11. J.A.R.V.I.S. / F.R.I.D.A.Y. Voice Callouts & Dynamic City Emergency Mission Alerts
+let triggeredAlert=null
+const voiceSys=createJarvisVoice(new Scene(),{
+  land:{ground:()=>0},
+  onTriggerAlertEncounter:a=>{triggeredAlert=a}
+})
+const dispatched=voiceSys.dispatchAlert(new Vector3(0,20,0),suits[36])
+assert(dispatched&&voiceSys.waypointTarget(),'dispatchAlert should spawn a 3D emergency beacon & HUD waypoint')
+voiceSys.update({dt:.1,time:1,kit:suits[36],pos:dispatched.pos.clone(),hp:25,freeRoam:true})
+assert(triggeredAlert&&triggeredAlert.bossId,'flying into the emergency alert beacon should trigger the encounter')
+
+// 12. Sound profiles (37 suits), F3 third-person HUD wiring, no setStealthVisual freeze, and ZERO = or - bindings
 const mainSrc=await readFile(new URL('../src/main.js',import.meta.url),'utf8')
 assert(!mainSrc.includes('setStealthVisual'),'main.js must not recompile materials at runtime via setStealthVisual')
 assert.match(mainSrc,/k==='F3'[\s\S]*?visor\.toggleThird\(kit\)/,'F3 should toggle the third-person F.R.I.D.A.Y./J.A.R.V.I.S. tactical HUD')
 
 const soundSrc=await readFile(new URL('../src/sound.js',import.meta.url),'utf8')
-for(let i=27;i<36;i++)assert(soundSrc.includes(`case ${i}:`)||soundSrc.includes('voice('),'sound.js should define suit audio profiles')
+assert.match(soundSrc,/voice\(1\.24,\s*'arc',\s*20.*Marvel Rivals/,'sound.js should define the 37th Marvel Rivals voice synthesizer profile')
 const srcFiles=(await readdir(new URL('../src/',import.meta.url))).filter(f=>f.endsWith('.js'))
 for(const f of srcFiles){
   const code=await readFile(new URL('../src/'+f,import.meta.url),'utf8')
   assert.doesNotMatch(code,/['"](?:Equal|Minus|NumpadSubtract|NumpadAdd)['"]/,`${f} must not bind = or - keys (laptop-friendly constraint)`)
 }
 
-console.log('STARK EXPANSION OK',{suits:suits.length,checkedFiles:srcFiles.length})
+console.log('STARK EXPANSION + MARVEL RIVALS + BOSSES OK',{suits:suits.length,checkedFiles:srcFiles.length})

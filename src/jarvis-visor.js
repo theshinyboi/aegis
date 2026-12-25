@@ -4,6 +4,7 @@ const cardinals=['N','NE','E','SE','S','SW','W','NW']
 
 export function visorPersona(kit,mode='fpv'){
   const suffix=mode==='third'?'TACTICAL HUD':'HELMET HUD'
+  if(kit?.rivals)return `F.R.I.D.A.Y. // ${mode==='third'?'CHRONOVIUM HUD':'CHRONOVIUM OS'}`
   if(kit?.hulkbuster)return mode==='third'?'VERONICA // EXO-HUD':'VERONICA // EXO-LINK'
   if(kit?.nano||kit?.rescueDrones||kit?.title==='Mark 47')return `F.R.I.D.A.Y. // ${mode==='third'?'TACTICAL HUD':'TACTICAL OS'}`
   return `J.A.R.V.I.S. // ${suffix}`

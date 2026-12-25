@@ -3,8 +3,8 @@ import {readFile} from 'node:fs/promises'
 import {suits,finishes} from '../src/suits.js'
 import {flightShakeLoad} from '../src/flight-camera.js'
 
-assert.equal(suits.length,36)
-assert.equal(finishes.length,36)
+assert.equal(suits.length,37)
+assert.equal(finishes.length,37)
 const mark47=suits.findIndex(s=>s.title==='Mark 47')
 const mark85=suits.findIndex(s=>s.title==='Mark 85')
 const starboost=suits.findIndex(s=>s.title==='Starboost')
@@ -12,7 +12,8 @@ const hulkbuster=suits.findIndex(s=>s.title==='Hulkbuster')
 const rescue=suits.findIndex(s=>s.title==='Rescue')
 const stealth=suits.findIndex(s=>s.title==='Stealth')
 const centurion=suits.findIndex(s=>s.title==='Silver Centurion')
-assert.deepEqual([mark47,mark85,starboost,hulkbuster,rescue,stealth,centurion],[29,30,31,32,33,34,35])
+const rivals=suits.findIndex(s=>s.title==='Marvel Rivals')
+assert.deepEqual([mark47,mark85,starboost,hulkbuster,rescue,stealth,centurion,rivals],[29,30,31,32,33,34,35,36])
 assert.notDeepEqual(finishes[mark47],finishes[mark85])
 assert.ok(suits[mark47].throttle>suits[0].throttle&&suits[mark47].veronica)
 assert.ok(suits[mark85].nano&&suits[mark85].veronica&&suits[mark85].guard<suits[0].guard)
@@ -20,6 +21,7 @@ assert.ok(suits[hulkbuster].gauntlet>=1.6&&suits[hulkbuster].hulkbuster)
 assert.ok(suits[rescue].rescueDrones)
 assert.ok(suits[stealth].stealthCamo&&suits[stealth].blades)
 assert.ok(suits[centurion].autoTurret&&suits[centurion].blades&&suits[centurion].rotaryGun)
+assert.ok(suits[rivals].rivals&&suits[rivals].highAltitude)
 
 const src=await readFile(new URL('../src/main.js',import.meta.url),'utf8')
 assert.match(src,/k==='KeyI'/)

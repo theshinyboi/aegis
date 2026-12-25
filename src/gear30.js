@@ -557,5 +557,82 @@ export function rig30(id,{spine,limbs},{modules,mat,rgb}){
       if(live>.05)rotor.rotation.z=k.t*54*live
     }})
   }
+  if(id===36){
+    // Marvel Rivals Iron Man (Chronovium Duelist): stylized scarlet/champagne-gold silhouette with
+    // diamond Chronovium chest Arc Reactor, flaring Armor Overdrive dorsal wing-fins, shoulder
+    // Micro-Missile pods, and forearm Nano Pulse Cannon emitters.
+    const scarlet=new T.MeshStandardMaterial({color:0xc91e28,metalness:.85,roughness:.19})
+    const gold=new T.MeshStandardMaterial({color:0xf2c45a,metalness:.91,roughness:.17})
+    const carbon=new T.MeshStandardMaterial({color:0x1b2029,metalness:.76,roughness:.3})
+    const chrono=new T.MeshStandardMaterial({color:0x7cf6ff,emissive:0x1fb8e8,emissiveIntensity:2.3,metalness:.2,roughness:.15})
+
+    // Diamond Chronovium Chest Arc Reactor
+    const reactor=new T.Group();reactor.name='Marvel Rivals diamond reactor'
+    const bezel=new T.Mesh(new T.BoxGeometry(.13,.13,.032),gold)
+    bezel.position.set(0,.39,-.186);bezel.rotation.z=Math.PI/4;reactor.add(bezel)
+    const bezelInner=new T.Mesh(new T.BoxGeometry(.102,.102,.036),carbon)
+    bezelInner.position.set(0,.39,-.189);bezelInner.rotation.z=Math.PI/4;reactor.add(bezelInner)
+    const gem=new T.Mesh(new T.BoxGeometry(.074,.074,.042),chrono)
+    gem.position.set(0,.39,-.193);gem.rotation.z=Math.PI/4;reactor.add(gem)
+    for(const side of [-1,1]){
+      const rib=new T.Mesh(new T.BoxGeometry(.095,.032,.026),scarlet)
+      rib.position.set(side*.115,.405,-.172);rib.rotation.z=-side*.26;reactor.add(rib)
+    }
+    modules.push({mesh:reactor,parent:spine,s:1,driver(_mesh,_side,k,state){
+      const od=Math.max(0,Math.min(1,state.rivalsOverdrive||0))
+      chrono.emissiveIntensity=2.2+1.8*od+.35*Math.sin(k.t*11)*od
+      gem.scale.setScalar(1+.16*od)
+    }})
+
+    // Articulated Dorsal Armor Overdrive Wing-Fins (4-vane X-array)
+    for(const side of [-1,1]){
+      const wing=new T.Group();wing.name='Marvel Rivals overdrive wing '+side
+      wing.position.set(side*.12,.43,.155)
+      const upperVane=new T.Mesh(new T.BoxGeometry(.042,.44,.14),scarlet)
+      upperVane.position.set(side*.07,.16,.04);upperVane.rotation.set(-.18,side*.16,-side*.42);upperVane.castShadow=true;wing.add(upperVane)
+      const goldTrim=new T.Mesh(new T.BoxGeometry(.046,.38,.034),gold)
+      goldTrim.position.set(side*.085,.17,.095);goldTrim.rotation.set(-.18,side*.16,-side*.42);wing.add(goldTrim)
+      const plasmaBlade=new T.Mesh(new T.BoxGeometry(.018,.42,.048),chrono)
+      plasmaBlade.position.set(side*.095,.18,.118);plasmaBlade.rotation.set(-.18,side*.16,-side*.42);wing.add(plasmaBlade)
+      const lowerVane=new T.Mesh(new T.BoxGeometry(.034,.28,.105),carbon)
+      lowerVane.position.set(side*.055,-.11,.035);lowerVane.rotation.set(.22,side*.14,-side*2.18);wing.add(lowerVane)
+      const lowerGlow=new T.Mesh(new T.BoxGeometry(.016,.24,.032),chrono)
+      lowerGlow.position.set(side*.07,-.12,.082);lowerGlow.rotation.set(.22,side*.14,-side*2.18);wing.add(lowerGlow)
+      modules.push({mesh:wing,parent:spine,s:side,driver(mesh,s,k,state){
+        const od=state.showcase?.55:state.statue?.35:Math.max(0,Math.min(1,Math.max(state.rivalsOverdrive||0,(state.boost||0)*.65)))
+        mesh.rotation.z=-s*(.12+.48*od)
+        mesh.rotation.y=s*(.08+.26*od)
+        mesh.position.x=s*(.12+.045*od)
+        plasmaBlade.scale.y=.75+.45*od+.06*Math.sin(k.t*14)*od
+      }})
+    }
+
+    // Shoulder Micro-Missile Barrage Pods & Forearm Nano Pulse Emitters
+    for(const limb of limbs){
+      const side=limb.s
+      const pod=new T.Group();pod.name='Marvel Rivals missile pod '+side
+      const shell=new T.Mesh(new T.BoxGeometry(.155,.085,.21),scarlet)
+      shell.position.set(side*.075,.075,-.01);shell.rotation.z=-side*.22;shell.castShadow=true;pod.add(shell)
+      const hatch=new T.Mesh(new T.BoxGeometry(.13,.028,.16),gold)
+      hatch.position.set(side*.08,.122,-.02);hatch.rotation.z=-side*.22;pod.add(hatch)
+      const ports=new T.Mesh(new T.BoxGeometry(.11,.035,.04),chrono)
+      ports.position.set(side*.08,.095,-.115);ports.rotation.z=-side*.22;pod.add(ports)
+      modules.push({mesh:pod,parent:limb.arm,s:side,driver(_mesh,s,_k,state){
+        const open=Math.max(state.rivalsMissiles||0,(state.rivalsOverdrive||0)*.6)
+        hatch.position.y=.122+.038*open
+        hatch.rotation.x=-.48*open
+        hatch.rotation.z=-s*.22
+      }})
+
+      const cuff=new T.Group();cuff.name='Marvel Rivals nano emitter '+side
+      const frame=new T.Mesh(new T.BoxGeometry(.095,.19,.115),scarlet)
+      frame.position.set(side*.046,-.08,.01);cuff.add(frame)
+      const rail=new T.Mesh(new T.BoxGeometry(.026,.17,.032),chrono)
+      rail.position.set(side*.088,-.085,-.038);cuff.add(rail)
+      const crown=new T.Mesh(new T.BoxGeometry(.078,.045,.095),gold)
+      crown.position.set(side*.048,-.165,-.01);cuff.add(crown)
+      modules.push({mesh:cuff,parent:limb.wrist,s:side,driver(){}})
+    }
+  }
   return modules
 }

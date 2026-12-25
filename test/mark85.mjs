@@ -13,5 +13,5 @@ assert.match(gear,/mark50Modules\(\{limbs,spine\},modules,id===30\?'Mark 85':'Bl
 assert.match(main,/kit\?\.nano/, 'Mark 85 should be enabled in nanotech weapon handlers via kit.nano')
 assert.match(main,/kit\?\.refocuser/, 'refocuser widens Mark 85 nanohammer shockwaves')
 assert.match(main,/flightShakeLoad\(/, 'dynamic flight camera shake load should be active')
-assert.match(manual,/Browse (?:all )?36 suits/, 'manual should reflect 36 total suits')
+assert.match(manual,/Browse (?:all )?37 suits/, 'manual should reflect 37 total suits')
 console.log('MARK 85 + DYNAMIC CAMERA CHECK OK')

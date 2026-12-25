@@ -12,7 +12,7 @@ const scenes={
   Air:[['hover','Hover'],['flight','Cruise'],['boost','Afterburner'],['drift','Bank and drift'],['carve','Power turn'],['arrest','Air brake'],['flip','Somersault'],['vault','Back vault'],['roll','Barrel roll'],['dive','Dive'],['ram','Wall brace'],['push','Wall kick'],['corkL','Left corkscrew'],['corkR','Right corkscrew'],['loop','Vertical loop'],['airdrop','Air drop']],
   Combat:[['airCombo','Air intercept'],['knee','Knee and rebound'],['combo','Jab / cross / kick'],['punch','Jab'],['cross','Cross'],['kick','Kick'],['uppercut','Uppercut'],['block','Guard'],['parry','Counter'],['dodge','Evade'],['hurt','Hit reaction'],['ko','Knockdown']],
   Systems:[['assembly','Suit up'],['pulse','Alternating palms'],['beam','Twin beam'],['chest','Core burst'],['salvo','Salvo'],['flame','Flame jets'],['sweep','Solar sweep'],['shock','Shock wave'],['fracture','Fracture'],['slam','Ground slam'],['carry','Lift and throw']],
-  'Stark & Nanotech':[['nanoblade','Nanoblade slash'],['rotaryGun','Rotary gun'],['rockets','Rocket pods'],['crab','Crab cannon'],['displacer','Energy displacer'],['nanoshield','Nanoshield'],['boostWings','Flight stabilizers'],['rescueDrones','Rescue drone halo'],['autoTurret','Shoulder auto-gatling']]
+  'Stark & Nanotech':[['nanoblade','Nanoblade slash'],['rotaryGun','Rotary gun'],['rockets','Rocket pods'],['crab','Crab cannon'],['displacer','Energy displacer'],['nanoshield','Nanoshield'],['boostWings','Flight stabilizers'],['rescueDrones','Rescue drone halo'],['autoTurret','Shoulder auto-gatling'],['rivalsOverdrive','Marvel Rivals Overdrive']]
 }
 const times={punch:.365,cross:.435,kick:.58,uppercut:.593,parry:.405,dodge:.46,block:.87,hurt:.34,ko:1.04,shock:.63,fracture:1.02,launch:.5,slam:.6,chest:1.1,salvo:1.25,sweep:1.65,nanoblade:.68,flame:1.2,beam:1}
 async function start(){
@@ -208,6 +208,7 @@ async function start(){
     if(mode==='boostWings'){state.fly=1;state.grounded=false;state.boost=deploy;state.speed=36+82*deploy;loc.y=.74}
     if(mode==='rescueDrones'){state.fly=1;state.grounded=false;state.rescueDrones=deploy;loc.y=.74}
     if(mode==='autoTurret'){state.autoTurret=deploy;state.turretYaw=Math.sin(t*3.2)*.65}
+    if(mode==='rivalsOverdrive'){state.fly=1;state.grounded=false;state.rivalsOverdrive=deploy;state.rivalsMissiles=deploy;state.boost=deploy*.6;loc.y=.74}
     hero.update(step,state)
     if(visuals){
        fxPreview.update(step,{...state,camera:proxy,heading:forward,kit:suits[selected]})

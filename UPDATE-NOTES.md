@@ -1,32 +1,44 @@
-# AEGIS Update Notes — Stark Expansion & Laptop-Friendly Controls
+# AEGIS Update Notes — Stark Expansion, Marvel Rivals Iron Man & Boss Encounters
 
-This update resolves every gameplay, rendering, and layout issue identified in the Stark fork and implements the full 36-suit roster, Hall of Armor 3-wing exhibition, Combat Simulation wave scoring, Stark Tower service gantry, and J.A.R.V.I.S. / F.R.I.D.A.Y. / VERONICA first-person tactical visor.
+This update resolves every gameplay, rendering, and layout issue identified in the Stark fork and expands the game to a 37-suit roster—including a faithful **Marvel Rivals Iron Man** armor with his authentic exclusive ability kit, **House Party Protocol**, **Open-City Civilian Tony Stark & Mark 42 Prehensile Remote Suit-Up**, **Hall of Armor Suit Walking Animations**, **High-Altitude Icing & Supersonic Mach Cones**, **Charged Unibeam Overdrive**, **Multi-Phase Armored Boss Encounters**, and **J.A.R.V.I.S. / F.R.I.D.A.Y. Voice Callouts & Dynamic Emergency Alerts**.
 
-## 36-Suit Roster & Procedural 3D Hardware
+## 37-Suit Roster & Procedural 3D Hardware
 
-- **Expanded to 36 suits** with bespoke finish palettes, propulsion profiles, movement tuning, and 36 distinct procedural Web Audio synthesizer profiles (`src/suits.js`, `src/sound.js`, `src/gear30.js`):
+- **Expanded to 37 suits** with bespoke finish palettes, propulsion profiles, movement tuning, and 37 distinct procedural Web Audio synthesizer profiles (`src/suits.js`, `src/sound.js`, `src/gear30.js`):
   - **Mark 50** (`28`), **Bleeding Edge** (`29`), **Mark 47** (`30`), **Mark 85** (`31`), **Starboost / Mark 39** (`32`)
   - **Hulkbuster / Mark 44** (`33`): Heavy exo-frame cowl, hydraulic chest yoke, piston gauntlets, twin dorsal boosters, `+65%` punch force, `94%` frontal guard, Juggernaut Charge bulldozing, Seismic Slam (`8`), and Seismic Overdrive Breaker (`Enter`).
   - **Rescue / Mark 49** (`34`): Blue-and-champagne gold armor with 6 dorsal wing-pack drones that detach into an autonomous 3D orbiting escort halo (`0`, zapping nearby threats and trickling repairs) plus a wide repair barrier (`9`, `+30` Armor HP).
-  - **Stealth / Mark 15 "Sneaky"** (`35`): Matte gunmetal armor with dorsal radar-deflecting chines, deployable translucent stealth forearm blades (`Y`), and active optical camouflage (`Enter`) that fades armor opacity, evades incoming fire, and grants `2.2×` ambush damage on the opening strike.
+  - **Stealth / Mark 15 "Sneaky"** (`35`): Matte gunmetal armor with dorsal radar-deflecting chines, deployable translucent stealth forearm blades (`Y`), and zero-freeze shader-driven active optical camouflage (`Enter`).
   - **Silver Centurion / Mark 33** (`36`): Crimson-and-brushed-silver heavy munitions armor with terraced pauldrons, glowing energizer forearm blades (`Y`), wrist rotary gun (`7`), missile pods (`I`), and an autonomous swiveling 4-barrel shoulder gatling turret (`0`).
+  - **Marvel Rivals Iron Man / Chronovium Nanosuit** (`37`): Bold scarlet-crimson, bright champagne-gold, and dark carbon tactical armor with a glowing diamond Chronovium chest Arc Reactor, flaring 4-vane **Armor Overdrive** dorsal wings, shoulder **Micro-Missile** pods, and forearm **Nano Pulse** emitters (`src/rivals.js`). Strictly enforces **only** his authentic *Marvel Rivals* skill set (blocking non-Rivals AEGIS keys):
+    - `Left Click`: **Repulsor Blast** (Nano Pulse Cannons — 1-2-Twin 3-shot cadence with 5 m spherical Spell Field AoE splash, sharing a 100 Nano Core ammo pool with auto-reload and `R` manual reload).
+    - `Right Click` / `1`: **Unibeam** (28.5 m continuous high-DPS chest beam sharing the 100-ammo pool, boosted from `140 DPS` to `192 DPS` during Armor Overdrive).
+    - `Shift`: **Hyper-Velocity** (swift forward flight state consuming rechargeable energy; infinite during Armor Overdrive).
+    - `E`: **Armor Overdrive** (`10 s` supercharged state, `20 s` CD: `+50` Bonus Shield HP, infinite ammo & Hyper-Velocity, `+36%` weapon damage, flaring Chronovium dorsal wings, and `+2.4 s` duration extension per KO).
+    - `F` / `2`: **Micro-Missile Barrage** (`8 s` CD: 10 homing/bombardment micro-missiles **exclusively usable during Hyper-Velocity or Armor Overdrive**; `Alt + F` toggles flight).
+    - `Q` / `Enter`: **Invincible Pulse Cannon** (*"MAXIMUM PULSE!"* Ultimate: `0.56 s` hover windup firing a massive plasma warhead with a dispersive wake DoT and `26 m` catastrophic impact blast).
 - **Veronica Orbital Hulkbuster Drop**: Pressing `Enter` on **Mark 47** (or `Shift + Enter` on **Mark 85**) calls down an orbital pod strike that deals area slam damage, repairs armor, recharges boost, and hot-swaps live into **Hulkbuster** (`Shift + Enter` ejects back into the prior suit).
 
 ## Laptop-Friendly Controls (Zero `=` or `-` Bindings)
 
-All punctuation/symbol combat bindings (`=` and `-`) have been removed in favor of standard laptop keys, and `Z` is restored to **180° Flight Reversal** across all 36 suits:
+All punctuation/symbol combat bindings (`=` and `-`) remain completely eliminated in favor of standard laptop keys:
 
 | Key | Action |
 |---|---|
-| `Z` | 180° Flight Reversal (all 36 suits) |
+| `Shift + H` | **House Party Protocol** — summon / recall 3 autonomous AI Iron Legion wingmen |
+| `Shift + X` | **Step Out of Armor** anywhere in the city as civilian Tony Stark (`E` / `Y` / `Enter` calls Mark 42 Prehensile Remote Suit-Up) |
+| `Shift + B` | **Boss Encounter** — summon / cycle Iron Monger, Whiplash Mk II, Hammer Drone Vanguard, and Crimson Dynamo (also `[7]` at Hall Console) |
+| `Shift + M` | **J.A.R.V.I.S. / F.R.I.D.A.Y. Emergency Alert** — dispatch a live 3D city emergency beacon & radio callout |
+| `Hold 1` | **Charged Unibeam Overdrive** — continuous 85 m chest thermal cutting laser (tapping `1` keeps quick chest blast; thaws high-altitude icing) |
+| `Z` | 180° Flight Reversal (all 37 suits) |
 | `7` | Retractable rotary gun (`Alt + 7` or non-gun suits visit Skyport Meridian) |
 | `I` | Guided rocket pods / micro-rockets (recalls to Aegis Tower on non-rocket suits) |
-| `Backspace` / `Home` | Recall to Aegis Tower on all 36 suits |
-| `Y` | Physical nanoblades / stealth blades / energizer forearm blades (dedicated close-quarters melee slash) |
+| `Backspace` / `Home` | Recall to Aegis Tower on all 37 suits |
+| `Y` | Physical nanoblades / stealth blades / energizer forearm blades |
 | `8` | Nanohammer / Refocused Nanohammer / Hulkbuster Seismic Slam |
 | `9` | Nanoshield / Rescue Wide Repair Barrier (`+30` Armor HP) |
 | `0` | Crab Cannon Array / Rescue 6-Drone Escort Halo / Silver Centurion Auto-Tracking Shoulder Gatling |
-| `Enter` | Energy Displacer Cannon / Veronica Hulkbuster Drop / Hulkbuster Seismic Breaker (`Shift + Enter` Eject) / Stealth Optical Camo |
+| `Enter` | Energy Displacer / Veronica Drop / Hulkbuster Breaker / Stealth Camo / Marvel Rivals Ultimate (`Q` / `Enter`) |
 | `F3` | Toggle F.R.I.D.A.Y. / J.A.R.V.I.S. / VERONICA Third-Person Tactical AR HUD |
 | `CapsLock` / `F2` | Toggle J.A.R.V.I.S. / F.R.I.D.A.Y. / VERONICA First-Person Tactical Helmet Visor |
 | `F4` / `Shift + F3` | Toggle FPS, frame time, and resolution counter |
@@ -34,15 +46,10 @@ All punctuation/symbol combat bindings (`=` and `-`) have been removed in favor 
 
 ## New Systems & Bug Fixes
 
-- **Zero-Freeze Stealth Optical Camo**: Replaced runtime `transparent` / `depthWrite` / `needsUpdate` material mutations with a precompiled `stealthCloak` screen-space dithered refraction shader uniform on `armorMaterial` and Stealth hardware (`src/hero.js`, `src/gear30.js`, `src/main.js`), completely eliminating GPU shader recompilation freezes when pressing `Enter`.
-- **NPC-Based Tony Stark & Biomechanical Walking Animation in Hall of Armor**: Rebuilt Tony Stark directly on the in-game `people21` NPC sculpts (`streetKit`) with a chest Arc Reactor, trimmed Stark goatee, tinted eyewear, full 2-bone IK knee/ankle/elbow/torso/head walking & jogging animations, and live articulated Iron Man stride & flying-plate assembly when suited up (`src/hall.js`).
-- **Effortless Free Mouse Look (No Clicking Required)**: Moving the mouse alone immediately steers where the player looks in both Hall of Armor and flight/ground play (with unlocked cursor delta fallback, Look Sensitivity / Invert Y support, and smooth screen-edge pan assist on laptop trackpads).
-- **Third-Person F.R.I.D.A.Y. / J.A.R.V.I.S. Tactical HUD (`F3`)**: Added a third-person holographic AR HUD mode (`F3`) with Stark corner reticles, left/right armor & flight diagnostic wings (Hull Integrity, Arc Output, Altitude, Airspeed/Mach, G-Load, Threat Radar), a 3D-projected rotating Arc Halo around the suit, 360° compass, and live 3D target lock boxes while keeping the chase camera and visible armor (`src/jarvis-visor.js`, `src/style.css`).
-- **Stark Tower Roof Service Gantry**: Mechanical 4-arm gantry pad on Aegis Tower's open rear apron (`x = -156, z = 184.5`) that repairs `+32 HP/s`, recharges boost, and hot-swaps suits in the field via `←` / `→` (`src/gantry.js`).
-- **Combat Simulation Overhaul**: Combo streak multiplier (`×1.0` to `×3.0`, resets on taking damage), between-wave nano-repair (`+45` Armor HP & full boost), live `#race` wave/score/combo HUD banner, clean KO/retry counter resyncing, pause-menu CSS alignment, and `localStorage` high-score persistence (`src/arena.js`).
-- **Additional Bug & Geometry Fixes**:
-  - Fixed portrait/mobile Hangar `TypeError` crash when displaying more than 30 suits (`src/hangar.js`).
-  - Fixed Three.js `Mesh(EdgesGeometry)` rendering artifact on Nanoshield by switching to `LineSegments` + physical gold torus boss (`src/gear30.js`).
-  - Replaced the 32 m Solar Sweep beam reuse on nanoblades with a dedicated physical close-quarters `nanoblade` slash action (`src/pilot-actions.js`, `src/motion32.js`).
-  - Fixed mobile touch `Tactics → Tower` button to dispatch `'Home'` and updated the `Nano` touch bank (`src/touch33.js`).
-  - Added a `Stark & Nanotech` preset group to **Motion Lab** (`/lab`) so all 36 suits and deployable hardware rigs can be scrubbed frame-by-frame (`src/lab.js`).
+- **House Party Protocol (`Shift + H`)**: Deploys 3 autonomous AI Iron Legion wingmen from the Hall of Armor roster (`src/legion.js`) that drop in from Stark Tower airspace, fly V-formation flanks, orbit and fire repulsors at nearby hostiles and bosses, and draw incoming fire.
+- **Open-City Civilian Tony Stark & Mark 42 Prehensile Remote Suit-Up (`Shift + X`)**: Step out of your armor anywhere in the city as NPC-based Tony Stark (`src/prehensile.js`), leaving your empty suit standing sentry, walk/sprint/jump on foot, and press `E` / `Y` / `Enter` to summon 8 propulsion-driven armor modules flying across the skyline onto Tony's body—even mid-air!
+- **Hall of Armor Suit Walking Animations & 3-Wing 37-Suit Exhibition**: Fixed world-space motion propagation on `hero.root` inside Hall of Armor (`src/hall.js`) so every equipped Iron Man armor animates its full 26-channel walking, turning, and sprinting stride alongside civilian Tony Stark (`Wing I 01–13`, `Wing II 14–26`, `Wing III 27–37`, plus `[7] Boss fight` at the central holo-table).
+- **High-Altitude Icing, Supersonic Mach Vapor Cone & Re-Entry Plasma**: Sustained flight above `250 m` in standard alloy armors builds frost (`#frostHud`) until thrusters ice over and stall—resisted by space, nanotech, Starboost, and Marvel Rivals armors, and thawed by dropping altitude or firing **Unibeam Overdrive** (`Hold 1`) (`src/atmosphere.js`). Crossing `52 m/s` deploys a 3D Mach vapor cone with sonic boom, plus an orange re-entry plasma sheath on high-altitude dives.
+- **Multi-Phase Armored Boss Encounters (`Shift + B` / Hall Console `[7]` / Combat Sim / Emergency Alerts)**: Battle **Iron Monger**, **Whiplash Mk II**, **Hammer Drone Vanguard** (with 2 orbiting assault escort drones), and **Crimson Dynamo** (with Phase II electromagnetic barrier) complete with `#bossHud` health/phase bars and telegraphed heavy slams (`src/bosses.js`).
+- **J.A.R.V.I.S. / F.R.I.D.A.Y. Voice Callouts & Dynamic Emergency Alerts (`Shift + M`)**: Synthesized Web Speech API radio callouts tuned to J.A.R.V.I.S. or F.R.I.D.A.Y. + procedural Web Audio comm-chirps and live 3D glowing city emergency beacons (`src/jarvis-voice.js`).
+- **Zero-Freeze Stealth Optical Camo, Free No-Click Mouse Look & Third-Person `F3` HUD**: Precompiled `stealthCloak` dither uniform (`src/hero.js`, `src/gear30.js`), effortless mouse-move look (`src/main.js`, `src/hall.js`), third-person holographic AR HUD (`src/jarvis-visor.js`), Stark Tower roof service gantry (`src/gantry.js`), and Combat Simulation wave combo/repair overhaul (`src/arena.js`).

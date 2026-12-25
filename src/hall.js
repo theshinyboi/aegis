@@ -34,7 +34,8 @@ function form(n,rows,modify){
 // Builds Tony Stark directly from the in-game NPC streetKit (src/people21.js)
 // and drives the exact 2-bone IK knee, ankle, elbow, torso and head walk cycle
 // from src/pedestrians.js, accented with Tony's chest Arc Reactor and goatee.
-function createTonyNpc(parent){
+// Exported so open-city civilian Tony Stark (src/prehensile.js) shares the exact model!
+export function createTonyNpc(parent){
   const group=new T.Group()
   group.name='Tony Stark NPC'
   parent.add(group)
@@ -84,8 +85,6 @@ function createTonyNpc(parent){
   })
   const contact=batch('Contact shadows',new T.PlaneGeometry().rotateX(-PI*.5),3,shadeMat)
 
-  // Signature Tony Stark overlays tracked onto the animated NPC trunk and head:
-  // chest Arc Reactor under his open workshop blazer + trimmed Stark goatee.
   const arcAnchor=new T.Group()
   arcAnchor.matrixAutoUpdate=false
   const bezel=new T.Mesh(
@@ -151,7 +150,7 @@ function createTonyNpc(parent){
     inst.setColorAt(i,c)
   }
 
-  function pose({phase=0,weight=0,run=0,time=0,bodyYaw=PI,lookYaw=0,lookPitch=0,turnRate=0}={}){
+  function pose({phase=0,weight=0,run=0,time=0,bodyYaw=PI,lookYaw=0,lookPitch=0,turnRate=0,callArm=0}={}){
     for(const m of meshes)m.count=0
     const {coat,skin,hair,pants,width}=p
     const stride=1.38+1.15*run
@@ -200,7 +199,6 @@ function createTonyNpc(parent){
     headAnchor.matrix.copy(head)
     headAnchor.matrixWorldNeedsUpdate=true
 
-    // 2-bone IK knee/ankle leg cycle + 2-bone elbow/hand arm swing.
     const stance=.514-.279*run
     for(const s of dirs){
       const step=(phase+(s>0?.5:0))%1
@@ -230,9 +228,13 @@ function createTonyNpc(parent){
       draw(contact,root,0xffffff,lx,.014,footZ+.028,.28*(1-.65*lift*weight),1,.45*(1-.65*lift*weight))
 
       const cycle=cos(TAU*(step+.25-.5*stance))*weight
-      const angle=.11+run*.28+(.38+.52*run)*cycle
-      const lower=angle-.34-.92*run*weight
-      const spread=s*.105,cross=0
+      const reachOut=s>0?callArm:0
+      let angle=.11+run*.28+(.38+.52*run)*cycle
+      let lower=angle-.34-.92*run*weight
+      // Mark 42 beckoning hand gesture when calling remote armor pieces!
+      angle+=(-1.48-angle)*reachOut
+      lower+=(-1.56-lower)*reachOut
+      const spread=s*(.105+.18*reachOut),cross=0
       const shoulder=s*(.173*width+.01)
       const upper=.293*cos(spread),fore=.247*cos(cross)
       const elbowX=shoulder+.293*sin(spread)
@@ -267,11 +269,6 @@ function createTonyNpc(parent){
   return {group,pose,fitted:!!fitted}
 }
 
-// Interactive Stark Workshop / Hall of Armor interior hub where the player
-// roams on foot as Tony Stark (built on the in-game NPC rig with full walk
-// animation) or suited up in live articulated armor, browses all 36 armors
-// across three workshop wings, triggers an animated gantry suit-up sequence,
-// and launches missions from the holographic console.
 export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environment,onEnter,onEquip,onLaunch,onExit,sound}){
   const scene=new T.Scene()
   scene.background=new T.Color(0x070d16)
@@ -285,7 +282,6 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
   const room=new T.Group()
   scene.add(room)
 
-  // Lighting
   scene.add(new T.HemisphereLight(0xa4d4ff,0x141e2d,1.35))
   const key=new T.DirectionalLight(0xe6f6ff,2.2)
   key.position.set(6,13,6)
@@ -297,35 +293,31 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
   rim.position.set(0,4.5,0)
   scene.add(rim)
 
-  // Shared Workshop Materials
   const floorMat=new T.MeshStandardMaterial({color:0x0f1722,metalness:.78,roughness:.26})
   const steelMat=new T.MeshStandardMaterial({color:0x222c3a,metalness:.84,roughness:.3})
   const trimMat=new T.MeshStandardMaterial({color:0x54d8ff,emissive:0x1b8fb8,emissiveIntensity:1.5,metalness:.2,roughness:.2})
   const goldMat=new T.MeshStandardMaterial({color:0xffc85e,emissive:0x8c5610,emissiveIntensity:1.2,metalness:.82,roughness:.2})
   const glassMat=new T.MeshStandardMaterial({color:0x78c8e8,transparent:true,opacity:.12,metalness:.2,roughness:.1,side:T.DoubleSide,depthWrite:false})
 
-  // Workshop floor & concentric tech rings
-  const floor=new T.Mesh(new T.CylinderGeometry(17.2,17.2,.3,56),floorMat)
+  const floor=new T.Mesh(new T.CylinderGeometry(17.6,17.6,.3,56),floorMat)
   floor.position.y=-.15;room.add(floor)
-  for(const r of [3.4,7.5,12.1,16.2]){
+  for(const r of [3.4,7.5,12.4,16.5]){
     const ring=new T.Mesh(new T.RingGeometry(r-.045,r+.045,64),trimMat)
     ring.rotation.x=-PI/2;ring.position.y=.008;room.add(ring)
   }
 
-  // Ceiling dome & radial gantry ribs
-  const ceiling=new T.Mesh(new T.CylinderGeometry(17.2,17.2,.3,56),steelMat)
+  const ceiling=new T.Mesh(new T.CylinderGeometry(17.6,17.6,.3,56),steelMat)
   ceiling.position.y=7.8;room.add(ceiling)
   for(let i=0;i<8;i++){
     const a=i*PI/4
-    const beam=new T.Mesh(new T.BoxGeometry(.35,.32,33.5),steelMat)
+    const beam=new T.Mesh(new T.BoxGeometry(.35,.32,34.2),steelMat)
     beam.position.set(0,7.48,0);beam.rotation.y=a;room.add(beam)
     const pillar=new T.Mesh(new T.BoxGeometry(.55,7.8,.55),steelMat)
-    pillar.position.set(sin(a)*16.2,3.9,cos(a)*16.2);room.add(pillar)
+    pillar.position.set(sin(a)*16.5,3.9,cos(a)*16.5);room.add(pillar)
     const strip=new T.Mesh(new T.BoxGeometry(.09,6.6,.09),trimMat)
-    strip.position.set(sin(a)*15.86,3.7,cos(a)*15.86);room.add(strip)
+    strip.position.set(sin(a)*16.16,3.7,cos(a)*16.16);room.add(strip)
   }
 
-  // Central Holographic Mission Console
   const consoleGroup=new T.Group()
   const base=new T.Mesh(new T.CylinderGeometry(1.45,1.7,.92,28),steelMat)
   base.position.y=.46;consoleGroup.add(base)
@@ -340,21 +332,22 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
   holoRing.position.y=1.98;holoRing.rotation.x=PI*.35;consoleGroup.add(holoRing)
   room.add(consoleGroup)
 
-  // Three browsable 12-bay wings cover all 36 armors cleanly.
+  // Three browsable 13-bay wings cover all 37 armors cleanly (13 + 13 + 11).
   const wingTitles=[
-    'Wing I · Classic AEGIS (01–12)',
-    'Wing II · Tactical & Flight (13–24)',
-    'Wing III · Stark & Specialty (25–36)'
+    'Wing I · Classic AEGIS (01–13)',
+    'Wing II · Tactical & Flight (14–26)',
+    'Wing III · Stark & Marvel Rivals (27–37)'
   ]
-  const bayCount=12
+  const bayCount=13
   const bays=[]
-  const bayGeo=new T.CylinderGeometry(1.1,1.2,.22,24)
-  const archGeo=new T.BoxGeometry(2.1,.18,1.78)
-  const backGeo=new T.BoxGeometry(1.94,3.6,.16)
-  const strutGeo=new T.BoxGeometry(.12,3.6,.12)
-  const glassGeo=new T.PlaneGeometry(1.88,3.26)
-  const plaqueGeo=new T.PlaneGeometry(1.52,.31)
+  const bayGeo=new T.CylinderGeometry(1.06,1.16,.22,24)
+  const archGeo=new T.BoxGeometry(2.02,.18,1.74)
+  const backGeo=new T.BoxGeometry(1.88,3.6,.16)
+  const strutGeo=new T.BoxGeometry(.11,3.6,.11)
+  const glassGeo=new T.PlaneGeometry(1.82,3.26)
+  const plaqueGeo=new T.PlaneGeometry(1.48,.31)
 
+  // Articulated fallback figure (with hip & shoulder joints so even headless Node tests without live hero animate limbs).
   function makeFallbackFigure(suitIdx){
     const pal=finishes[suitIdx]||finishes[0]
     const g=new T.Group()
@@ -366,18 +359,24 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     reactor.rotation.x=PI/2;reactor.position.set(0,1.34,-.135);g.add(reactor)
     const head=new T.Mesh(new T.BoxGeometry(.24,.28,.24),shell);head.position.y=1.74;g.add(head)
     const visor=new T.Mesh(new T.BoxGeometry(.18,.06,.04),glow);visor.position.set(0,1.76,-.125);g.add(visor)
+    const armPivots=[],legPivots=[]
     for(const s of [-1,1]){
-      const shoulder=new T.Mesh(new T.BoxGeometry(.16,.18,.22),accent);shoulder.position.set(s*.31,1.48,0);g.add(shoulder)
-      const arm=new T.Mesh(new T.BoxGeometry(.13,.52,.15),shell);arm.position.set(s*.31,1.14,0);g.add(arm)
-      const leg=new T.Mesh(new T.BoxGeometry(.16,.78,.18),shell);leg.position.set(s*.13,.56,0);g.add(leg)
+      const armPivot=new T.Group();armPivot.position.set(s*.31,1.46,0)
+      const shoulder=new T.Mesh(new T.BoxGeometry(.16,.18,.22),accent);shoulder.position.y=.02;armPivot.add(shoulder)
+      const arm=new T.Mesh(new T.BoxGeometry(.13,.52,.15),shell);arm.position.y=-.30;armPivot.add(arm)
+      g.add(armPivot);armPivots.push(armPivot)
+
+      const legPivot=new T.Group();legPivot.position.set(s*.13,.92,0)
+      const leg=new T.Mesh(new T.BoxGeometry(.16,.78,.18),shell);leg.position.y=-.39;legPivot.add(leg)
+      g.add(legPivot);legPivots.push(legPivot)
     }
+    g.userData.limbs={armPivots,legPivots}
     return g
   }
 
   function makeSuitFigure(suitIdx){
     const built=statue?.(suitIdx)
     if(built){
-      // Titan faces local -Z; rotate to face +Z (out of the bay toward the center).
       const holder=new T.Group()
       built.rotation.y=PI
       holder.add(built)
@@ -410,7 +409,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
       ctx.font='700 26px monospace'
       ctx.fillStyle=selected?'#4d2e08':'#9ec9e6'
       ctx.fillText(String(suitIdx+1).padStart(2,'0'),22,50)
-      ctx.font='800 30px Arial, sans-serif'
+      ctx.font='800 28px Arial, sans-serif'
       ctx.fillStyle=selected?'#1a1106':'#f2f9ff'
       ctx.fillText(s.title.toUpperCase(),74,51,294)
       tex.needsUpdate=true
@@ -419,8 +418,8 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
   }
 
   for(let i=0;i<bayCount;i++){
-    const angle=-PI*.8+(i/(bayCount-1))*PI*1.6
-    const x=sin(angle)*12.2,z=cos(angle)*12.2
+    const angle=-PI*.82+(i/(bayCount-1))*PI*1.64
+    const x=sin(angle)*12.6,z=cos(angle)*12.6
     const bay=new T.Group()
     bay.position.set(x,0,z)
     bay.lookAt(0,0,0)
@@ -429,11 +428,11 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     const cap=new T.Mesh(archGeo,steelMat);cap.position.y=3.72;bay.add(cap)
     const back=new T.Mesh(backGeo,steelMat);back.position.set(0,1.9,-.78);bay.add(back)
     for(const s of [-1,1]){
-      const st=new T.Mesh(strutGeo,steelMat);st.position.set(s*.95,1.9,-.68);bay.add(st)
-      const lite=new T.Mesh(new T.BoxGeometry(.05,3.3,.05),trimMat);lite.position.set(s*.85,1.9,-.65);bay.add(lite)
+      const st=new T.Mesh(strutGeo,steelMat);st.position.set(s*.91,1.9,-.68);bay.add(st)
+      const lite=new T.Mesh(new T.BoxGeometry(.05,3.3,.05),trimMat);lite.position.set(s*.82,1.9,-.65);bay.add(lite)
     }
     const glass=new T.Mesh(glassGeo,glassMat);glass.position.set(0,1.9,.64);bay.add(glass)
-    const ring=new T.Mesh(new T.TorusGeometry(1.08,.032,8,32),trimMat)
+    const ring=new T.Mesh(new T.TorusGeometry(1.04,.032,8,32),trimMat)
     ring.rotation.x=PI/2;ring.position.y=.23;bay.add(ring)
     const baySpot=new T.PointLight(0x7be8ff,.85,5.5)
     baySpot.position.set(0,3.2,.35);bay.add(baySpot)
@@ -449,15 +448,14 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     bays.push({slot:i,suitIdx:i,x,z,bay,mount,figure:null,ring,plaque})
   }
 
-  // Walkable NPC-based Tony Stark character + live Gantry Suit-Up overlay
+  // Walkable NPC-based Tony Stark character + world-space live articulated Armor
   const player=new T.Group()
   const civilian=new T.Group()
   const tony=createTonyNpc(civilian)
-  const armoredHolder=new T.Group()
-  armoredHolder.visible=false
-  player.add(civilian,armoredHolder)
+  const armoredFallback=new T.Group()
+  armoredFallback.visible=false
+  player.add(civilian,armoredFallback)
 
-  // Holographic Gantry Assembly Rings around the player during Suit-Up
   const gantryRingA=new T.Mesh(new T.TorusGeometry(.82,.028,8,36),goldMat)
   const gantryRingB=new T.Mesh(new T.TorusGeometry(.64,.022,8,36),trimMat)
   gantryRingA.rotation.x=gantryRingB.rotation.x=PI/2
@@ -472,7 +470,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
   let selectedSuit=0,wearingSuit=false,suitUpTimer=0,latchStep=0
   let nearBay=null,nearConsole=false,toast='',toastTimer=0
   let lastMouseX=null,lastMouseY=null,edgePanX=0
-  let savedHeroParent=null
+  let savedHeroParent=null,fallbackRig=null
 
   function cachedFigure(suitIdx){
     if(!statueCache.has(suitIdx))statueCache.set(suitIdx,makeSuitFigure(suitIdx))
@@ -481,8 +479,8 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
 
   function releaseLiveHero(){
     if(!hero?.root)return
-    if(hero.root.parent===armoredHolder){
-      armoredHolder.remove(hero.root)
+    if(hero.root.parent===scene){
+      scene.remove(hero.root)
       if(savedHeroParent)savedHeroParent.add(hero.root)
     }
     hero.root.position.set(0,.028,0)
@@ -517,24 +515,28 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
 
   function syncPlayerArmor(){
     releaseLiveHero()
-    armoredHolder.clear()
+    armoredFallback.clear()
+    fallbackRig=null
     if(wearingSuit){
       if(hero?.root){
+        // Attach hero.root directly to Hall's world scene so src/motion.js
+        // measures real world (dx, dz) displacement and drives the full
+        // 26-channel Iron Man walking, turning, and sprinting animation!
         savedHeroParent=hero.root.parent||savedHeroParent
         hero.setSuit(selectedSuit)
-        hero.root.position.set(0,0,0)
-        hero.root.rotation.set(0,0,0)
+        hero.root.position.set(px,0,pz)
+        hero.root.rotation.set(0,yaw+bodyOffsetYaw,0)
         hero.root.visible=true
-        armoredHolder.add(hero.root)
+        scene.add(hero.root)
+        // Prime motion.js previous position so frame 1 after equip has 0 teleport jump
+        hero.update(1/60,{time:hallTime,suit:selectedSuit,showcase:false,grounded:true,fly:0,speed:0,run:0,assembly:-1})
       }else{
-        const worn=cachedFigure(selectedSuit)
-        // Player faces -Z in walk coordinates; cachedFigure faces +Z, so flip PI.
-        worn.rotation.y=PI
-        armoredHolder.add(worn)
+        fallbackRig=makeFallbackFigure(selectedSuit)
+        armoredFallback.add(fallbackRig)
       }
     }
     civilian.visible=!wearingSuit
-    armoredHolder.visible=wearingSuit
+    armoredFallback.visible=wearingSuit&&!hero?.root
   }
 
   function triggerSuitUp(idx){
@@ -592,15 +594,15 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     const consoleUi=document.getElementById('hallConsole')
     if(!prompt||!consoleUi)return
     if(nearConsole){
-      prompt.textContent='Mission Console — Press 1–6 or click a mission to deploy in '+suits[selectedSuit].title
+      prompt.textContent='Mission Console — Press 1–7 or click a mission to deploy in '+suits[selectedSuit].title
       consoleUi.hidden=false
     }else if(nearBay&&nearBay.suitIdx>=0){
       const s=suits[nearBay.suitIdx]
-      prompt.textContent=`[E] Suit up in ${s.title} (${s.spec})  ·  ← / → Browse 36 armors  ·  [Tab] Switch Wing`+(wearingSuit?'  ·  [X] Step out':'')
+      prompt.textContent=`[E] Suit up in ${s.title} (${s.spec})  ·  ← / → Browse ${suits.length} armors  ·  [Tab] Switch Wing`+(wearingSuit?'  ·  [X] Step out':'')
       consoleUi.hidden=true
     }else{
       prompt.textContent=(wearingSuit?`${suits[selectedSuit].title} active`:'Tony Stark')+
-        ' · Walk with WASD, move mouse to look · [Tab] Switch Wing · ← / → Browse armors'+(wearingSuit?' · [X] Step out':'')
+        ' · Walk with WASD, Shift to sprint, move mouse to look · [Tab] Switch Wing'+(wearingSuit?' · [X] Step out':'')
       consoleUi.hidden=true
     }
     syncStatus()
@@ -608,7 +610,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
 
   function enter(currentSuit=0){
     active=true
-    if(hero?.root?.parent&&hero.root.parent!==armoredHolder)savedHeroParent=hero.root.parent
+    if(hero?.root?.parent&&hero.root.parent!==scene)savedHeroParent=hero.root.parent
     selectedSuit=(currentSuit+suits.length)%suits.length
     wearingSuit=false
     suitUpTimer=0
@@ -672,8 +674,8 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
       syncPrompt()
       return
     }
-    if(nearConsole&&/^Digit[1-6]$/.test(k)){
-      const modes=['start','patrol','arena','invasion','course','pier']
+    if(nearConsole&&/^Digit[1-7]$/.test(k)){
+      const modes=['start','patrol','arena','invasion','course','pier','boss']
       const m=modes[Number(k.slice(-1))-1]
       if(m){
         active=false;keys.clear();lastMouseX=lastMouseY=null;edgePanX=0
@@ -689,12 +691,11 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
   function onMouseDown(e){
     if(!active||nearConsole)return
     const t=e?.target
-    if(t instanceof Element&&t.closest('#hallUi'))return
+    if(t instanceof Element&&t.closest('#hallHud'))return
     if(gameCanvas&&typeof document!=='undefined'&&document.pointerLockElement!==gameCanvas){
       try{gameCanvas.requestPointerLock?.()?.catch?.(()=>{})}catch{}
     }
   }
-  // Just moving the mouse steers where Tony Stark looks — no clicking or dragging required.
   function onMouseMove(e){
     if(!active)return
     let mx=e.movementX,my=e.movementY
@@ -745,13 +746,13 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
       gantryRingB.scale.setScalar(1.1-.25*sin(u*PI))
       const step=Math.floor(u*5)
       if(step>latchStep){latchStep=step;sound?.latch?.(step%4)}
-      if(!hero?.root)armoredHolder.scale.setScalar(.92+.08*T.MathUtils.smoothstep(u,0,.55))
+      if(!hero?.root)armoredFallback.scale.setScalar(.92+.08*T.MathUtils.smoothstep(u,0,.55))
     }
 
     const fwd=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)
     const str=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0)
     const sprinting=keys.has('ShiftLeft')||keys.has('ShiftRight')
-    const speed=sprinting?5.8:2.85
+    const speed=wearingSuit?(sprinting?8.4:4.2):(sprinting?5.8:2.85)
     const len=Math.hypot(fwd,str)
     let moveSpeed=0
     if(len>0){
@@ -760,7 +761,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
       px+=(-sy*nf+cy*ns)*speed*dt
       pz+=(-cy*nf-sy*ns)*speed*dt
       const r=Math.hypot(px,pz)
-      if(r>14.6){px*=14.6/r;pz*=14.6/r}
+      if(r>14.9){px*=14.9/r;pz*=14.9/r}
       if(r<2.08&&r>1e-4){px*=2.08/r;pz*=2.08/r}
       moveSpeed=speed
       const desiredOffset=Math.atan2(-ns,nf)
@@ -787,7 +788,6 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     player.rotation.y=yaw
 
     if(!wearingSuit){
-      // NPC forward is +Z while player forward is -Z, so add PI to bodyOffsetYaw.
       tony.pose({
         phase:walkPhase,
         weight:walkWeight,
@@ -798,9 +798,11 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
         lookPitch:pitch,
         turnRate
       })
-    }else if(hero?.root&&hero.root.parent===armoredHolder){
-      armoredHolder.rotation.y=bodyOffsetYaw
-      armoredHolder.position.y=0
+    }else if(hero?.root&&hero.root.parent===scene){
+      // Move hero.root in world coordinates BEFORE hero.update() so src/motion.js
+      // computes real velocity (dx, dz) and animates the full 26-channel armored stride!
+      hero.root.position.set(px,0,pz)
+      hero.root.rotation.set(0,yaw+bodyOffsetYaw,0)
       hero.update(dt,{
         time:hallTime,
         suit:selectedSuit,
@@ -809,17 +811,19 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
         fly:0,
         land:0,
         speed:moveSpeed*walkWeight,
-        run:clamp((moveSpeed*walkWeight)/5.8,0,1),
+        run:clamp((moveSpeed*walkWeight)/7,0,1),
         sprint:+(sprinting&&len>0),
         turn:clamp(turnRate*.15,-.6,.6),
         sightPitch:pitch,
         assembly:assemblyTime
       })
-      hero.root.position.set(0,0,0)
-      hero.root.rotation.set(0,0,0)
-    }else{
-      armoredHolder.rotation.y=bodyOffsetYaw
-      armoredHolder.position.y=walkWeight*Math.abs(sin(walkPhase*TAU))*.042
+    }else if(fallbackRig?.userData?.limbs){
+      const {armPivots,legPivots}=fallbackRig.userData.limbs
+      const swing=sin(walkPhase*TAU)*walkWeight*(.52+.24*runBlend)
+      armoredFallback.rotation.y=bodyOffsetYaw
+      armoredFallback.position.y=walkWeight*Math.abs(sin(walkPhase*TAU))*.045
+      legPivots[0].rotation.x=swing;legPivots[1].rotation.x=-swing
+      armPivots[0].rotation.x=-swing*.8;armPivots[1].rotation.x=swing*.8
     }
 
     const wasNearConsole=nearConsole
@@ -871,6 +875,11 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     get wing(){return wing},
     get selectedSuit(){return selectedSuit},
     get wearingSuit(){return wearingSuit},
-    stats:()=>({active,wing,selectedSuit,wearingSuit,walkPhase,walkWeight,tonyNpc:tony.fitted,yaw,pitch,bays:bays.filter(b=>b.bay.visible).map(b=>b.suitIdx)})
+    stats:()=>({
+      active,wing,selectedSuit,wearingSuit,walkPhase,walkWeight,
+      armorStride:wearingSuit&&hero?hero.stridePhase:walkPhase,
+      tonyNpc:tony.fitted,yaw,pitch,
+      bays:bays.filter(b=>b.bay.visible).map(b=>b.suitIdx)
+    })
   }
 }

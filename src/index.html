@@ -82,7 +82,7 @@
  <section class="picker" aria-label="Equipped armor">
   <button id="prev" title="Previous armor" aria-label="Previous armor"><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
   <div aria-live="polite">
-   <div id="suitLabel">01 / 36</div>
+   <div id="suitLabel">01 / 37</div>
    <strong id="suitName">Titan</strong>
    <div id="spec">Balanced</div>
   </div>
@@ -100,9 +100,9 @@
  <div class="hall-top">
   <div class="brand"><svg aria-hidden="true"><use href="#i-wing"/></svg><span>HALL OF ARMOR</span></div>
   <div class="hall-wings" role="group" aria-label="Workshop wings">
-   <button type="button" data-hall-wing="0" aria-pressed="false">Wing I (01–12)</button>
-   <button type="button" data-hall-wing="1" aria-pressed="false">Wing II (13–24)</button>
-   <button type="button" data-hall-wing="2" aria-pressed="true">Wing III (25–36)</button>
+   <button type="button" data-hall-wing="0" aria-pressed="false">Wing I (01–13)</button>
+   <button type="button" data-hall-wing="1" aria-pressed="false">Wing II (14–26)</button>
+   <button type="button" data-hall-wing="2" aria-pressed="true">Wing III (27–37)</button>
   </div>
   <button id="hallExit" type="button">Back to menu <kbd>Esc</kbd></button>
  </div>
@@ -116,12 +116,15 @@
    <button type="button" data-launch="invasion"><kbd>4</kbd> Invasion</button>
    <button type="button" data-launch="course"><kbd>5</kbd> Gate run</button>
    <button type="button" data-launch="pier"><kbd>6</kbd> Northstar Pier</button>
+   <button type="button" data-launch="boss"><kbd>7</kbd> Boss fight</button>
   </div>
  </div>
  <div id="hallPrompt"></div>
 </section>
 <div id="ride" hidden><span id="rideChoice" hidden><kbd>Y</kbd> Next ride</span><kbd>Enter</kbd><span></span></div>
 <div id="hud">
+ <div id="frostHud" aria-hidden="true"></div>
+ <div id="bossHud" hidden role="status"><div class="boss-head"><strong id="bossTitle">IRON MONGER</strong><small id="bossPhase">PHASE I</small></div><div class="boss-track"><div id="bossBar"></div></div></div>
  <div class="suitinfo"><svg aria-hidden="true"><use href="#i-wing"/></svg><span id="suitHud"></span><small id="stance"></small></div>
  <div id="race"></div><div id="marker"></div>
  <div id="reticle"><i></i></div>
