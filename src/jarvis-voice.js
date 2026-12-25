@@ -126,6 +126,7 @@ export function createJarvisVoice(scene,{
       lowHpWarned=false
     }
 
+    if(alert&&!freeRoam)clearAlert()
     if(alert){
       alert.age+=dt
       ring.scale.setScalar(1+.18*Math.sin(time*5))

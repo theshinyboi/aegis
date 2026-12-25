@@ -500,12 +500,12 @@ async function launch(){
    if(breakAt(hit.point,1.8,axis,false,'',hit))debris.hit(hit.point,hit.normal??up,.22)
    fx.hit(hit.point,hit.normal??up,.18)
  })
- function breakAt(p,r,d,continuous=false,source='',contact=null){
+ function breakAt(p,r,d,continuous=false,source='',contact=null,skipBoss=false){
    alarm(p,27+r)
    const extra=(source==='carrier'?0:carrier.damage(p,r,d))+
      (source==='invasion'||!invasion.active?0:invasion.damage(p,r,d,contact))+
      (deckFight.active?deckFight.damage(p,r,d):0)+
-     (bosses?.active?bosses.damage(p,r,Math.max(14,r*3.2)):0)
+     (bosses?.active&&!skipBoss?bosses.damage(p,r,Math.max(14,r*3.2)):0)
    const objects=works30.damage(p,r)+city.damage(p,r,d)+port.damage(p,r,d)+pier.damage(p,r)
    const surface=(objects>0&&r<8&&p.y>.08)?0:land.damage(p,r)
    const n=blocks.damage(p,r,d,null,continuous)+objects+surface
@@ -734,7 +734,9 @@ async function launch(){
      if(after<before)rivals?.onKill(before-after)
    }
    if(bosses?.active)hits+=bosses.damage(point,radius,amount)
-   if(destroyWorld&&breakAt(point,Math.min(18,radius*1.15),dirVec))debris.hit(point,up,1.15)
+   if(!destroyWorld&&invasion.active)hits+=invasion.damage(point,radius,dirVec)
+   if(!destroyWorld&&deckFight.active)hits+=deckFight.damage(point,radius,dirVec)
+   if(destroyWorld&&breakAt(point,Math.min(18,radius*1.15),dirVec,false,'',null,true))debris.hit(point,up,1.15)
    return hits
  }
  jarvisVoice=createJarvisVoice(scene,{
@@ -761,7 +763,12 @@ async function launch(){
    fx,sound,notify,voice:speakLine,getHostiles:hostiles,
    damageTarget:(target,pt,dmg,dirVec)=>{
      if(target?.isBoss)bosses.hurtBoss(dmg)
-     else if(actions.incidents.active)actions.incidents.area(pt,2.2,dmg,dirVec,'pulse')
+     else if(actions.incidents.active){
+        const before=(actions.incidents.stats().enemies||[]).length
+        actions.incidents.area(pt,2.2,dmg,dirVec,'pulse')
+        const after=(actions.incidents.stats().enemies||[]).length
+        if(after<before)rivals?.onKill(before-after)
+      }
    }
  })
  prehensile=createPrehensileSuit(scene,{
@@ -998,7 +1005,7 @@ async function launch(){
      if(k==='KeyG'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){visitPier();return}
      if(k==='Escape'||k==='KeyP'){pause();return}
      if(k==='KeyR'){
-       if(!e.shiftKey&&rivals.manualReload())return
+       if(!e.shiftKey){if(!rivals.manualReload())notify(rivals.infiniteAmmo?'Armor Overdrive   /   Infinite Nano Core':'Nano Core   /   '+(rivals.reloading?'Reload already in progress':'Already full'),.85);return}
        if(invasion.active)play(false,true);else reset()
        return
      }
@@ -2027,7 +2034,7 @@ async function launch(){
    if(!stepping)requestAnimationFrame(frame)
  }
  addEventListener('resize',()=>{if(mode==='pause')view.render(time,pos)})
- if(DEBUG)window.pilot={preflight,touch,carrier,deckFight,invasion,arena,hall,gantry,visor,bosses,legion,prehensile,atmosphere,rivals,jarvisVoice,visitMeridian,sound,options,pad,fx,projectiles,missiles,rounds,works30,pier,stats,acro,bay,port,actions,setSuit,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,play,pause,pose,motion,cameraFrame,shoot,step(sec){frame(prev+sec*1000)},
+ if(DEBUG)window.pilot={preflight,touch,carrier,deckFight,invasion,arena,hall,gantry,visor,bosses,legion,prehensile,atmosphere,rivals,jarvisVoice,visitMeridian,sound,options,pad,fx,projectiles,missiles,rounds,works30,pier,stats,acro,bay,port,actions,setSuit,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,damageAll,play,pause,pose,motion,cameraFrame,shoot,step(sec){frame(prev+sec*1000)},
   look(a,b){yaw=a;pitch=b}, setFly(v){flying=v},state:()=>({mode,suit,dusk:view.dusk,wingCarry,launchAssist,kneel,flare,brace,glideAge,glidePose,glidePrep,glideSide,combat:actions.stats(),equipment:gear.stats(),hitCount,drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,maneuver:acro.name||aero.label,position:pos.toArray(),speed:vel.length(),flying,landed,power,boost,shockCD,time,yaw,pitch,scale,lastfps,render:{...scene.userData.frameInfo},mem:{...view.renderer.info.memory}})}
  if(!stepping)requestAnimationFrame(frame)
 }

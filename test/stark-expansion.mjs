@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {readdir,readFile} from 'node:fs/promises'
-import {PerspectiveCamera,Scene,Vector3} from 'three'
+import {BufferGeometry,Material,PerspectiveCamera,Scene,Vector3} from 'three'
 import {prepare19} from '../src/assets19.js'
 import {createHero} from '../src/hero.js'
 import {finishes,suits} from '../src/suits.js'
@@ -284,11 +284,35 @@ const walkPressed=(...codes)=>codes.includes('KeyW')||codes.includes('ShiftLeft'
 const idlePressed=()=>false
 for(let f=0;f<10;f++)prehensile.update({dt:1/30,time:f/30,pos:tonyPos,vel:tonyVel,yaw:0,pitch:0,pressed:walkPressed})
 assert(prehensile.stats().walkPhase>0,'open-city Tony Stark should animate walking in the city')
-assert.equal(prehensile.callArmor(tonyPos,0),true)
-assert.equal(prehensile.calling,true)
-for(let f=0;f<50;f++)prehensile.update({dt:1/30,time:1+f/30,pos:tonyPos,vel:tonyVel,yaw:0,pitch:0,pressed:idlePressed})
+const geometryDispose=BufferGeometry.prototype.dispose,materialDispose=Material.prototype.dispose
+let prehensileGeometryDisposals=0,prehensileMaterialDisposals=0
+BufferGeometry.prototype.dispose=function(){prehensileGeometryDisposals++;return geometryDispose.call(this)}
+Material.prototype.dispose=function(){prehensileMaterialDisposals++;return materialDispose.call(this)}
+try{
+  assert.equal(prehensile.callArmor(tonyPos,0),true)
+  assert.equal(prehensile.calling,true)
+  for(let f=0;f<50;f++)prehensile.update({dt:1/30,time:1+f/30,pos:tonyPos,vel:tonyVel,yaw:0,pitch:0,pressed:idlePressed})
+}finally{
+  BufferGeometry.prototype.dispose=geometryDispose
+  Material.prototype.dispose=materialDispose
+}
 assert.equal(prehensileCompleted,true,'all 8 prehensile armor pieces should fly onto Tony and complete assembly')
 assert.equal(prehensile.active,false)
+assert(prehensileGeometryDisposals>0&&prehensileMaterialDisposals>0,'completed prehensile suit-up should release temporary GPU geometry and materials')
+
+// Sprint collision sweeps must cover the entire movement step after a long frame.
+let wallSweep=0
+const wallScene=new Scene(),wallPos=new Vector3(0,0,0),wallVel=new Vector3()
+const wallSuit=createPrehensileSuit(wallScene,{suits,finishes,hero,land:{ground:()=>0},trace:(o,d,distance)=>{
+  if(d.y<-.9)return null
+  wallSweep=distance
+  return distance>1.3?{point:o.clone().addScaledVector(d,1.1),distance:1.1,normal:new Vector3(0,0,1)}:null
+}})
+wallSuit.stepOut({suit:0,pos:wallPos,vel:wallVel,yaw:0})
+wallSuit.update({dt:.2,time:0,pos:wallPos,vel:wallVel,yaw:0,pitch:0,pressed:code=>code==='KeyW'||code==='ShiftLeft'})
+assert(wallSweep>1.3,'civilian sprint collision sweep should cover long-frame displacement')
+assert.equal(wallPos.z,0,'civilian Tony should not tunnel through a wall on a long frame')
+wallSuit.reset()
 
 // 9. High-Altitude Icing, Supersonic Mach Cone & Unibeam Overdrive (Hold 1)
 let stalledFlight=false,unibeamHits=0
@@ -344,6 +368,15 @@ assert(bosses.stats().barrierHp>0,'Crimson Dynamo Phase II should deploy his ele
 bosses.hurtBoss(900)
 assert.equal(bosses.active,false)
 assert.equal(defeatedBoss,'CRIMSON DYNAMO')
+bosses.spawn('iron_monger',new Vector3(0,0,0),0)
+let bossGeometryDisposals=0,bossMaterialDisposals=0
+BufferGeometry.prototype.dispose=function(){bossGeometryDisposals++;return geometryDispose.call(this)}
+Material.prototype.dispose=function(){bossMaterialDisposals++;return materialDispose.call(this)}
+try{bosses.clear()}finally{
+  BufferGeometry.prototype.dispose=geometryDispose
+  Material.prototype.dispose=materialDispose
+}
+assert(bossGeometryDisposals>0&&bossMaterialDisposals>0,'clearing or replacing a boss should release its temporary GPU resources')
 
 // 11. J.A.R.V.I.S. / F.R.I.D.A.Y. Voice Callouts & Dynamic City Emergency Mission Alerts
 let triggeredAlert=null
@@ -355,6 +388,11 @@ const dispatched=voiceSys.dispatchAlert(new Vector3(0,20,0),suits[36])
 assert(dispatched&&voiceSys.waypointTarget(),'dispatchAlert should spawn a 3D emergency beacon & HUD waypoint')
 voiceSys.update({dt:.1,time:1,kit:suits[36],pos:dispatched.pos.clone(),hp:25,freeRoam:true})
 assert(triggeredAlert&&triggeredAlert.bossId,'flying into the emergency alert beacon should trigger the encounter')
+triggeredAlert=null
+const staleAlert=voiceSys.dispatchAlert(new Vector3(0,20,0),suits[36])
+voiceSys.update({dt:.1,time:2,kit:suits[36],pos:staleAlert.pos.clone(),hp:100,freeRoam:false})
+assert.equal(voiceSys.activeAlert,null,'leaving free roam should cancel an outstanding emergency beacon')
+assert.equal(triggeredAlert,null,'a cancelled beacon must not launch a boss into another mode')
 
 // 12. Sound profiles (37 suits), F3 third-person HUD wiring, no setStealthVisual freeze, and ZERO = or - bindings
 const mainSrc=await readFile(new URL('../src/main.js',import.meta.url),'utf8')

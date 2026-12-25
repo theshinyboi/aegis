@@ -150,9 +150,22 @@ export function createBossSystem(scene,{
     if(barEl)barEl.style.width=(max(0,boss.hp/boss.maxHp)*100).toFixed(1)+'%'
   }
 
+  function disposeRig(group){
+    const geometries=new Set(),materials=new Set()
+    group.traverse(object=>{
+      if(object.geometry)geometries.add(object.geometry)
+      if(object.material){
+        for(const material of Array.isArray(object.material)?object.material:[object.material])materials.add(material)
+      }
+    })
+    for(const geometry of geometries)geometry.dispose()
+    for(const material of materials)material.dispose()
+  }
+
   function clear(){
     if(boss){
       root.remove(boss.rig.group)
+      disposeRig(boss.rig.group)
       boss=null
     }
     syncHud()

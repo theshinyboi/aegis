@@ -40,10 +40,19 @@ export function createPrehensileSuit(scene,{
   const down=new V(0,-1,0)
 
   function clearPieces(){
+    const geometries=new Set(),materials=new Set()
     while(flyingPieces.length){
       const p=flyingPieces.pop()
       piecesGroup.remove(p.mesh)
+      p.mesh.traverse(object=>{
+        if(object.geometry)geometries.add(object.geometry)
+        if(object.material){
+          for(const material of Array.isArray(object.material)?object.material:[object.material])materials.add(material)
+        }
+      })
     }
+    for(const geometry of geometries)geometry.dispose()
+    for(const material of materials)material.dispose()
   }
 
   function stepOut({suit,pos,vel,yaw,onStepOut}){
@@ -174,7 +183,7 @@ export function createPrehensileSuit(scene,{
       const vz=(-cy*nf-sy*ns)*walkSpd
       // Horizontal wall check so civilian Tony doesn't walk through buildings
       fwdVec.set(vx,0,vz).normalize()
-      const wall=trace(pos.clone().setY(pos.y+.95),fwdVec,.52,.18,false)
+      const wall=trace(pos.clone().setY(pos.y+.95),fwdVec,Math.hypot(vx,vz)*dt+.18,.18,false)
       if(!wall){
         vel.x=vx;vel.z=vz
       }else{
