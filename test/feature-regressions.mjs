@@ -189,8 +189,48 @@ try{
   assert(webglOverhaul.overdriveAddons>=4,'Marvel Rivals Armor Overdrive must deploy nanotech wings, pods, and forearm accelerators in browser')
   assert.equal(webglOverhaul.skinnedCount,4,'all 4 bosses must render real SkinnedMesh enemy rigs in browser')
 
+  // Open-world civilian Tony Stark camera must orbit smoothly around Tony just by moving the mouse (no click / no pointer lock)
+  const tonyCameraLook=await page.evaluate(()=>{
+    const p=window.pilot
+    p.actions.clear()
+    p.setSuit(0,false,true)
+    p.reset()
+    p.pos.set(0,6,180);p.vel.set(0,0,0);p.look(0,0)
+    p.step(1/30)
+    window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyX',shiftKey:true}))
+    window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyX',shiftKey:true}))
+    p.step(1/30)
+    const yawBefore=p.state().yaw,pitchBefore=p.state().pitch
+    const camBefore=p.view.camera.position.clone()
+    // Move mouse ~90 degrees horizontally + upward vertically without mousedown or pointer lock
+    window.dispatchEvent(new MouseEvent('mousemove',{clientX:640,clientY:360}))
+    for(const [cx,cy] of [[500,325],[360,290],[220,255],[80,220]]){
+      window.dispatchEvent(new MouseEvent('mousemove',{clientX:cx,clientY:cy}))
+    }
+    for(let i=0;i<6;i++)p.step(1/30)
+    const yawAfter=p.state().yaw,pitchAfter=p.state().pitch
+    const cam=p.view.camera
+    const camFwd=p.pos.clone().set(0,0,-1).applyQuaternion(cam.quaternion).normalize()
+    const toTony=p.pos.clone().setY(p.pos.y+1.46).sub(cam.position).normalize()
+    const framingDot=camFwd.dot(toTony)
+    const orbitMoved=cam.position.distanceTo(camBefore)
+    // Walk forward with W and verify Tony walks along the new mouse-looked heading
+    const walkStart=p.pos.clone()
+    window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}))
+    for(let i=0;i<8;i++)p.step(1/30)
+    window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}))
+    const walkDx=Math.abs(p.pos.x-walkStart.x)
+    p.prehensile.reset()
+    return {yawDelta:yawAfter-yawBefore,pitchDelta:pitchAfter-pitchBefore,framingDot,orbitMoved,walkDx}
+  })
+  assert(Math.abs(tonyCameraLook.yawDelta)>1.0,'moving the mouse without clicking must freely rotate open-world Tony Stark camera yaw')
+  assert(tonyCameraLook.pitchDelta>.25,'moving the mouse vertically without clicking must tilt open-world Tony Stark camera pitch')
+  assert(tonyCameraLook.orbitMoved>2.2,'camera position must orbit around Tony Stark when looking around, not stay frozen in place')
+  assert(tonyCameraLook.framingDot>.96,`open-world Tony Stark must remain framed in front of the camera after ~90° mouse rotation (got dot=${tonyCameraLook.framingDot.toFixed(3)})`)
+  assert(tonyCameraLook.walkDx>.35,'WASD walking must follow Tony Stark new mouse-looked camera direction')
+
   assert.deepEqual(errors,[])
-  console.log('PASS feature integration regressions',{bossDamage,reloadMessage,bossHitPlayer,nonRivalsBossDmg,unibeamHold,webglOverhaul})
+  console.log('PASS feature integration regressions',{bossDamage,reloadMessage,bossHitPlayer,nonRivalsBossDmg,unibeamHold,webglOverhaul,tonyCameraLook})
 }finally{
   await browser.close()
 }

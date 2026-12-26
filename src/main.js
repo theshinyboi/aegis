@@ -1006,6 +1006,9 @@ async function launch(){
      if(prehensile.active)prehensile.callArmor(pos,yaw)
      else{
        visorOff()
+       lmb=rmb=winding=queuedShot=false
+       pitch=clamp(pitch,-.55,.45)
+       heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
        prehensile.stepOut({suit,pos,vel,yaw,onStepOut:()=>{flying=false;landed=true;diving=false}})
      }
      return
@@ -1204,11 +1207,14 @@ async function launch(){
  addEventListener('mousemove',e=>{
    let mx=e.movementX,my=e.movementY
    if(!document.pointerLockElement&&typeof e.clientX==='number'){
-     if(!mx&&!my&&lastMouseX!==null){mx=e.clientX-lastMouseX;my=e.clientY-lastMouseY}
+     if(lastMouseX!==null){
+       const dx=e.clientX-lastMouseX,dy=e.clientY-lastMouseY
+       if(!mx&&!my){mx=dx;my=dy}
+     }
      lastMouseX=e.clientX;lastMouseY=e.clientY
      if(e.isTrusted&&mode==='play'&&innerWidth>0&&innerHeight>0){
        const ux=e.clientX/innerWidth,uy=e.clientY/innerHeight
-       mouseEdgeX=ux<.04?-(1-ux/.04):ux>.96?(ux-.96)/.04:0
+       mouseEdgeX=ux<.045?-(1-ux/.045):ux>.955?(ux-.955)/.045:0
        mouseEdgeY=uy<.05?-(1-uy/.05):uy>.95?(uy-.95)/.05:0
      }else mouseEdgeX=mouseEdgeY=0
    }else{lastMouseX=lastMouseY=null;mouseEdgeX=mouseEdgeY=0}
@@ -1216,15 +1222,21 @@ async function launch(){
    lookMove(mx*sens,my*sens*inv)
  })
  function lookMove(mx,my){
-   if(mode!=='play'||actions.dead)return
+   if(mode!=='play'||actions.dead||hall?.active||options?.visible||stats?.open||by('guide')?.open)return
    if(pier.riding){pier.look(clamp(mx,-160,160),clamp(my,-160,160));return}
-   const k=rmb?.00132:.00206
-   const dx=clamp(mx,-160,160)
+   const civilian=!!prehensile?.active
+   const k=(rmb&&!civilian)?.00132:(civilian?.0024:.00206)
+   const pitchLimit=civilian?1.08:1.43
+   const dx=clamp(mx,-160,160),dy=clamp(my,-160,160)
    yaw-=dx*k;turn=clamp(turn-dx*.009,-.7,.7)
-   pitch=clamp(pitch-my*k,-1.43,1.43)
+   pitch=clamp(pitch-dy*k,-pitchLimit,pitchLimit)
+   if(civilian){
+     heading.copy(direction(yaw,pitch))
+     lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
+   }
  }
  function shootButton(button,down){
-   if(down&&(mode!=='play'||actions.dead||pier.riding))return
+   if(down&&(mode!=='play'||actions.dead||pier.riding||prehensile?.active))return
    if(button===0){lmb=down;if(down&&actions.canFire)queuedShot=true}
    if(button===2)rmb=down
  }
@@ -1246,7 +1258,21 @@ async function launch(){
    shake=Math.max(shake,.083)
  }
  function motion(dt){
-   if(prehensile?.active)return
+   if(prehensile?.active){
+     const look=+pressed('ArrowLeft')-pressed('ArrowRight')
+     yaw+=look*dt*1.96
+     pitch=clamp(pitch+(+pressed('ArrowUp')-pressed('ArrowDown'))*dt*1.46,-1.08,1.08)
+     if(!document.pointerLockElement&&(mouseEdgeX||mouseEdgeY)){
+       const ctrl=model.controls,sens=ctrl.sensitivity||1,inv=ctrl.invertY?-1:1
+       lookMove(mouseEdgeX*dt*820*sens,mouseEdgeY*dt*520*sens*inv)
+     }
+     pitch=clamp(pitch,-1.08,1.08)
+     heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
+     boost=damp(boost,0,8,dt);turn=damp(turn,0,8,dt);bank=damp(bank,0,8,dt)
+     aim=damp(aim,0,10,dt);fire=damp(fire,0,10,dt);kneel=damp(kneel,0,12,dt);flare=damp(flare,0,12,dt)
+     glidePose=damp(glidePose,0,12,dt);plantView=damp(plantView,0,12,dt);orbit=damp(orbit,0,12,dt);hoverView=damp(hoverView,0,10,dt)
+     return
+   }
    if(atmosphere?.iceStalled&&flying){flying=false;diving=false}
    if(actions.dead){
      const y=land.ground(pos.x,pos.z)+.021
@@ -1594,7 +1620,10 @@ async function launch(){
        fx.flash(sole,kit.color,.52+5.1*preload,.061)
      }
    }
-   if(mode!=='home')contact()
+   if(mode!=='home'){
+     if(prehensile?.active)shade.visible=false
+     else contact()
+   }
    scuff-=dt
    if(glideAge<.32&&scuff<=0&&vel.lengthSq()>6){
      scuff=.042
@@ -1606,6 +1635,30 @@ async function launch(){
    if(mode==='home'){
      zoom=damp(zoom,zoomTarget,8,dt);poseFlash=damp(poseFlash,0,5,dt)
      bay.update(camera,time,zoom,dt)
+     return
+   }else if(prehensile?.active){
+     heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
+     const vertical=new V().crossVectors(lateral,heading)
+     const st=prehensile.stats()
+     const bob=st.walkWeight*Math.abs(Math.sin(st.walkPhase*Math.PI*2))*.024
+     camera.fov=damp(camera.fov,prehensile.calling?63:60,7.5,dt)
+     camDist=damp(camDist,prehensile.calling?3.65:3.25,8,dt)
+     offset=damp(offset,.38,8,dt)
+     const base=pos.clone().addScaledVector(up,1.46+bob)
+     const delta=heading.clone().multiplyScalar(-camDist).addScaledVector(lateral,offset).addScaledVector(vertical,.24)
+     const len=delta.length();delta.normalize()
+     const wall=trace(base,delta,len,.18,true)
+     const d=wall?Math.max(.32,wall.distance-.08):len
+     camera.position.copy(base).addScaledVector(delta,d)
+     camera.position.y=Math.max(camera.position.y,land.ground(camera.position.x,camera.position.z)+.22)
+     hero.root.visible=false
+     camera.up.copy(up)
+     camera.lookAt(base.clone().addScaledVector(heading,7.5))
+     if(shake>.001){
+       camera.rotation.x+=shake*Math.sin(shakeTime*83)*.03
+       camera.rotation.z+=shake*Math.cos(shakeTime*95)*.025
+     }
+     camera.updateProjectionMatrix();camera.updateMatrixWorld()
      return
    }else{
      const skill=actions.state,core=skill.action==='chest'?Math.sin(skill.phase*Math.PI):0
@@ -1993,7 +2046,8 @@ async function launch(){
      if(mode==='play'){
        const stepState={kit,flying,beam:rmb,yaw,pitch}
        gear.tick(dt);updateNanoWeapons(dt);projectiles.update(dt);missiles.update(dt);rounds.update(dt)
-       actions.update(dt,stepState);yaw=stepState.yaw;pitch=stepState.pitch
+       actions.update(dt,stepState)
+       if(!prehensile?.active){yaw=stepState.yaw;pitch=stepState.pitch}
        let left=dt
        while(left>1e-6){
          const step=Math.min(left,nearRides?1/100:1/60)
@@ -2011,7 +2065,7 @@ async function launch(){
          if(invasion.active)invasion.update(dt,pos)
          bosses.update(dt,time,pos)
          legion.update(dt,time,pos,vel,yaw)
-         prehensile.update({dt,time,pos,vel,yaw,pitch,pressed})
+         prehensile.update({dt,time,pos,vel,yaw,pitch,pressed,analogForward:touch.forward||pad.forward,analogSide:touch.side||pad.side})
          if(!prehensile.active){
            atmosphere.update({
              dt,time,kit,suit,pos,vel,flying,heading,

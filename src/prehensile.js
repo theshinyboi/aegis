@@ -220,12 +220,12 @@ export function createPrehensileSuit(scene,{
 
   const targetWorld=new V(),curvePt=new V(),fwdVec=new V()
 
-  function update({dt,time,pos,vel,yaw,pitch,pressed}){
+  function update({dt,time,pos,vel,yaw,pitch,pressed,analogForward=0,analogSide=0}){
     if(!active)return false
     if(hero?.root)hero.root.visible=false
 
-    const fwd=(+pressed('KeyW','ArrowUp'))-(+pressed('KeyS','ArrowDown'))
-    const str=(+pressed('KeyD'))-(+pressed('KeyA'))
+    const fwd=(analogForward||(+pressed('KeyW'))-(+pressed('KeyS')))
+    const str=(analogSide||(+pressed('KeyD'))-(+pressed('KeyA')))
     const sprinting=pressed('ShiftLeft','ShiftRight')
     const walkSpd=sprinting?6.8:3.3
     const len=Math.hypot(fwd,str)
