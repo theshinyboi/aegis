@@ -252,10 +252,10 @@ export function rig30(id,{spine,limbs},{modules,mat,rgb}){
     const limb=limbs[+(s>0)]
     const shoulder=attach('shell',limb.arm,s,.03,.008,0)
     shoulder.scale.multiplyScalar(id===25?.74:id===32?1.46:id===35?1.18:1.04)
-    if(id===27||id===28||id===30||id===33||id===34)shoulder.visible=false // streamlined silhouettes
+    if(id===27||id===28||id===30||id===33||id===34||id===36)shoulder.visible=false // streamlined silhouettes
     const cuff=attach('bracer',limb.elbow,s,.083,-.163,0,id===26?bracer:undefined)
     cuff.scale.multiplyScalar(id===25?.68:id===32?1.42:1)
-    if(id===27||id===28||id===30||id===33||id===34)cuff.visible=false
+    if(id===27||id===28||id===30||id===33||id===34||id===36)cuff.visible=false
     if(id===25){
       const pivot=attach('spar',spine,s,.098,.384,.183,(m,side,k,state)=>{
         const lift=state.statue?.16:state.showcase?.32:Math.min(1,k.glide*2.35)
@@ -558,80 +558,192 @@ export function rig30(id,{spine,limbs},{modules,mat,rgb}){
     }})
   }
   if(id===36){
-    // Marvel Rivals Iron Man (Chronovium Duelist): stylized scarlet/champagne-gold silhouette with
-    // diamond Chronovium chest Arc Reactor, flaring Armor Overdrive dorsal wing-fins, shoulder
-    // Micro-Missile pods, and forearm Nano Pulse Cannon emitters.
-    const scarlet=new T.MeshStandardMaterial({color:0xc91e28,metalness:.85,roughness:.19})
-    const gold=new T.MeshStandardMaterial({color:0xf2c45a,metalness:.91,roughness:.17})
-    const carbon=new T.MeshStandardMaterial({color:0x1b2029,metalness:.76,roughness:.3})
-    const chrono=new T.MeshStandardMaterial({color:0x7cf6ff,emissive:0x1fb8e8,emissiveIntensity:2.3,metalness:.2,roughness:.15})
+    // Marvel Rivals Iron Man (Chronovium Duelist): clean, sleek base armor with a flush
+    // beveled diamond Chronovium Arc Reactor inlay. External nanotech overdrive X-wings,
+    // forearm Nano-Pulse accelerators, and micro-missile pods remain completely retracted
+    // inside the nanosuit and materialize ONLY when Armor Overdrive (E) or Micro-Missiles (F) engage.
+    const scarlet=new T.MeshStandardMaterial({color:0xc91e28,metalness:.88,roughness:.18})
+    const gold=new T.MeshStandardMaterial({color:0xf2c45a,metalness:.92,roughness:.16})
+    const carbon=new T.MeshStandardMaterial({color:0x1b2029,metalness:.78,roughness:.28})
+    const chrono=new T.MeshStandardMaterial({color:0x8cf8ff,emissive:0x1fb8e8,emissiveIntensity:2.3,metalness:.18,roughness:.14})
+    const clamp01=x=>Math.max(0,Math.min(1,x))
+    const ease=x=>{x=clamp01(x);return x*x*(3-2*x)}
 
-    // Diamond Chronovium Chest Arc Reactor
-    const reactor=new T.Group();reactor.name='Marvel Rivals diamond reactor'
-    const bezel=new T.Mesh(new T.BoxGeometry(.13,.13,.032),gold)
-    bezel.position.set(0,.39,-.186);bezel.rotation.z=Math.PI/4;reactor.add(bezel)
-    const bezelInner=new T.Mesh(new T.BoxGeometry(.102,.102,.036),carbon)
-    bezelInner.position.set(0,.39,-.189);bezelInner.rotation.z=Math.PI/4;reactor.add(bezelInner)
-    const gem=new T.Mesh(new T.BoxGeometry(.074,.074,.042),chrono)
-    gem.position.set(0,.39,-.193);gem.rotation.z=Math.PI/4;reactor.add(gem)
-    for(const side of [-1,1]){
-      const rib=new T.Mesh(new T.BoxGeometry(.095,.032,.026),scarlet)
-      rib.position.set(side*.115,.405,-.172);rib.rotation.z=-side*.26;reactor.add(rib)
+    // Flush low-profile beveled diamond Chronovium Arc Reactor (no protruding chest blocks)
+    const diamondShape=(w,h)=>{
+      const s=new T.Shape()
+      s.moveTo(0,h);s.lineTo(w,0);s.lineTo(0,-h);s.lineTo(-w,0);s.closePath()
+      return s
     }
+    const reactor=new T.Group();reactor.name='Marvel Rivals diamond reactor'
+    const bezelGeo=new T.ExtrudeGeometry(diamondShape(.066,.078),{depth:.009,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.005,bevelThickness:.004})
+    const bezel=new T.Mesh(bezelGeo,gold)
+    bezel.position.set(0,.388,-.196);reactor.add(bezel)
+    const innerGeo=new T.ExtrudeGeometry(diamondShape(.048,.058),{depth:.011,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.003,bevelThickness:.003})
+    const bezelInner=new T.Mesh(innerGeo,carbon)
+    bezelInner.position.set(0,.388,-.199);reactor.add(bezelInner)
+    const gemGeo=new T.ExtrudeGeometry(diamondShape(.035,.043),{depth:.013,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.0025,bevelThickness:.0025})
+    const gem=new T.Mesh(gemGeo,chrono)
+    gem.position.set(0,.388,-.202);reactor.add(gem)
     modules.push({mesh:reactor,parent:spine,s:1,driver(_mesh,_side,k,state){
-      const od=Math.max(0,Math.min(1,state.rivalsOverdrive||0))
-      chrono.emissiveIntensity=2.2+1.8*od+.35*Math.sin(k.t*11)*od
-      gem.scale.setScalar(1+.16*od)
+      const od=ease(state.rivalsOverdrive||0)
+      chrono.emissiveIntensity=2.2+2.1*od+.38*Math.sin(k.t*12)*od
+      gem.scale.set(1+.14*od,1+.14*od,1+.2*od)
     }})
 
-    // Articulated Dorsal Armor Overdrive Wing-Fins (4-vane X-array)
+    // Sculpted swept-back Chronovium Nanotech X-Wings — hidden unless Armor Overdrive (E) is active
     for(const side of [-1,1]){
       const wing=new T.Group();wing.name='Marvel Rivals overdrive wing '+side
-      wing.position.set(side*.12,.43,.155)
-      const upperVane=new T.Mesh(new T.BoxGeometry(.042,.44,.14),scarlet)
-      upperVane.position.set(side*.07,.16,.04);upperVane.rotation.set(-.18,side*.16,-side*.42);upperVane.castShadow=true;wing.add(upperVane)
-      const goldTrim=new T.Mesh(new T.BoxGeometry(.046,.38,.034),gold)
-      goldTrim.position.set(side*.085,.17,.095);goldTrim.rotation.set(-.18,side*.16,-side*.42);wing.add(goldTrim)
-      const plasmaBlade=new T.Mesh(new T.BoxGeometry(.018,.42,.048),chrono)
-      plasmaBlade.position.set(side*.095,.18,.118);plasmaBlade.rotation.set(-.18,side*.16,-side*.42);wing.add(plasmaBlade)
-      const lowerVane=new T.Mesh(new T.BoxGeometry(.034,.28,.105),carbon)
-      lowerVane.position.set(side*.055,-.11,.035);lowerVane.rotation.set(.22,side*.14,-side*2.18);wing.add(lowerVane)
-      const lowerGlow=new T.Mesh(new T.BoxGeometry(.016,.24,.032),chrono)
-      lowerGlow.position.set(side*.07,-.12,.082);lowerGlow.rotation.set(.22,side*.14,-side*2.18);wing.add(lowerGlow)
+      wing.position.set(side*.105,.42,.138)
+      wing.visible=false
+
+      const upperShape=new T.Shape()
+      upperShape.moveTo(0,0)
+      upperShape.lineTo(side*.09,.06)
+      upperShape.lineTo(side*.34,.31)
+      upperShape.lineTo(side*.46,.54)
+      upperShape.lineTo(side*.35,.50)
+      upperShape.lineTo(side*.14,.26)
+      upperShape.lineTo(side*.02,.10)
+      upperShape.closePath()
+      const upperFoil=new T.Mesh(
+        new T.ExtrudeGeometry(upperShape,{depth:.022,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.007,bevelThickness:.006}),
+        scarlet
+      )
+      upperFoil.rotation.y=-side*.26
+      upperFoil.castShadow=true
+      wing.add(upperFoil)
+
+      const trimShape=new T.Shape()
+      trimShape.moveTo(side*.05,.05)
+      trimShape.lineTo(side*.22,.22)
+      trimShape.lineTo(side*.30,.39)
+      trimShape.lineTo(side*.23,.37)
+      trimShape.lineTo(side*.07,.16)
+      trimShape.closePath()
+      const trimFoil=new T.Mesh(
+        new T.ExtrudeGeometry(trimShape,{depth:.026,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.004,bevelThickness:.004}),
+        gold
+      )
+      trimFoil.position.z=-.002
+      trimFoil.rotation.y=-side*.26
+      wing.add(trimFoil)
+
+      const featherShape=new T.Shape()
+      featherShape.moveTo(side*.12,.14)
+      featherShape.lineTo(side*.37,.35)
+      featherShape.lineTo(side*.54,.60)
+      featherShape.lineTo(side*.44,.49)
+      featherShape.lineTo(side*.18,.21)
+      featherShape.closePath()
+      const plasmaBlade=new T.Mesh(
+        new T.ExtrudeGeometry(featherShape,{depth:.010,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.003,bevelThickness:.003}),
+        chrono
+      )
+      plasmaBlade.position.z=.006
+      plasmaBlade.rotation.y=-side*.26
+      wing.add(plasmaBlade)
+
+      const lowerShape=new T.Shape()
+      lowerShape.moveTo(0,-.02)
+      lowerShape.lineTo(side*.08,-.07)
+      lowerShape.lineTo(side*.28,-.26)
+      lowerShape.lineTo(side*.34,-.38)
+      lowerShape.lineTo(side*.23,-.32)
+      lowerShape.lineTo(side*.05,-.13)
+      lowerShape.closePath()
+      const lowerFoil=new T.Mesh(
+        new T.ExtrudeGeometry(lowerShape,{depth:.018,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.005,bevelThickness:.004}),
+        carbon
+      )
+      lowerFoil.rotation.y=-side*.22
+      wing.add(lowerFoil)
+
+      const lowerEdgeShape=new T.Shape()
+      lowerEdgeShape.moveTo(side*.09,-.11)
+      lowerEdgeShape.lineTo(side*.30,-.29)
+      lowerEdgeShape.lineTo(side*.39,-.43)
+      lowerEdgeShape.lineTo(side*.27,-.34)
+      lowerEdgeShape.closePath()
+      const lowerGlow=new T.Mesh(
+        new T.ExtrudeGeometry(lowerEdgeShape,{depth:.009,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.0025,bevelThickness:.0025}),
+        chrono
+      )
+      lowerGlow.position.z=.005
+      lowerGlow.rotation.y=-side*.22
+      wing.add(lowerGlow)
+
       modules.push({mesh:wing,parent:spine,s:side,driver(mesh,s,k,state){
-        const od=state.showcase?.55:state.statue?.35:Math.max(0,Math.min(1,Math.max(state.rivalsOverdrive||0,(state.boost||0)*.65)))
-        mesh.rotation.z=-s*(.12+.48*od)
-        mesh.rotation.y=s*(.08+.26*od)
-        mesh.position.x=s*(.12+.045*od)
-        plasmaBlade.scale.y=.75+.45*od+.06*Math.sin(k.t*14)*od
+        const raw=state.showcase||state.statue?0:(state.rivalsOverdrive||0)
+        const od=ease(raw)
+        mesh.visible=od>.015
+        if(!mesh.visible)return
+        mesh.scale.setScalar(.08+.92*od)
+        mesh.position.set(s*(.095+.035*od),.41+.02*od,.13+.025*od)
+        mesh.rotation.set(-.10*od,s*(.08+.22*od),-s*.18*(1-od))
+        const pulse=1+.07*Math.sin(k.t*15)*od
+        plasmaBlade.scale.set(pulse,pulse,1)
+        lowerGlow.scale.set(pulse,pulse,1)
       }})
     }
 
-    // Shoulder Micro-Missile Barrage Pods & Forearm Nano Pulse Emitters
+    // Sculpted Shoulder Micro-Missile Pods & Forearm Nano-Pulse Accelerators (deploy ONLY on skill use)
+    const shroudShape=new T.Shape()
+    shroudShape.moveTo(-.055,-.028);shroudShape.lineTo(.055,-.028)
+    shroudShape.lineTo(.072,.012);shroudShape.lineTo(.038,.038)
+    shroudShape.lineTo(-.038,.038);shroudShape.lineTo(-.072,.012);shroudShape.closePath()
+    const shroudGeo=new T.ExtrudeGeometry(shroudShape,{depth:.145,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.006,bevelThickness:.005})
+    shroudGeo.translate(0,0,-.072)
+
+    const cuffShape=new T.Shape()
+    cuffShape.moveTo(-.034,.085);cuffShape.lineTo(.034,.085)
+    cuffShape.lineTo(.046,-.02);cuffShape.lineTo(.028,-.105)
+    cuffShape.lineTo(-.028,-.105);cuffShape.lineTo(-.046,-.02);cuffShape.closePath()
+    const cuffGeo=new T.ExtrudeGeometry(cuffShape,{depth:.042,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.005,bevelThickness:.004})
+
     for(const limb of limbs){
       const side=limb.s
       const pod=new T.Group();pod.name='Marvel Rivals missile pod '+side
-      const shell=new T.Mesh(new T.BoxGeometry(.155,.085,.21),scarlet)
-      shell.position.set(side*.075,.075,-.01);shell.rotation.z=-side*.22;shell.castShadow=true;pod.add(shell)
-      const hatch=new T.Mesh(new T.BoxGeometry(.13,.028,.16),gold)
-      hatch.position.set(side*.08,.122,-.02);hatch.rotation.z=-side*.22;pod.add(hatch)
-      const ports=new T.Mesh(new T.BoxGeometry(.11,.035,.04),chrono)
-      ports.position.set(side*.08,.095,-.115);ports.rotation.z=-side*.22;pod.add(ports)
-      modules.push({mesh:pod,parent:limb.arm,s:side,driver(_mesh,s,_k,state){
-        const open=Math.max(state.rivalsMissiles||0,(state.rivalsOverdrive||0)*.6)
-        hatch.position.y=.122+.038*open
-        hatch.rotation.x=-.48*open
-        hatch.rotation.z=-s*.22
+      pod.visible=false
+      const housing=new T.Mesh(shroudGeo,scarlet)
+      housing.castShadow=true;pod.add(housing)
+      const collar=new T.Mesh(new T.CylinderGeometry(.052,.058,.024,6),gold)
+      collar.rotation.x=Math.PI/2;collar.position.set(0,.01,-.074);pod.add(collar)
+      for(let t=0;t<3;t++){
+        const tx=(t-1)*.031
+        const tube=new T.Mesh(new T.CylinderGeometry(.011,.013,.12,8),carbon)
+        tube.rotation.x=Math.PI/2;tube.position.set(tx,.008,-.035);pod.add(tube)
+        const bore=new T.Mesh(new T.CircleGeometry(.009,10),chrono)
+        bore.rotation.y=Math.PI;bore.position.set(tx,.008,-.097);pod.add(bore)
+      }
+      modules.push({mesh:pod,parent:limb.arm,s:side,driver(mesh,s,_k,state){
+        const raw=state.showcase||state.statue?0:Math.max(state.rivalsMissiles||0,state.rivalsMissile||0,(state.rivalsOverdrive||0)*.85)
+        const open=ease(raw)
+        mesh.visible=open>.015
+        if(!mesh.visible)return
+        mesh.position.set(s*(.055+.028*open),.052+.028*open,-.01-.02*open)
+        mesh.rotation.set(-.10*open,0,-s*.20)
+        mesh.scale.setScalar(.1+.9*open)
       }})
 
       const cuff=new T.Group();cuff.name='Marvel Rivals nano emitter '+side
-      const frame=new T.Mesh(new T.BoxGeometry(.095,.19,.115),scarlet)
-      frame.position.set(side*.046,-.08,.01);cuff.add(frame)
-      const rail=new T.Mesh(new T.BoxGeometry(.026,.17,.032),chrono)
-      rail.position.set(side*.088,-.085,-.038);cuff.add(rail)
-      const crown=new T.Mesh(new T.BoxGeometry(.078,.045,.095),gold)
-      crown.position.set(side*.048,-.165,-.01);cuff.add(crown)
-      modules.push({mesh:cuff,parent:limb.wrist,s:side,driver(){}})
+      cuff.visible=false
+      const cowl=new T.Mesh(cuffGeo,scarlet)
+      cowl.rotation.y=side*Math.PI/2
+      cowl.position.set(side*.038,-.075,0)
+      cuff.add(cowl)
+      const rail=new T.Mesh(new T.CylinderGeometry(.012,.016,.165,10),chrono)
+      rail.position.set(side*.076,-.08,-.028);cuff.add(rail)
+      const ring=new T.Mesh(new T.TorusGeometry(.032,.007,7,16),gold)
+      ring.rotation.x=Math.PI/2;ring.position.set(side*.052,-.155,-.012);cuff.add(ring)
+      modules.push({mesh:cuff,parent:limb.wrist,s:side,driver(mesh,_s,k,state){
+        const raw=state.showcase||state.statue?0:(state.rivalsOverdrive||0)
+        const open=ease(raw)
+        mesh.visible=open>.015
+        if(!mesh.visible)return
+        mesh.scale.setScalar(.12+.88*open)
+        ring.rotation.z=k.t*8*open
+      }})
     }
   }
   return modules

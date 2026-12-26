@@ -2,11 +2,40 @@ import * as T from 'three'
 
 const V=T.Vector3
 
-// Idea 1: House Party Protocol (Shift + H)
-// Summons 3 autonomous AI Iron Legion wingmen from the Hall of Armor roster.
-// They drop in from Stark Tower airspace, fly flanked V-formation around the
-// pilot, break off to orbit and engage nearby hostiles/bosses with repulsor
-// fire, and draw a portion of incoming enemy fire.
+// House Party Protocol (Shift + H)
+// Summons 3 autonomous AI Iron Legion wingmen from the Hall of Armor roster with
+// custom GLSL ion-thruster plumes, dynamic flight banking, and clean GPU disposal.
+function makeLegionPlumeMaterial(hex){
+  return new T.ShaderMaterial({
+    name:'Legion ion plume',
+    transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false,
+    uniforms:{ink:{value:new T.Color(hex)},clock:{value:0},thrust:{value:1}},
+    vertexShader:`
+      varying vec2 vUv;
+      varying float vRim;
+      void main(){
+        vUv=uv;
+        vec4 mv=modelViewMatrix*vec4(position,1.);
+        vRim=abs(dot(normalize(normalMatrix*normal),normalize(-mv.xyz)));
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader:`
+      varying vec2 vUv;
+      varying float vRim;
+      uniform vec3 ink;
+      uniform float clock,thrust;
+      void main(){
+        float along=clamp(1.-vUv.y,0.,1.);
+        float shock=.74+.26*cos(along*20.-clock*28.);
+        float hot=exp(-along*3.4)*pow(vRim,1.3)*shock;
+        float tail=(1.-along)*(1.-along)*pow(vRim,.6);
+        vec3 col=mix(ink,vec3(1.),clamp(hot*1.2,0.,1.));
+        float alpha=clamp((hot+.48*tail)*thrust*smoothstep(0.,.1,1.-along),0.,1.);
+        gl_FragColor=vec4(col,alpha);
+      }`
+  })
+}
+
 export function createHouseParty(scene,{
   suits,finishes,statue,fx,sound,notify,voice,getHostiles,damageTarget
 }){
@@ -14,8 +43,8 @@ export function createHouseParty(scene,{
   root.name='House Party Legion'
   scene.add(root)
 
-  const plumeGeo=new T.ConeGeometry(.11,.52,8)
-  plumeGeo.translate(0,-.26,0)
+  const plumeGeo=new T.CylinderGeometry(.032,.095,.62,12,1,true)
+  plumeGeo.translate(0,-.31,0)
   const units=[]
   let active=false
 
@@ -23,28 +52,31 @@ export function createHouseParty(scene,{
 
   function makeWingmanMesh(suitIdx){
     const g=new T.Group()
+    const ownedMats=[]
+    const ownedGeos=[]
     const built=statue?.(suitIdx)
     if(built){
       g.add(built)
     }else{
       const pal=finishes?.[suitIdx]||[0,0,0xa51d28,0,0xf0ca72,0,0,0x55dfff]
-      const body=new T.Mesh(
-        new T.BoxGeometry(.48,1.55,.28),
-        new T.MeshStandardMaterial({color:pal[2],metalness:.84,roughness:.22})
-      )
+      const fallbackGeo=new T.CapsuleGeometry(.22,1.15,6,12)
+      const fallbackMat=new T.MeshStandardMaterial({color:pal[2],metalness:.86,roughness:.2})
+      ownedGeos.push(fallbackGeo);ownedMats.push(fallbackMat)
+      const body=new T.Mesh(fallbackGeo,fallbackMat)
       body.position.y=.92
       g.add(body)
     }
     const tint=suits[suitIdx]?.color??0x66e6ff
-    const plumeMat=new T.MeshBasicMaterial({color:tint,transparent:true,opacity:.78,blending:T.AdditiveBlending,depthWrite:false})
+    const plumeMat=makeLegionPlumeMaterial(tint)
+    ownedMats.push(plumeMat)
     const jets=[]
     for(const s of [-1,1]){
       const bootJet=new T.Mesh(plumeGeo,plumeMat)
-      bootJet.position.set(s*.14,.04,.02)
+      bootJet.position.set(s*.13,.04,.02)
       g.add(bootJet)
       jets.push(bootJet)
     }
-    return {group:g,jets}
+    return {group:g,jets,plumeMat,ownedMats,ownedGeos}
   }
 
   function clear(){
@@ -52,6 +84,8 @@ export function createHouseParty(scene,{
     while(units.length){
       const u=units.pop()
       root.remove(u.group)
+      for(const m of u.ownedMats)m.dispose()
+      for(const g of u.ownedGeos)g.dispose()
     }
   }
 
@@ -71,7 +105,7 @@ export function createHouseParty(scene,{
     const offsets=[[-4.4,1.8,3.6],[4.4,1.8,3.6],[0,3.4,5.8]]
     const sy=Math.sin(yaw),cy=Math.cos(yaw)
     picks.forEach((suitIdx,i)=>{
-      const {group,jets}=makeWingmanMesh(suitIdx)
+      const {group,jets,plumeMat,ownedMats,ownedGeos}=makeWingmanMesh(suitIdx)
       const [ox,oy,oz]=offsets[i]
       const spawn=new V(
         playerPos.x+cy*ox+sy*(oz+18),
@@ -84,7 +118,7 @@ export function createHouseParty(scene,{
       units.push({
         suitIdx,
         title:suits[suitIdx]?.title||('Legion '+(i+1)),
-        group,jets,
+        group,jets,plumeMat,ownedMats,ownedGeos,
         pos:spawn,
         vel:new V(0,-18,0),
         slotOffset:new V(ox,oy,oz),
@@ -122,7 +156,6 @@ export function createHouseParty(scene,{
       const u=units[i]
       u.shotCD=Math.max(0,u.shotCD-dt)
 
-      // Pick nearest hostile within 135 m
       let target=null,bestD=135
       for(let f=0;f<foes.length;f++){
         const cand=foes[(f+i)%foes.length]
@@ -156,7 +189,6 @@ export function createHouseParty(scene,{
       u.pos.addScaledVector(u.vel,dt)
       u.group.position.copy(u.pos)
 
-      // Orient & bank the wingman suit naturally
       if(target){
         aimVec.set(target.pos[0]-u.pos.x,target.pos[1]+1-u.pos.y,target.pos[2]-u.pos.z)
       }else if(u.vel.lengthSq()>2.5){
@@ -168,14 +200,15 @@ export function createHouseParty(scene,{
       const dyaw=Math.atan2(Math.sin(targetYaw-u.group.rotation.y),Math.cos(targetYaw-u.group.rotation.y))
       u.group.rotation.y+=dyaw*(1-Math.exp(-dt*9))
       const spd=Math.hypot(u.vel.x,u.vel.z)
-      const pitchLean=target?-.22:-Math.min(.78,spd/46)
+      const pitchLean=target?-.22:-Math.min(.82,spd/44)
       u.group.rotation.x+=(pitchLean-u.group.rotation.x)*(1-Math.exp(-dt*7))
       u.group.rotation.z=T.MathUtils.clamp(-dyaw*.55,-.55,.55)
 
-      const thrustScale=.75+Math.min(1.1,u.vel.length()/32)+.14*Math.sin(time*26+i)
-      for(const j of u.jets)j.scale.set(1,thrustScale,1)
+      const thrustGain=.68+Math.min(1.15,u.vel.length()/30)
+      u.plumeMat.uniforms.clock.value=time+i*.37
+      u.plumeMat.uniforms.thrust.value=thrustGain
+      for(const j of u.jets)j.scale.set(1,thrustGain,1)
 
-      // Engage acquired target with repulsor / chest bursts
       if(target&&u.shotCD<=0){
         const range=Math.hypot(target.pos[0]-u.pos.x,target.pos[1]-u.pos.y,target.pos[2]-u.pos.z)
         if(range<115){
@@ -183,6 +216,7 @@ export function createHouseParty(scene,{
           chestFrom.copy(u.pos).setY(u.pos.y+1.25)
           const hitPt=new V(target.pos[0],target.pos[1]+1.05,target.pos[2])
           fx?.shot?.(chestFrom,hitPt,i===1)
+          fx?.flash?.(chestFrom,suits[u.suitIdx]?.color??0x66e6ff,.95,.07)
           const dir=hitPt.clone().sub(chestFrom).normalize()
           damageTarget?.(target,hitPt,22*(suits[u.suitIdx]?.damage||1),dir)
         }
@@ -190,7 +224,6 @@ export function createHouseParty(scene,{
     }
   }
 
-  // Wingmen draw ~28% of incoming enemy shots off the player while deployed
   function interceptIncoming(){
     return active&&units.length>0&&Math.random()<.28
   }

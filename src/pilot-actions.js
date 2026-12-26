@@ -8,7 +8,7 @@ const duration={idle:1,pulse:.244,punch:.365,cross:.435,kick:.58,uppercut:.593,p
 const combo=['punch','cross','kick','uppercut']
 const names={somersault:'Jet rebound',sweep:'Solar sweep',nanoblade:'Nanoblades',chest:'Core burst',salvo:'Salvo',flame:'Fire jets',dodge:'Evade',backroll:'Back roll',parry:'Riposte',lift:'Lift',carry:'Carry',throw:'Throw',airdrop:'Air drop',block:'Guard',hurt:'Hit',uppercut:'Uppercut',cross:'Cross',punch:'Jab',kick:'Kick',ko:'Offline'}
 const moveSkills=['chest','salvo','flame','sweep']
-export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city,hero,pos,vel,heading,lateral,eye,pressed,breakAt,debris,kick,knocked,rebound,interceptHit,externalFight,externalRay,externalTarget,consumeAmbush}){
+export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city,hero,pos,vel,heading,lateral,eye,pressed,breakAt,debris,kick,knocked,rebound,interceptHit,externalFight,externalRay,externalTarget,damageBoss,consumeAmbush}){
  const evadeDir=new V(),tmpV=new V(),palmA=new V(),palmB=new V()
  let hp=100,elapsed=0,phase=0,action='idle',stance=0,dodgeSide=1,chain=0,chainLife=0,invuln=0,parry=0
  let age=0,attackDelivered=false,clears=0,target=null,focused=false,queued=false,bruised=0,comboBonus=0
@@ -19,7 +19,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
  const recoil=new V()
  const assist=(from,dir,len,cone)=>incidents.active?incidents.target(pos,dir,len,cone):externalTarget?.(from,dir,len,cone)??null
  const incidents=makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alarm})
- const effects=specials({scene,hero,sound,fx,trace:aimTrace,hit,assist,patrol:()=>incidents.active})
+ const effects=specials({scene,hero,sound,fx,trace:aimTrace,hit,assist,patrol:()=>incidents.active||!!externalFight?.()})
  function aimTrace(o,d,len,r=0,terrain=true){
     const wall=trace(o,d,len,r,terrain)
     const enemy=incidents.active?incidents.ray(o,d,wall?.distance??len,r):null
@@ -29,12 +29,12 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
  // than a wrist. Bend the aim only if no nearer world surface blocks the hand.
  function sight(cameraOrigin,forward,range){
    const h=aimTrace(cameraOrigin,forward,range)
-   if(!incidents.active||h?.enemy)return h
+   if(!(incidents.active||externalFight?.())||h?.enemy||h?.boss)return h
    const goal=assist(eye(),forward,46,focused?.89:.974)
    if(!goal)return h
    const delta=goal.clone().sub(cameraOrigin),len=delta.length()
    const safe=aimTrace(cameraOrigin,delta.normalize(),len+.3,.06)
-   return safe?.enemy?safe:h
+   return (safe?.enemy||safe?.boss)?safe:h
  }
  function hit({point,dir,normal,radius,damage,type,enemy}){
    const n=normal??up
@@ -43,10 +43,11 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
      if(enemy)incidents.damage(enemy,damage*kit.damage,dir,type,point)
      else if(type!=='sweep')incidents.area(point,radius*1.17,damage*kit.damage,dir,type)
    }
+   const bossHit=damageBoss?.(point,Math.max(1.8,radius*1.17),damage*kit.damage)||0
    const sustained=type==='sweep'||type==='flame'||type==='chest'
-   if(!enemy&&breakAt(point,radius*kit.damage,dir,sustained))debris.hit(point,n,scale)
-   fx.hit(point,n,enemy?Math.min(scale,.41):scale,sustained)
-   if(type!=='flame'&&(type!=='sweep'||enemy))sound.impact(false,type)
+   if(!enemy&&breakAt(point,radius*kit.damage,dir,sustained,'',null,bossHit>0))debris.hit(point,n,scale)
+   fx.hit(point,n,enemy||bossHit?Math.min(scale,.48):scale,sustained)
+   if(type!=='flame'&&(type!=='sweep'||enemy||bossHit))sound.impact(false,type)
    kick(sustained?.009:.071*scale,sustained?.008:.06*scale)
  }
  function change(a){
@@ -303,7 +304,9 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
    const d=pt?pt.clone().sub(eye()).normalize():heading.clone()
    const h=aimTrace(eye(),d,range,.17)
    if(!h)return
-   if(h.enemy){
+   if(h.boss){
+     damageBoss?.(h.point,1.8,[24,30,51,54][i]*kit.damage*glove*ambush)
+   }else if(h.enemy){
      const loss=incidents.damage(h.enemy,[24,30,51,54][i]*kit.damage*glove*ambush,d,action,h.point)
      if(air&&loss>0){
        airHits++;connected=true
@@ -329,19 +332,23 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
    }
    fx.wave(center,3.8)
    if(incidents.active)incidents.area(center,reach,88*kit.damage*ambush,heading,'sweep')
+   const bossSlashed=(damageBoss?.(center,reach,88*kit.damage*ambush)||0)>0
    // Sample a tight 3-ray horizontal blade arc in front of the forearms so
    // physical blades carve walls, Invasion relays, and enemy hulls cleanly without 32m beams.
-   let carved=false
+   let carved=bossSlashed
    for(const yawOff of [-.34,0,.34]){
      const dir=heading.clone().applyAxisAngle(up,yawOff).normalize()
      const h=aimTrace(eye(),dir,reach,.24)
      if(!h)continue
-     if(h.enemy){
+     if(h.boss){
+       fx.hit(h.point,h.normal??up,.48);fx.flash(h.point,kit.color,1.4,.08)
+       carved=true
+     }else if(h.enemy){
        incidents.damage(h.enemy,62*kit.damage*ambush,dir,'sweep',h.point)
        fx.hit(h.point,h.normal??up,.45);fx.flash(h.point,kit.color,1.4,.08)
        carved=true
      }else{
-       if(breakAt(h.point,3.6*kit.damage*ambush,dir,false,'',h))debris.hit(h.point,h.normal??up,.65)
+       if(breakAt(h.point,3.6*kit.damage*ambush,dir,false,'',h,bossSlashed))debris.hit(h.point,h.normal??up,.65)
        fx.hit(h.point,h.normal??up,.55)
        carved=true
      }
@@ -400,7 +407,8 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
        if(h||flight>=4){
           city.releaseCargo(axis.clone().multiplyScalar(-2));launched=false
           const at=h?.point??cargoPos
-          breakAt(at,5.25,axis);debris.hit(at,h?.normal??up,.91)
+          const bossHit=(damageBoss?.(at,6,118*(kit?.damage||1))||0)>0
+          breakAt(at,5.25,axis,false,'',null,bossHit);debris.hit(at,h?.normal??up,.91)
           if(incidents.active)incidents.area(at,6,118,axis,'throw')
           fx.hit(at,h?.normal??up,1.27);kick(.116,.16);sound.impact()
        }

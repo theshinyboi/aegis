@@ -3,20 +3,68 @@ import {createTonyNpc} from './hall.js'
 
 const V=T.Vector3,{sin,cos,PI,max,min}=Math
 
-// Idea 2: Open-City Civilian Tony Stark & Mark 42 Prehensile Remote Suit-Up (Shift + X)
-// Lets Tony step out of his armor anywhere in the city (leaving his suit standing sentry),
-// walk/sprint/jump on foot using the people21 NPC rig, and call 8 propulsion-driven
-// armor modules flying across the city sky onto his body—even mid-air off Stark Tower!
+// Open-City Civilian Tony Stark & Mark 42 Prehensile Remote Suit-Up (Shift + X)
+// Sculpted contoured armor modules (boots, greaves, gauntlets, chestplate, helmet)
+// propelled by additive GLSL micro-thruster plumes along quadratic homing curves.
 const PART_DEFS=[
-  {name:'Left Boot',    target:[ -.13, .22,  0 ], size:[.17,.36,.22], slot:2, delay:.00},
-  {name:'Right Boot',   target:[  .13, .22,  0 ], size:[.17,.36,.22], slot:2, delay:.07},
-  {name:'Left Greave',  target:[ -.14, .64,  0 ], size:[.18,.40,.20], slot:4, delay:.14},
-  {name:'Right Greave', target:[  .14, .64,  0 ], size:[.18,.40,.20], slot:4, delay:.20},
-  {name:'Left Gauntlet',target:[ -.32,1.15,  0 ], size:[.15,.44,.16], slot:2, delay:.27},
-  {name:'Right Gauntlet',target:[ .32,1.15,  0 ], size:[.15,.44,.16], slot:2, delay:.33},
-  {name:'Chestplate',   target:[    0,1.28,  0 ], size:[.46,.54,.28], slot:2, delay:.41, reactor:true},
-  {name:'Helmet',       target:[    0,1.72,  0 ], size:[.24,.27,.25], slot:4, delay:.50}
+  {name:'Left Boot',     kind:'boot',   target:[ -.13, .22, 0 ], slot:2, delay:.00},
+  {name:'Right Boot',    kind:'boot',   target:[  .13, .22, 0 ], slot:2, delay:.07},
+  {name:'Left Greave',   kind:'limb',   target:[ -.14, .64, 0 ], slot:4, delay:.14},
+  {name:'Right Greave',  kind:'limb',   target:[  .14, .64, 0 ], slot:4, delay:.20},
+  {name:'Left Gauntlet', kind:'cuff',   target:[ -.32,1.15, 0 ], slot:2, delay:.27},
+  {name:'Right Gauntlet',kind:'cuff',   target:[  .32,1.15, 0 ], slot:2, delay:.33},
+  {name:'Chestplate',    kind:'chest',  target:[    0,1.28, 0 ], slot:2, delay:.41, reactor:true},
+  {name:'Helmet',        kind:'helmet', target:[    0,1.72, 0 ], slot:4, delay:.50}
 ]
+
+function makePrehensilePlumeMat(hex){
+  return new T.ShaderMaterial({
+    transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false,
+    uniforms:{ink:{value:new T.Color(hex)},clock:{value:0}},
+    vertexShader:`
+      varying vec2 vUv;
+      varying float vRim;
+      void main(){
+        vUv=uv;
+        vec4 mv=modelViewMatrix*vec4(position,1.);
+        vRim=abs(dot(normalize(normalMatrix*normal),normalize(-mv.xyz)));
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader:`
+      varying vec2 vUv;
+      varying float vRim;
+      uniform vec3 ink;
+      uniform float clock;
+      void main(){
+        float along=clamp(1.-vUv.y,0.,1.);
+        float pulse=.75+.25*cos(along*18.-clock*30.);
+        float core=exp(-along*3.2)*pow(vRim,1.2)*pulse;
+        vec3 col=mix(ink,vec3(1.),clamp(core*1.1,0.,1.));
+        gl_FragColor=vec4(col,clamp((core+.35*(1.-along)*vRim),0.,.9));
+      }`
+  })
+}
+
+function buildModuleGeometry(kind){
+  if(kind==='helmet'){
+    const g=new T.SphereGeometry(.135,16,12)
+    g.scale(.92,1.08,1.02)
+    return g
+  }
+  if(kind==='chest'){
+    const s=new T.Shape()
+    s.moveTo(0,.26);s.lineTo(.22,.18);s.lineTo(.19,-.14);s.lineTo(.09,-.25)
+    s.lineTo(-.09,-.25);s.lineTo(-.19,-.14);s.lineTo(-.22,.18);s.closePath()
+    const g=new T.ExtrudeGeometry(s,{depth:.16,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.022,bevelThickness:.02})
+    g.translate(0,0,-.08)
+    return g
+  }
+  if(kind==='boot'){
+    const g=new T.CylinderGeometry(.078,.092,.32,12)
+    return g
+  }
+  return new T.CylinderGeometry(.082,.068,.38,12)
+}
 
 export function createPrehensileSuit(scene,{
   suits,finishes,statue,hero,land,trace,fx,sound,notify,voice,onComplete
@@ -35,7 +83,7 @@ export function createPrehensileSuit(scene,{
   let active=false,calling=false,callTime=0,latchCount=0
   let walkPhase=0,walkWeight=0,runBlend=0,bodyOffsetYaw=0,turnRate=0
   const sentryPos=new V()
-  let sentryYaw=0,suitIndex=0
+  let sentryYaw=0,suitIndex=0,activePlumeMat=null
   const flyingPieces=[]
   const down=new V(0,-1,0)
 
@@ -53,6 +101,7 @@ export function createPrehensileSuit(scene,{
     }
     for(const geometry of geometries)geometry.dispose()
     for(const material of materials)material.dispose()
+    activePlumeMat=null
   }
 
   function stepOut({suit,pos,vel,yaw,onStepOut}){
@@ -63,7 +112,6 @@ export function createPrehensileSuit(scene,{
     walkPhase=0;walkWeight=0;runBlend=0;bodyOffsetYaw=0;turnRate=0
     clearPieces()
 
-    // Park the empty sentry armor slightly behind/beside Tony
     const sy=sin(yaw),cy=cos(yaw)
     sentryPos.set(pos.x+sy*1.35+cy*.55,pos.y,pos.z+cy*1.35-sy*.55)
     const floorHit=trace(sentryPos.clone().setY(sentryPos.y+1.4),down,4,.15,true)
@@ -76,9 +124,9 @@ export function createPrehensileSuit(scene,{
       sentryHolder.add(built)
     }else{
       const pal=finishes[suit]||finishes[0]
-      const box=new T.Mesh(new T.BoxGeometry(.48,1.72,.28),new T.MeshStandardMaterial({color:pal[2],metalness:.82,roughness:.22}))
-      box.position.y=.86
-      sentryHolder.add(box)
+      const capsule=new T.Mesh(new T.CapsuleGeometry(.22,1.2,6,12),new T.MeshStandardMaterial({color:pal[2],metalness:.84,roughness:.22}))
+      capsule.position.y=.88
+      sentryHolder.add(capsule)
     }
     sentryHolder.position.copy(sentryPos)
     sentryHolder.rotation.set(0,sentryYaw,0)
@@ -106,26 +154,33 @@ export function createPrehensileSuit(scene,{
     clearPieces()
 
     const pal=finishes[suitIndex]||finishes[0]
-    const shellMat=new T.MeshStandardMaterial({color:pal[2],metalness:.86,roughness:.2})
-    const accentMat=new T.MeshStandardMaterial({color:pal[4],metalness:.88,roughness:.18})
-    const glowMat=new T.MeshBasicMaterial({color:suits[suitIndex]?.color??0x68e8ff})
-    const plumeGeo=new T.ConeGeometry(.075,.34,7)
+    const tintHex=suits[suitIndex]?.color??0x68e8ff
+    const shellMat=new T.MeshStandardMaterial({color:pal[2],metalness:.88,roughness:.19})
+    const accentMat=new T.MeshStandardMaterial({color:pal[4],metalness:.9,roughness:.17})
+    const glowMat=new T.MeshStandardMaterial({color:tintHex,emissive:tintHex,emissiveIntensity:2.4,metalness:.2,roughness:.15})
+    activePlumeMat=makePrehensilePlumeMat(tintHex)
+    const plumeGeo=new T.CylinderGeometry(.018,.068,.42,10,1,true)
     plumeGeo.rotateX(PI*.5)
-    plumeGeo.translate(0,0,.21)
+    plumeGeo.translate(0,0,.24)
 
-    // If Tony walked very close to the parked suit, launch pieces from dramatic wide aerial vectors too!
     const distToSentry=sentryPos.distanceTo(playerPos)
     const sy=sin(yaw),cy=cos(yaw)
     PART_DEFS.forEach((def,idx)=>{
       const g=new T.Group()
-      const piece=new T.Mesh(new T.BoxGeometry(...def.size),def.slot===4?accentMat:shellMat)
+      const piece=new T.Mesh(buildModuleGeometry(def.kind),def.slot===4?accentMat:shellMat)
+      piece.castShadow=true
       g.add(piece)
       if(def.reactor){
-        const core=new T.Mesh(new T.CylinderGeometry(.065,.065,.04,12),glowMat)
-        core.rotation.x=PI*.5;core.position.z=-def.size[2]*.52
+        const core=new T.Mesh(new T.CylinderGeometry(.058,.058,.03,16),glowMat)
+        core.rotation.x=PI*.5;core.position.z=-.105
         g.add(core)
       }
-      const plume=new T.Mesh(plumeGeo,glowMat)
+      if(def.kind==='helmet'){
+        const visor=new T.Mesh(new T.TorusGeometry(.088,.014,6,14,PI*.75),glowMat)
+        visor.position.set(0,.02,-.095);visor.rotation.z=PI*.125
+        g.add(visor)
+      }
+      const plume=new T.Mesh(plumeGeo,activePlumeMat)
       g.add(plume)
 
       const start=distToSentry>4.5
@@ -169,7 +224,6 @@ export function createPrehensileSuit(scene,{
     if(!active)return false
     if(hero?.root)hero.root.visible=false
 
-    // Civilian Tony ground / free-fall movement in the open city
     const fwd=(+pressed('KeyW','ArrowUp'))-(+pressed('KeyS','ArrowDown'))
     const str=(+pressed('KeyD'))-(+pressed('KeyA'))
     const sprinting=pressed('ShiftLeft','ShiftRight')
@@ -181,7 +235,6 @@ export function createPrehensileSuit(scene,{
       const nf=fwd/len,ns=str/len
       const vx=(-sy*nf+cy*ns)*walkSpd
       const vz=(-cy*nf-sy*ns)*walkSpd
-      // Horizontal wall check so civilian Tony doesn't walk through buildings
       fwdVec.set(vx,0,vz).normalize()
       const wall=trace(pos.clone().setY(pos.y+.95),fwdVec,Math.hypot(vx,vz)*dt+.18,.18,false)
       if(!wall){
@@ -201,7 +254,6 @@ export function createPrehensileSuit(scene,{
       turnRate*=Math.exp(-dt*10)
     }
 
-    // Gravity + rooftop/ground support + Space jump
     const groundY=land.ground(pos.x,pos.z)+.021
     const downHit=trace(pos.clone().setY(pos.y+1.15),down,1.35-min(0,vel.y)*dt,.14,true)
     const floorY=downHit?max(groundY,downHit.point.y+.021):groundY
@@ -237,9 +289,9 @@ export function createPrehensileSuit(scene,{
       callArm:calling?min(1,callTime*5):0
     })
 
-    // Advance flying Mark 42 armor pieces along quadratic homing curves onto Tony!
     if(calling){
       callTime+=dt
+      if(activePlumeMat)activePlumeMat.uniforms.clock.value=time
       const flightDur=.68
       let allLatched=true
       for(let i=0;i<flyingPieces.length;i++){
@@ -254,7 +306,6 @@ export function createPrehensileSuit(scene,{
         if(u<1){
           allLatched=false
           const inv=1-u
-          // Quadratic Bezier homing curve toward Tony's live moving limb
           curvePt.set(
             inv*inv*p.start.x+2*inv*u*p.apex.x+u*u*targetWorld.x,
             inv*inv*p.start.y+2*inv*u*p.apex.y+u*u*targetWorld.y,
@@ -271,7 +322,8 @@ export function createPrehensileSuit(scene,{
             p.latched=true
             latchCount++
             sound?.latch?.(latchCount%4)
-            if(latchCount%2===0)fx?.wave?.(targetWorld,2.8)
+            fx?.flash?.(targetWorld,suits[suitIndex]?.color??0x68e8ff,.95,.07)
+            if(latchCount%2===0)fx?.wave?.(targetWorld,2.6)
           }
         }
       }

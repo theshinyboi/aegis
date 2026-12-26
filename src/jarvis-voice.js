@@ -3,11 +3,8 @@ import {visorPersona} from './jarvis-visor.js'
 
 const V=T.Vector3
 
-// Idea 9: J.A.R.V.I.S. / F.R.I.D.A.Y. / VERONICA Voice Callouts & Dynamic Emergency Mission Alerts
-// - Synthesizes tactical radio callouts via Web Speech API (tuned to J.A.R.V.I.S. or F.R.I.D.A.Y.
-//   based on equipped suit) + procedural Web Audio comm-chirp so feedback works everywhere.
-// - Dispatches live City Emergency Mission Alerts (Shift + M or periodic free-roam dispatch) with
-//   a 3D glowing sky beacon and visor waypoint.
+// J.A.R.V.I.S. / F.R.I.D.A.Y. / VERONICA Voice Callouts & Dynamic Emergency Mission Alerts
+// Features a soft Fresnel/exponential-fade GLSL holographic sky-beacon and clean speech cancellation.
 const EMERGENCY_TEMPLATES=[
   {kind:'boss',   bossId:'hammer_drones', label:'ROGUE HAMMER DRONES', line:'Sir, Hammer Industries reconnaissance drones have breached city airspace. Marking intercept coordinates.'},
   {kind:'boss',   bossId:'whiplash',      label:'ARC ENERGY ANOMALY',  line:'High-voltage arc anomaly detected downtown. Visual matches Whiplash Mark Two.'},
@@ -21,23 +18,81 @@ export function createJarvisVoice(scene,{
   let lastSpoken='',lastSpeakAt=-20,lowHpWarned=false,fullRepairNoted=true
   let audioCtx=null
 
-  // 3D Emergency Beacon column in the city for active dynamic alerts
+  // Holographic GLSL Emergency Beacon column + pulsing tactical ground ring
   const beacon=new T.Group()
+  beacon.name='Emergency Alert Beacon'
   beacon.visible=false
-  const pillar=new T.Mesh(
-    new T.CylinderGeometry(.45,.45,140,14,1,true),
-    new T.MeshBasicMaterial({color:0xffb84d,transparent:true,opacity:.24,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending})
-  )
-  pillar.position.y=70
-  const ring=new T.Mesh(
-    new T.TorusGeometry(6.5,.18,8,32),
-    new T.MeshBasicMaterial({color:0xffcf6e,transparent:true,opacity:.75,depthWrite:false,blending:T.AdditiveBlending})
-  )
-  ring.rotation.x=Math.PI/2;ring.position.y=1.2
-  beacon.add(pillar,ring)
+  const beaconUniforms={clock:{value:0},ink:{value:new T.Color(0xffb84d)}}
+  const pillarMat=new T.ShaderMaterial({
+    name:'Holographic Alert Pillar',
+    transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false,
+    uniforms:beaconUniforms,
+    vertexShader:`
+      varying vec2 vUv;
+      varying float vFacing;
+      void main(){
+        vUv=uv;
+        vec4 mv=modelViewMatrix*vec4(position,1.);
+        vFacing=abs(dot(normalize(normalMatrix*normal),normalize(-mv.xyz)));
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader:`
+      varying vec2 vUv;
+      varying float vFacing;
+      uniform float clock;
+      uniform vec3 ink;
+      void main(){
+        float h=vUv.y;
+        // Bright near street level, smoothly fading upward with travelling scan bands
+        float vertical=exp(-h*3.2)*(1.-smoothstep(.82,1.,h))*smoothstep(0.,.03,h);
+        float scan=.62+.38*sin(h*46.-clock*7.5);
+        float core=pow(vFacing,1.65);
+        float alpha=vertical*core*scan*.56;
+        vec3 col=mix(ink,vec3(1.,.95,.82),clamp((1.-h)*.45+core*.3,0.,1.));
+        gl_FragColor=vec4(col,clamp(alpha,0.,.72));
+      }`
+  })
+  const pillar=new T.Mesh(new T.CylinderGeometry(.65,1.25,135,24,1,true),pillarMat)
+  pillar.position.y=67.5
+
+  const baseMat=new T.ShaderMaterial({
+    name:'Holographic Alert Pad',
+    transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false,
+    uniforms:beaconUniforms,
+    vertexShader:`
+      varying vec2 vPos;
+      void main(){
+        vPos=position.xy;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 vPos;
+      uniform float clock;
+      uniform vec3 ink;
+      void main(){
+        float r=length(vPos)*2.;
+        if(r>1.02)discard;
+        float ringA=exp(-110.*pow(r-.88,2.));
+        float pulse=fract(clock*.65);
+        float ringB=exp(-95.*pow(r-pulse*.88,2.))*(1.-pulse);
+        float glow=exp(-r*r*4.5)*.22;
+        float alpha=ringA*.75+ringB*.65+glow;
+        gl_FragColor=vec4(mix(ink,vec3(1.),clamp(ringA*.4+ringB*.5,0.,1.)),clamp(alpha,0.,.85));
+      }`
+  })
+  const pad=new T.Mesh(new T.PlaneGeometry(15,15),baseMat)
+  pad.rotation.x=-Math.PI/2
+  pad.position.y=.12
+  beacon.add(pillar,pad)
   if(scene)scene.add(beacon)
 
-  let alert=null,alertTimer=38,alertCursor=0
+  let alert=null,alertTimer=42,alertCursor=0
+
+  function stop(){
+    if(typeof window!=='undefined'&&'speechSynthesis' in window){
+      try{window.speechSynthesis.cancel()}catch{}
+    }
+  }
 
   function commChirp(urgent=false){
     if(isMuted?.()||isStepping?.()||typeof window==='undefined')return
@@ -53,7 +108,7 @@ export function createJarvisVoice(scene,{
       osc.frequency.setValueAtTime(urgent?880:660,now)
       osc.frequency.setValueAtTime(urgent?1175:880,now+.055)
       g.gain.setValueAtTime(.0001,now)
-      g.gain.exponentialRampToValueAtTime(.045,now+.015)
+      g.gain.exponentialRampToValueAtTime(.035,now+.015)
       g.gain.exponentialRampToValueAtTime(.0001,now+.125)
       osc.connect(g);g.connect(audioCtx.destination)
       osc.start(now);osc.stop(now+.13)
@@ -62,12 +117,13 @@ export function createJarvisVoice(scene,{
 
   function speak(text,urgent=false,kit=null){
     if(!text)return false
+    if(isMuted?.()){stop();return false}
     const now=typeof performance!=='undefined'?performance.now()*.001:0
     if(!urgent&&(now-lastSpeakAt<3.2||text===lastSpoken&&now-lastSpeakAt<10))return false
     lastSpoken=text;lastSpeakAt=now
     commChirp(urgent)
 
-    if(!isMuted?.()&&!isStepping?.()&&typeof window!=='undefined'&&'speechSynthesis' in window){
+    if(!isStepping?.()&&typeof window!=='undefined'&&'speechSynthesis' in window){
       try{
         const synth=window.speechSynthesis
         if(urgent)synth.cancel()
@@ -84,7 +140,7 @@ export function createJarvisVoice(scene,{
         }
         u.rate=isFriday?1.06:1.01
         u.pitch=isFriday?1.12:.92
-        u.volume=.78
+        u.volume=.75
         synth.speak(u)
       }catch{}
     }
@@ -113,7 +169,7 @@ export function createJarvisVoice(scene,{
   }
 
   function update({dt,time,kit,pos,hp,freeRoam}){
-    // Reactive Hull Integrity voice callouts
+    if(isMuted?.())stop()
     if(hp<=32&&hp>0&&!lowHpWarned){
       lowHpWarned=true
       fullRepairNoted=false
@@ -129,8 +185,7 @@ export function createJarvisVoice(scene,{
     if(alert&&!freeRoam)clearAlert()
     if(alert){
       alert.age+=dt
-      ring.scale.setScalar(1+.18*Math.sin(time*5))
-      pillar.material.opacity=.18+.09*Math.sin(time*4)
+      beaconUniforms.clock.value=time
       if(pos.distanceTo(alert.pos)<44){
         const triggered=alert
         clearAlert()
@@ -141,7 +196,7 @@ export function createJarvisVoice(scene,{
     }else if(freeRoam){
       alertTimer-=dt
       if(alertTimer<=0){
-        alertTimer=62
+        alertTimer=68
         dispatchAlert(pos,kit)
       }
     }
@@ -157,7 +212,7 @@ export function createJarvisVoice(scene,{
   }
 
   return {
-    speak,dispatchAlert,clearAlert,update,waypointTarget,
+    speak,stop,dispatchAlert,clearAlert,update,waypointTarget,
     get activeAlert(){return alert},
     stats:()=>({lastSpoken,hasAlert:!!alert,alertLabel:alert?.label||null})
   }
