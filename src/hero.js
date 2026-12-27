@@ -12,6 +12,7 @@ import {makeMotion} from './motion.js';
 import {fitTitan} from './titan19.js';
 import {armor25} from './armor25.js';
 import {createRivalsEndgameModel} from './rivals-endgame-model.js';
+import {getModel51Skin} from './model51.js';
 
 function armorMaterial() {
   const detail={value:0},finishMap={value:null};
@@ -265,6 +266,7 @@ function armorMaterial() {
   return {material, current, shade, studio, forward, nozzle, camo, detail, finishMap, energy(value) {
     finish[7].z=1.9*value;finish[8].z=3.3*value;
   }, set(i) {colors.forEach((color,k) => color.setHex(finishes[i][k]));},
+  setPalette(pal) {if(Array.isArray(pal))colors.forEach((color,k) => {if(pal[k]!=null)color.setHex(pal[k]);});},
   applyCustomColors(liv) {
     if(!liv)return;
     if(liv.shell){colors[2].set(liv.shell);colors[5].set(liv.shell).multiplyScalar(.55);}
@@ -1718,7 +1720,10 @@ export function createHero(scene) {
   const wardrobe=suitRig(rig);
   const motion=makeMotion(rig);
   const rivalsEndgame=createRivalsEndgameModel(rig);
-  let suit=-1,latch=0,auxiliary,baseArmorHidden=false;
+  let suit=-1,latch=0,auxiliary,baseArmorHidden=false,model51Skin='classic';
+  const applyModel51SkinColors=()=>{
+    if(suit===35)armor.setPalette(getModel51Skin(model51Skin).palette);
+  };
   const isDescendantOf=(obj,ancestor)=>{
     for(let p=obj;p;p=p.parent)if(p===ancestor)return true;
     return false;
@@ -1734,13 +1739,18 @@ export function createHero(scene) {
       }
     });
   }
+  function setModel51Skin(id){
+    model51Skin=getModel51Skin(id).id;
+    applyModel51SkinColors();
+  }
   function setSuit(i){
     const value=suits[i]?i:0;
-    if(suit===value)return;
+    if(suit===value){applyModel51SkinColors();return;}
     suit=value;
     armor.camo.value=0;
     assembly.close();
     armor.set(suit);
+    applyModel51SkinColors();
     wardrobe.set(suit);
     rivalsEndgame.setActive(!!suits[suit]?.rivalsEndgameModel);
     syncBaseArmorVisibility(rivalsEndgame.isActiveAndReady());
@@ -1818,7 +1828,7 @@ export function createHero(scene) {
   function setBattleDamage(wear=0,flicker=1){
     if(armor.setDamage)armor.setDamage(wear,flicker)
   }
-  return {...rig,update,setSuit,quality,assembly,rivalsEndgame,material:armor.material,applyLivery,setBattleDamage,
+  return {...rig,update,setSuit,setModel51Skin,quality,assembly,rivalsEndgame,material:armor.material,applyLivery,setBattleDamage,
     armorMaterial(i){const a=armorMaterial();a.set(i);return a.material},
     get stridePhase(){return motion.phase},
   };

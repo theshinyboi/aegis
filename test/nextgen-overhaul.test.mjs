@@ -366,23 +366,26 @@ test('Plaza Lobby is a complete building; Skill Wheel adapts to all update keybi
   assert.equal(wx.orbitalGroup,undefined,'Orbital Ring removed')
   assert.equal(worldExpansionGroundAt(WORLD_LANDMARKS.penthouse.x,WORLD_LANDMARKS.penthouse.z+18,2,'city'),1.2,'Stark Plaza Lobby floor sits flush at y=1.2')
 
-  // Skill Wheel dynamic lists for standard, nano, Model 51 Rivals, Hulkbuster, and Patrol vs Free Flight
+  // Skill Wheel dynamic lists for standard, nano, Model 51, Mark 86 Rivals, Hulkbuster, and Patrol vs Free Flight
   const std=buildSkillList({nano:false,rivals:false},{hulkbuster:false,inPatrol:false})
   const stdPatrol=buildSkillList({nano:false,rivals:false},{hulkbuster:false,inPatrol:true})
   const nano=buildSkillList({nano:true,blades:true,rotaryGun:true},{hulkbuster:false,inPatrol:false})
+  const m51=buildSkillList({model51:true,blades:true},{hulkbuster:false,inPatrol:false})
   const rv=buildSkillList({rivals:true},{hulkbuster:false,inPatrol:false})
   const hbSkills=buildSkillList({},{hulkbuster:true,inPatrol:false})
   assert.ok(std.length>=8&&nano.length>std.length)
+  assert.ok(m51.some(s=>s.id==='m51_missiles')&&m51.some(s=>s.id==='m51_overdrive')&&m51.some(s=>s.id==='m51_ult'))
   assert.ok(rv.some(s=>s.id==='rv_missiles')&&rv.some(s=>s.id==='rv_ult'))
   assert.ok(hbSkills.some(s=>s.id==='hb_clap')&&hbSkills.some(s=>s.id==='hb_ram'))
-  for(const id of ['legion','wingman','suit_swap','forge']){
+  for(const id of ['forge']){
     assert.ok(std.some(s=>s.id===id),`Standard Skill Wheel includes tactical bind ${id}`)
     assert.ok(hbSkills.some(s=>s.id===id),`Hulkbuster Skill Wheel includes tactical bind ${id}`)
   }
-  for(const id of ['veronica','visor','arc_power']){
+  for(const id of ['veronica','visor','arc_power','legion','suit_swap']){
     assert.equal(std.some(s=>s.id===id),false,`Standard Skill Wheel excludes ${id}`)
     assert.equal(nano.some(s=>s.id===id),false,`Nano Skill Wheel excludes ${id}`)
-    assert.equal(rv.some(s=>s.id===id),false,`Model 51 Skill Wheel excludes ${id}`)
+    assert.equal(m51.some(s=>s.id===id),false,`Model 51 Skill Wheel excludes ${id}`)
+    assert.equal(rv.some(s=>s.id===id),false,`Rivals Skill Wheel excludes ${id}`)
     assert.equal(hbSkills.some(s=>s.id===id),false,`Hulkbuster Skill Wheel excludes ${id}`)
   }
   for(const id of ['pt_event','pt_boss','pt_ultron','pt_turbine']){

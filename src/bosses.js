@@ -884,7 +884,7 @@ export function createBossSystem(scene,{
             const rem=ultronRelays.filter(x=>x.alive).length
             if(rem===0){
               onBossEffect?.('ultron_hijack',{active:false})
-              notify?.('ULTRON RELAYS DESTROYED   /   Iron Legion & HUD restored!',2.2)
+              notify?.('ULTRON RELAYS DESTROYED   /   Suit & HUD systems restored!',2.2)
             }else{
               notify?.(`ULTRON RELAY DESTROYED   /   ${rem} remaining!`,1.5)
             }

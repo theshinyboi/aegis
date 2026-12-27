@@ -27,7 +27,7 @@ assert.ok(suits[mark85].nano&&suits[mark85].veronica&&suits[mark85].guard<suits[
 assert.ok(suits[rescue].rescueDrones)
 assert.ok(suits[stealth].stealthCamo&&suits[stealth].blades)
 assert.ok(suits[centurion].autoTurret&&suits[centurion].blades&&suits[centurion].rotaryGun)
-assert.ok(suits[rivals].rivals&&suits[rivals].highAltitude)
+assert.ok(suits[rivals].model51&&suits[rivals].blades&&suits[rivals].highAltitude)
 assert.ok(suits[mark86].rivals&&suits[mark86].rivalsOnly&&suits[mark86].rivalsEndgameModel)
 
 const src=await readFile(new URL('../src/main.js',import.meta.url),'utf8')

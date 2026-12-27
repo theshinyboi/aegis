@@ -122,6 +122,17 @@ kbd{box-shadow:0 2px #020a154d,inset 0 1px #fff1}
 /* One active suit on the launch deck. The full rack is a separate view. */
 body:not(.overview) .picker button{display:none}
 body:not(.overview) .picker{pointer-events:none}
+body:not([data-mode=home]) #m51SkinBar{display:none!important}
+#menu #m51SkinBar:not([hidden]){position:absolute;left:62%;bottom:clamp(88px,11.6vh,132px);transform:translateX(-50%);z-index:6;display:flex;pointer-events:auto;align-items:center;justify-content:center;gap:6px;padding:5px 7px;background:linear-gradient(155deg,#0d1b2ae8,#07101de8);border:1px solid #8ce7ff55;border-radius:8px;box-shadow:0 8px 22px #0009;width:max-content}
+body.overview #menu #m51SkinBar:not([hidden]){left:50%;bottom:clamp(162px,21.5vh,224px)}
+#menu #m51SkinBar button{display:inline-flex;align-items:center;pointer-events:auto;width:auto;height:28px;padding:0 10px;gap:6px;border-radius:5px;background:#102033;border:1px solid #6ecae840;color:#cce6f8;font:700 10.5px/1 Type,'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;box-shadow:none}
+#menu #m51SkinBar button:hover{color:#fff;border-color:#8fe8ffaa;background:#18324c;transform:translateY(-1px)}
+#menu #m51SkinBar button[aria-pressed=true]{background:linear-gradient(120deg,#1a4864,#0f2a3f);border-color:#64f0ff;color:#fff;box-shadow:0 0 12px #5cf2ff44}
+#menu #m51SkinBar i{display:inline-block;width:10px;height:10px;border-radius:2px;border:1px solid #fff5;flex-shrink:0}
+#menu #m51SkinBar [data-m51-skin=classic] i{background:linear-gradient(135deg,#c91e28 55%,#f0c154 55%)}
+#menu #m51SkinBar [data-m51-skin=hex_obsidian] i{background:linear-gradient(135deg,#191d26 55%,#46ffcb 55%)}
+#menu #m51SkinBar [data-m51-skin=samurai_crimson] i{background:linear-gradient(135deg,#a6111c 55%,#ffd166 55%)}
+#menu #m51SkinBar [data-m51-skin=chrono_spectre] i{background:linear-gradient(135deg,#e6eef8 55%,#7c8aff 55%)}
 #menu #hangarSwitch{width:var(--nav);margin-top:clamp(10px,2.4vh,30px);pointer-events:auto}
 #menu #hangarSwitch #gallery{width:100%;height:clamp(38px,6.1vh,68px);font:800 clamp(18px,2.55vh,32px)/1 Display;letter-spacing:.045em}
 #menu #gallery .button-surface{padding:0 6%;gap:5%;border-color:#a6e2ff70;background:linear-gradient(112deg,#18364de8,#0b1724dc)}

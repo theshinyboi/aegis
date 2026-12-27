@@ -191,13 +191,13 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
       change('dodge');cd.dodge=.82;sound.trick('dodge',dodgeSide);queued=false;return true
     }
     if(k==='KeyK'&&free()){parry=.195;change('block');return true}
-    if(k==='KeyY'&&(kit?.nano||kit?.blades)||k==='KeyY'&&kit?.rivals){
+    if(k==='KeyY'&&(kit?.nano||kit?.blades||kit?.rivals||kit?.model51)){
       if(cd.nanoblade>0){notify('Blades   /   '+cd.nanoblade.toFixed(1)+'s',.8);return false}
       if(free()||combo.includes(action)&&phase>.35){
-        change('nanoblade');cd.nanoblade=kit?.rivals?1.9:2.4;queued=false
+        change('nanoblade');cd.nanoblade=(kit?.rivals||kit?.model51)?1.9:2.4;queued=false
         target=assist(eye(),heading,9.5,-.15)
         sound.combat('cross')
-        const label=kit?.rivals?'Chronovium blades':kit?.centurion?'Energizer blades':kit?.stealthCamo?'Stealth blades':'Nanotech blades'
+        const label=kit?.model51?'Zero-Point Katana':kit?.rivals?'Chronovium blades':kit?.centurion?'Energizer blades':kit?.stealthCamo?'Stealth blades':'Nanotech blades'
         notify(kit.title+'   /   '+label,.95);return true
       }
       return false
@@ -341,12 +341,13 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
  }
  function bladeSlash(){
    const ambush=consumeAmbush?.()||1
-   const reach=kit?.rivals?5.4:4.8,center=eye().addScaledVector(heading,2.15)
+   const chrono=!!(kit?.rivals||kit?.model51)
+   const reach=chrono?5.4:4.8,center=eye().addScaledVector(heading,2.15)
    for(const palm of hero.palms){
      const p=palm.getWorldPosition(new V())
-     fx.flash(p,(kit?.centurion||kit?.rivals)?0x8cf8ff:0xffd272,kit?.rivals?2.3:1.9,.10)
+     fx.flash(p,kit?.model51?0xffd166:(kit?.centurion||kit?.rivals)?0x8cf8ff:0xffd272,chrono?2.3:1.9,.10)
    }
-   fx.wave(center,kit?.rivals?4.6:3.8)
+   fx.wave(center,chrono?4.6:3.8)
    if(incidents.active)incidents.area(center,reach,88*kit.damage*ambush,heading,'sweep')
    const bossSlashed=(damageBoss?.(center,reach,88*kit.damage*ambush)||0)>0
    // Sample a tight 3-ray horizontal blade arc in front of the forearms so

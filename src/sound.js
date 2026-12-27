@@ -865,10 +865,69 @@ export function audio(){
     osc.connect(g);g.connect(buses.ui)
     osc.start(t);osc.stop(t+.13)
   }
+  function model51(kind,mode='assault'){
+    if(!ctx||!enabled)return
+    const t=ctx.currentTime
+    if(kind==='morph'){
+      const base=mode==='samurai'?460:mode==='stealth'?780:540
+      const target=mode==='samurai'?690:mode==='stealth'?370:920
+      strike(t,'sine',base,[.09,target],.11,.003,.16,0,.7,ui)
+      strike(t+.02,'bandpass',mode==='stealth'?2400:3400,[.06,1200],.12,.002,.09,0,1.1,ui)
+      if(mode==='samurai')plate(t+.01,.14,.42,1.32,ui)
+      return
+    }
+    if(kind==='shot_assault'){
+      const x=palm*.42;palm=-palm
+      strike(t,'sine',680,[.05,240],.12,.002,.10,x,.7)
+      strike(t,'bandpass',3800,[.04,1350],.16,.001,.065,-x,1.1)
+      return
+    }
+    if(kind==='shot_samurai'){
+      plate(t,-.18,.48,1.26)
+      strike(t,'bandpass',4600,[.09,920],.22,.002,.14,[-.5,.5,.09],1.3)
+      strike(t,'sine',520,[.08,290],.09,.002,.13,.15,.7)
+      return
+    }
+    if(kind==='shot_stealth'){
+      const x=palm*.35;palm=-palm
+      strike(t,'highpass',5200,[.035,1600],.18,.001,.06,x,1.4)
+      strike(t,'sine',1180,[.04,180],.14,.001,.09,x,.7)
+      return
+    }
+    if(kind==='vortex'){
+      strike(t,'bandpass',2200,[.08,3400],.13,.005,.12,[-.45,.45,.08],1.2)
+      return
+    }
+    if(kind==='emp_lance'){
+      strike(t,'highpass',4800,[.11,1100],.26,.001,.18,0,1.5)
+      strike(t,'sine',920,[.14,140],.18,.002,.22,0,.7)
+      return
+    }
+    if(kind==='drones'){
+      strike(t,'sine',660,[.06,990],.09,.003,.12,-.25,.7,ui)
+      strike(t+.05,'sine',880,[.06,1320],.08,.003,.13,.25,.7,ui)
+      return
+    }
+    if(kind==='overdrive'){
+      impact(false)
+      strike(t,'sine',340,[.22,960],.14,.01,.34,0,.7,ui)
+      strike(t+.04,'bandpass',2600,[.25,5200],.22,.015,.28,0,1.2,ui)
+      return
+    }
+    if(kind==='singularity_charge'){
+      cue(t,'induction',.46,1.18,0)
+      strike(t,'sine',240,[.45,760],.12,.03,.52,0,.7)
+      return
+    }
+    if(kind==='singularity_blast'){
+      impact(true)
+      strike(t,'sine',160,[.28,48],.28,.004,.46,0,.7)
+    }
+  }
   function toggle(){
     setMuted(!muted)
     return !muted
   }
-  return {init,prepare,suit,update,impact,prime,shot,click,latch,toggle,trick,collapse,combat,thunderclap,lightning,sonicBoom,lockChime,
+  return {init,prepare,suit,update,impact,prime,shot,click,latch,toggle,trick,collapse,combat,thunderclap,lightning,sonicBoom,lockChime,model51,
     getMix:()=>({...mix}),setMix,setMuted,get muted(){return muted}}
 }

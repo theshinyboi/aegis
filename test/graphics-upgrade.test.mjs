@@ -8,16 +8,16 @@ import {PBR_SURFACE_SPECS,sampleProceduralHeight,createPbrTextureSuite} from '..
 import {generateArcticPlacements,generateCityIslandPlacements} from '../src/procedural-instancing.js'
 import {arcticTerrainHeight,createWorldExpansion} from '../src/world-expansion.js'
 
-const REMOVED_SKILL_IDS=['veronica','visor','arc_power']
+const REMOVED_SKILL_IDS=['veronica','visor','arc_power','legion','suit_swap']
 
-test('Skill wheel excludes veronica, visor, and arc_power across EVERY suit wheel',()=>{
+test('Skill wheel excludes veronica, visor, arc_power, legion, and suit_swap across EVERY suit wheel',()=>{
   const configs=[
     {name:'Standard suit (Free Flight)',kit:{},opts:{hulkbuster:false,inPatrol:false}},
     {name:'Standard suit (City Patrol)',kit:{},opts:{hulkbuster:false,inPatrol:true}},
     {name:'Nano suit (Free Flight)',kit:{nano:true,blades:true,rotaryGun:true,modularPod:true,veronica:true,stealthCamo:true},opts:{hulkbuster:false,inPatrol:false}},
     {name:'Nano suit (City Patrol)',kit:{nano:true,blades:true,rotaryGun:true,modularPod:true,veronica:true,stealthCamo:true},opts:{hulkbuster:false,inPatrol:true}},
-    {name:'Model 51 (Free Flight)',kit:{nano:true,blades:true,heavySlam:true,stealthCamo:true,veronica:true},opts:{hulkbuster:false,inPatrol:false}},
-    {name:'Model 51 (City Patrol)',kit:{nano:true,blades:true,heavySlam:true,stealthCamo:true,veronica:true},opts:{hulkbuster:false,inPatrol:true}},
+    {name:'Model 51 (Free Flight)',kit:{model51:true,blades:true},opts:{hulkbuster:false,inPatrol:false}},
+    {name:'Model 51 (City Patrol)',kit:{model51:true,blades:true},opts:{hulkbuster:false,inPatrol:true}},
     {name:'Rivals suit (Free Flight)',kit:{rivals:true,veronica:true},opts:{hulkbuster:false,inPatrol:false}},
     {name:'Rivals suit (City Patrol)',kit:{rivals:true,veronica:true},opts:{hulkbuster:false,inPatrol:true}},
     {name:'Hulkbuster (Free Flight)',kit:{hulkbuster:true,veronica:true},opts:{hulkbuster:true,inPatrol:false}},
@@ -29,8 +29,13 @@ test('Skill wheel excludes veronica, visor, and arc_power across EVERY suit whee
     for(const banned of REMOVED_SKILL_IDS){
       assert.equal(ids.includes(banned),false,`${cfg.name} should NOT contain ${banned}`)
     }
-    for(const kept of ['legion','wingman','suit_swap','forge']){
+    for(const kept of ['forge']){
       assert.equal(ids.includes(kept),true,`${cfg.name} should keep ${kept}`)
+    }
+    if(cfg.kit.model51){
+      for(const m51 of ['m51_missiles','m51_drones','m51_mode','m51_overdrive','m51_ult']){
+        assert.equal(ids.includes(m51),true,`${cfg.name} should include ${m51}`)
+      }
     }
     if(cfg.opts.inPatrol){
       assert.equal(ids.includes('pt_event'),true,`${cfg.name} should include patrol events`)

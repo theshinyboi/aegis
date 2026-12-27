@@ -194,6 +194,27 @@ body.overview .picker{left:50%}
 #rivalsBar .rv-slot.rv-ult span{color:#ffda7a}
 #rivalsBar .rv-slot.rv-ult.hot{background:rgba(148,86,12,.94);border-color:#ffe48a;box-shadow:0 0 16px rgba(255,204,78,.58)}
 #rivalsBar .rv-slot.rv-ult.hot span{color:#fff7d6}
+#model51Bar{--m51-col:#5cf2ff;position:absolute;left:50%;bottom:4.5%;transform:translateX(-50%);display:flex;gap:5px;align-items:stretch;font-family:'JetBrains Mono',Type,monospace;font-variant-numeric:tabular-nums;pointer-events:none}
+#model51Bar[data-m51-mode="assault"]{--m51-col:#5cf2ff}
+#model51Bar[data-m51-mode="samurai"]{--m51-col:#ffd166}
+#model51Bar[data-m51-mode="stealth"]{--m51-col:#a68cff}
+#model51Bar[hidden],body:not([data-mode="play"]) #model51Bar{display:none!important}
+#model51Bar .m51-slot{min-width:82px;padding:7px 9px;display:flex;flex-direction:column;align-items:center;gap:2px;background:rgba(7,14,26,.88);border:1px solid color-mix(in srgb,var(--m51-col) 34%,transparent);border-bottom:2px solid color-mix(in srgb,var(--m51-col) 78%,transparent);clip-path:polygon(0 6px,6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%);color:#e6f8ff;letter-spacing:.04em}
+#model51Bar .m51-slot small{font-size:8.5px;font-weight:700;color:color-mix(in srgb,var(--m51-col) 80%,#fff);letter-spacing:.1em;text-transform:uppercase}
+#model51Bar .m51-slot strong{font-size:9.5px;font-weight:800;color:#ffffff;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+#model51Bar .m51-slot span{font-size:12.5px;font-weight:800;color:var(--m51-col);line-height:1.1}
+#model51Bar .m51-slot.m51-mode-pill{min-width:96px;border-color:var(--m51-col);background:color-mix(in srgb,var(--m51-col) 14%,rgba(7,14,26,.94))}
+#model51Bar .m51-slot.hot{background:color-mix(in srgb,var(--m51-col) 28%,rgba(10,36,56,.94));border-color:var(--m51-col);box-shadow:0 0 14px color-mix(in srgb,var(--m51-col) 48%,transparent)}
+#model51Bar .m51-slot.hot span{color:#ffffff}
+#model51Bar .m51-slot.cd{opacity:.68;border-bottom-color:rgba(255,196,92,.45)}
+#model51Bar .m51-slot.cd span{color:#ffcf70}
+#model51Bar .m51-slot.m51-ult{border-color:rgba(166,140,255,.48);border-bottom-color:#a68cff}
+#model51Bar .m51-slot.m51-ult span{color:#c9b8ff}
+#model51Bar .m51-slot.m51-ult.hot{background:rgba(82,42,148,.94);border-color:#d8c8ff;box-shadow:0 0 16px rgba(166,140,255,.6)}
+#model51Bar .m51-slot.m51-ult.hot span{color:#ffffff}
+#reticle[data-m51-mode="assault"]{width:28px;height:28px;border-radius:4px;border:1.5px solid #5cf2ff}
+#reticle[data-m51-mode="samurai"]{width:32px;height:18px;border-radius:0;border:0;border-left:2px solid #ffd166;border-right:2px solid #ffd166}
+#reticle[data-m51-mode="stealth"]{width:20px;height:20px;border-radius:0;border:1.5px solid #a68cff;transform:translate(-50%,-50%) rotate(45deg)}
 #hints{display:none!important}
 #powerBar .power-key{display:none!important}
 body:not([data-mode="play"]) #equippedSkillChip,body:not([data-mode="play"]) #skillWheelOverlay{display:none!important;opacity:0!important;pointer-events:none!important}

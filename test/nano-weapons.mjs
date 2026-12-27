@@ -10,7 +10,7 @@ assert.doesNotMatch(main,/kit\?\.nano&&k==='KeyZ'/,'Z must remain Flight Reversa
 assert.doesNotMatch(main,/Equal|Minus|NumpadSubtract/,'main.js must not bind = or - keys (laptop-friendly bindings only)')
 assert.doesNotMatch(actions,/Equal|Minus|NumpadSubtract/,'pilot-actions.js must not bind = or - keys')
 assert.match(main,/k==='KeyI'/,'I should fire rockets while Backspace/Home return to Aegis Tower')
-assert.match(actions,/k==='KeyY'&&\(kit\?\.nano\|\|kit\?\.blades\)/,'Y should slash with physical nanotech/stealth/energizer blades')
+assert.match(actions,/k==='KeyY'&&\(kit\?\.nano\|\|kit\?\.blades(\|\|kit\?\.rivals)?(\|\|kit\?\.model51)?\)/,'Y should slash with physical nanotech/stealth/energizer blades')
 assert.match(main,/nanoGun:nanoGunPose,nanoRockets:nanoRocketPose,crabCannon:crabPose,displacer:dispPose/,'weapon deployment state should reach the suit rig')
 assert.match(main,/missiles\.launch\(nanoOrigin,nanoEnd,kit\.damage\*1\.65\)/,'rocket skill should use the guided missile simulation')
 assert.match(main,/const extra=.*invasion\.damage\(p,r,d,contact\)/s,'the shared impact router should apply damage to Invasion targets')

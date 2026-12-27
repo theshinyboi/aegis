@@ -165,15 +165,13 @@ try{
       p.step(1/30)
     }
 
-    // Atmosphere Mach collar & re-entry plasma shaders + Beacon + Legion + Prehensile
+    // Atmosphere Mach collar & re-entry plasma shaders + Beacon + Prehensile
     p.setSuit(0,false,true)
     p.setFly(true)
     p.pos.set(0,260,180)
     p.vel.set(0,-72,-40)
     p.jarvisVoice.dispatchAlert(p.pos,{title:'Mark III'})
-    p.legion.toggle(0,p.pos,0)
     p.step(1/30)
-    p.legion.clear()
     p.jarvisVoice.clearAlert()
     p.bosses.clear()
 

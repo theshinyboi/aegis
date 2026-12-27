@@ -8,6 +8,7 @@ import {
   createSuitWeaponPalette,
   suitWeaponStyle
 } from './nano-weapons.js'
+import {getModel51Skin,getModel51Mode} from './model51.js'
 
 // Smooth subframe reads of the two Blender control curves.
 function releaseCurve(cue,phase){
@@ -27,7 +28,7 @@ function mark50Modules({limbs,spine},modules,label='Mark 50',comic=false,finish=
   buildNanotechSuite({limbs,spine},modules,label,finish,resolvedStyle)
 }
 
-export function rig30(id,{spine,limbs},{modules,mat,rgb,finish,title}){
+export function rig30(id,{head,spine,limbs},{modules,mat,rgb,finish,title}){
   const models={}
   function attach(name,parent,s,x,y,z,driver){
     let g=models[name]
@@ -317,6 +318,7 @@ export function rig30(id,{spine,limbs},{modules,mat,rgb,finish,title}){
     const gold=new T.MeshStandardMaterial({color:0xf2c45a,metalness:.92,roughness:.16})
     const carbon=new T.MeshStandardMaterial({color:0x1b2029,metalness:.78,roughness:.28})
     const chrono=new T.MeshStandardMaterial({color:0x8cf8ff,emissive:0x1fb8e8,emissiveIntensity:2.3,metalness:.18,roughness:.14})
+    const modeTintColor=new T.Color()
     const clamp01=x=>Math.max(0,Math.min(1,x))
     const ease=x=>{x=clamp01(x);return x*x*(3-2*x)}
 
@@ -337,9 +339,115 @@ export function rig30(id,{spine,limbs},{modules,mat,rgb,finish,title}){
     const gem=new T.Mesh(gemGeo,chrono)
     gem.position.set(0,.388,-.202);reactor.add(gem)
     modules.push({mesh:reactor,parent:spine,s:1,driver(_mesh,_side,k,state){
+      const skin=getModel51Skin(state.model51Skin)
+      const gc=skin.gearColors
+      scarlet.color.setHex(gc.shell)
+      gold.color.setHex(gc.trim)
+      carbon.color.setHex(gc.carbon)
       const od=ease(state.rivalsOverdrive||0)
+      const modeSpec=state.model51Mode?getModel51Mode(state.model51Mode):null
+      const targetHex=od>0.15?0x64ffea:(modeSpec&&state.model51Mode!=='assault'?modeSpec.hex:gc.energy)
+      modeTintColor.setHex(targetHex)
+      chrono.color.copy(modeTintColor)
+      chrono.emissive.copy(modeTintColor).multiplyScalar(.82)
       chrono.emissiveIntensity=2.2+2.1*od+.38*Math.sin(k.t*12)*od
       gem.scale.set(1+.14*od,1+.14*od,1+.2*od)
+    }})
+
+    // Skin #2: Hex-Prime Obsidian dorsal stealth cowls & hex brow crest
+    const hexAero=new T.Group();hexAero.name='Model 51 hex aero';hexAero.visible=false
+    const hexCowlShape=new T.Shape()
+    hexCowlShape.moveTo(0,0);hexCowlShape.lineTo(.085,.04);hexCowlShape.lineTo(.145,.20);hexCowlShape.lineTo(.05,.24);hexCowlShape.lineTo(-.01,.09);hexCowlShape.closePath()
+    const hexCowlGeo=new T.ExtrudeGeometry(hexCowlShape,{depth:.026,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.006,bevelThickness:.005})
+    for(const s of [-1,1]){
+      const cowl=new T.Mesh(hexCowlGeo,carbon)
+      cowl.scale.x=s;cowl.position.set(s*.095,.36,.125);cowl.rotation.set(.18,-s*.26,-s*.18)
+      const slit=new T.Mesh(new T.BoxGeometry(.012,.14,.014),chrono)
+      slit.position.set(s*.065,.12,.018);slit.rotation.z=-s*.22
+      cowl.add(slit)
+      hexAero.add(cowl)
+    }
+    modules.push({mesh:hexAero,parent:spine,s:1,driver(mesh,_s,_k,state){
+      mesh.visible=state.model51Skin==='hex_obsidian'
+    }})
+    if(head){
+      const hexCrest=new T.Group();hexCrest.name='Model 51 hex crest';hexCrest.visible=false
+      const browGem=new T.Mesh(new T.OctahedronGeometry(.018,0),chrono)
+      browGem.position.set(0,.192,-.106);browGem.scale.set(1.2,.75,.7)
+      hexCrest.add(browGem)
+      for(const s of [-1,1]){
+        const ear=new T.Mesh(new T.BoxGeometry(.016,.058,.065),gold)
+        ear.position.set(s*.086,.155,-.01);ear.rotation.set(.25,0,-s*.18)
+        hexCrest.add(ear)
+      }
+      modules.push({mesh:hexCrest,parent:head,s:1,driver(mesh,_s,_k,state){
+        mesh.visible=state.model51Skin==='hex_obsidian'
+      }})
+    }
+
+    // Skin #3: Samurai Oni-Prime swept dorsal blades & forged gold oni helmet crest
+    const samuraiBlades=new T.Group();samuraiBlades.name='Model 51 samurai blades';samuraiBlades.visible=false
+    const katanaShape=new T.Shape()
+    katanaShape.moveTo(0,0);katanaShape.lineTo(.052,.03);katanaShape.lineTo(.22,.36);katanaShape.lineTo(.14,.42);katanaShape.lineTo(.025,.16);katanaShape.closePath()
+    const katanaGeo=new T.ExtrudeGeometry(katanaShape,{depth:.018,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.004,bevelThickness:.004})
+    for(const s of [-1,1]){
+      const fin=new T.Group()
+      fin.position.set(s*.085,.41,.132);fin.rotation.set(-.12,-s*.24,-s*.16)
+      const plate=new T.Mesh(katanaGeo,scarlet)
+      plate.scale.x=s
+      const trim=new T.Mesh(new T.BoxGeometry(.016,.28,.024),gold)
+      trim.position.set(s*.11,.21,.01);trim.rotation.z=-s*.46
+      const edgeGlow=new T.Mesh(new T.BoxGeometry(.008,.31,.012),chrono)
+      edgeGlow.position.set(s*.135,.22,.01);edgeGlow.rotation.z=-s*.46
+      fin.add(plate,trim,edgeGlow)
+      samuraiBlades.add(fin)
+    }
+    modules.push({mesh:samuraiBlades,parent:spine,s:1,driver(mesh,_s,_k,state){
+      mesh.visible=state.model51Skin==='samurai_crimson'
+    }})
+    if(head){
+      const oniCrest=new T.Group();oniCrest.name='Model 51 samurai crest';oniCrest.visible=false
+      const centerMedallion=new T.Mesh(new T.OctahedronGeometry(.021,0),chrono)
+      centerMedallion.position.set(0,.198,-.108)
+      oniCrest.add(centerMedallion)
+      for(const s of [-1,1]){
+        const horn=new T.Mesh(new T.BoxGeometry(.018,.125,.018),gold)
+        horn.position.set(s*.048,.245,-.092);horn.rotation.set(.18,0,-s*.52)
+        oniCrest.add(horn)
+      }
+      modules.push({mesh:oniCrest,parent:head,s:1,driver(mesh,_s,_k,state){
+        mesh.visible=state.model51Skin==='samurai_crimson'
+      }})
+    }
+
+    // Skin #4: Chrono-Spectre floating prismatic halo ring & levitating wing foils
+    const spectrePrisms=new T.Group();spectrePrisms.name='Model 51 spectre prisms';spectrePrisms.visible=false
+    const halo=new T.Mesh(new T.TorusGeometry(.21,.011,8,32),gold)
+    halo.position.set(0,.46,.165);halo.rotation.x=.22
+    const haloCore=new T.Mesh(new T.TorusGeometry(.18,.007,6,28),chrono)
+    haloCore.position.set(0,.46,.165);haloCore.rotation.x=.22
+    spectrePrisms.add(halo,haloCore)
+    const prismFoils=[]
+    for(const s of [-1,1]){
+      const foil=new T.Group()
+      foil.position.set(s*.27,.49,.16)
+      const crystal=new T.Mesh(new T.OctahedronGeometry(.085,0),chrono)
+      crystal.scale.set(.48,1.85,.28)
+      const frame=new T.Mesh(new T.OctahedronGeometry(.092,0),gold)
+      frame.scale.set(.24,1.95,.16)
+      foil.add(crystal,frame)
+      foil.rotation.z=-s*.34
+      spectrePrisms.add(foil)
+      prismFoils.push({foil,s})
+    }
+    modules.push({mesh:spectrePrisms,parent:spine,s:1,driver(mesh,_s,k,state){
+      mesh.visible=state.model51Skin==='chrono_spectre'
+      if(!mesh.visible)return
+      haloCore.rotation.z=k.t*1.2
+      for(const p of prismFoils){
+        p.foil.position.y=.49+.028*Math.sin(k.t*3.2+p.s)
+        p.foil.rotation.y=p.s*.18*Math.sin(k.t*2.1)
+      }
     }})
 
     // Sculpted swept-back Chronovium Nanotech X-Wings — hidden unless Armor Overdrive (E) is active

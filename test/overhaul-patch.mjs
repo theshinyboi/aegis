@@ -68,13 +68,13 @@ function countTriangles(object){
   realMissiles.dispose()
 }
 
-// 2. MODEL OVERHAUL: Marvel Rivals Iron Man (suit 36) clean base silhouette & Overdrive-only nanotech deployment
+// 2. MODEL OVERHAUL: Model 51 (suit 35) clean base silhouette & Overdrive-only nanotech deployment
 {
   const scene=new Scene()
   const hero=createHero(scene)
-  hero.setSuit(36)
+  hero.setSuit(35)
   // Default flight / boost / standing WITHOUT Armor Overdrive or Micro-Missiles
-  hero.update(1/60,{time:1,suit:36,action:'idle',fly:1,boost:1,rivalsOverdrive:0,rivalsMissiles:0,showcase:false,statue:false})
+  hero.update(1/60,{time:1,suit:35,action:'idle',fly:1,boost:1,rivalsOverdrive:0,rivalsMissiles:0,showcase:false,statue:false})
   const wingR=hero.root.getObjectByName('Model 51 overdrive wing 1')
   const wingL=hero.root.getObjectByName('Model 51 overdrive wing -1')
   const podR=hero.root.getObjectByName('Model 51 missile pod 1')
@@ -85,33 +85,33 @@ function countTriangles(object){
   assert.equal(podR.visible,false,'Micro-missile pods must be hidden when neither Micro-Missile Barrage nor Overdrive is active')
   assert.equal(emitterR.visible,false,'Forearm nano-pulse accelerators must be hidden when Armor Overdrive is inactive')
 
-  // Bulky assets30 'shell' and 'bracer' must also be hidden on suit 36 for a sleek silhouette
+  // Bulky assets30 'shell' and 'bracer' must also be hidden on suit 35 for a sleek silhouette
   let visibleBulkyShells=0
   hero.root.traverse(o=>{
     if((o.name==='shell'||o.name==='bracer')&&o.visible)visibleBulkyShells++
   })
-  assert.equal(visibleBulkyShells,0,'Suit 36 must hide bulky assets30 shell/bracer parts for a streamlined silhouette')
+  assert.equal(visibleBulkyShells,0,'Suit 35 must hide bulky assets30 shell/bracer parts for a streamlined silhouette')
 
   // Showcase / Hall statue pose must ALSO keep overdrive clutter retracted
-  hero.update(1/60,{time:1.2,suit:36,action:'idle',fly:0,showcase:true,statue:true,rivalsOverdrive:0,rivalsMissiles:0})
-  assert.equal(wingR.visible,false,'Showcase/statue pose must keep Marvel Rivals base armor clean without permanent back wings')
+  hero.update(1/60,{time:1.2,suit:35,action:'idle',fly:0,showcase:true,statue:true,rivalsOverdrive:0,rivalsMissiles:0})
+  assert.equal(wingR.visible,false,'Showcase/statue pose must keep Model 51 base armor clean without permanent back wings')
   assert.equal(podR.visible,false,'Showcase/statue pose must keep shoulder pods retracted')
   assert.equal(emitterR.visible,false,'Showcase/statue pose must keep wrist emitters retracted')
 
   // Wing geometry must be sculpted (ExtrudeGeometry/BufferGeometry), NOT raw BoxGeometry planks
   wingR.traverse(node=>{
     if(node.isMesh){
-      assert(!(node.geometry instanceof BoxGeometry),`Marvel Rivals overdrive wing mesh "${node.name}" must use sculpted beveled geometry, not raw BoxGeometry`)
+      assert(!(node.geometry instanceof BoxGeometry),`Model 51 overdrive wing mesh "${node.name}" must use sculpted beveled geometry, not raw BoxGeometry`)
     }
   })
 
   // Activating Armor Overdrive (E) deploys sculpted Chronovium wings & nano emitters
-  hero.update(1/60,{time:1.5,suit:36,action:'idle',fly:1,rivalsOverdrive:1,rivalsMissiles:0})
+  hero.update(1/60,{time:1.5,suit:35,action:'idle',fly:1,rivalsOverdrive:1,rivalsMissiles:0})
   assert.equal(wingR.visible,true,'Overdrive wings must materialize when Armor Overdrive is active')
   assert.equal(emitterR.visible,true,'Nano emitters must materialize when Armor Overdrive is active')
 
   // Activating Micro-Missile Barrage (F) deploys shoulder missile pods
-  hero.update(1/60,{time:1.6,suit:36,action:'idle',fly:1,rivalsOverdrive:0,rivalsMissiles:1})
+  hero.update(1/60,{time:1.6,suit:35,action:'idle',fly:1,rivalsOverdrive:0,rivalsMissiles:1})
   assert.equal(podR.visible,true,'Micro-missile pods must deploy during Micro-Missile Barrage')
 }
 

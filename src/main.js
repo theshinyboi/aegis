@@ -65,7 +65,7 @@ import {createHall} from './hall.js'
 import {createGantry} from './gantry.js'
 import {createJarvisVisor} from './jarvis-visor.js'
 import {createRivalsSystem} from './rivals.js'
-import {createHouseParty} from './legion.js'
+import {createModel51System,cycleModel51Skin,getModel51Skin,readModel51Skin,saveModel51Skin} from './model51.js'
 import {createPrehensileSuit} from './prehensile.js'
 import {createAtmosphereAndUnibeam} from './atmosphere.js'
 import {createBossSystem} from './bosses.js'
@@ -170,7 +170,7 @@ async function launch(){
  const launchTip='Hold W + Shift   /   Lean and launch',jumpTip='Take off with Space, then tap U'
  const padLaunch='Left stick ↑ + RB   /   Lean and launch',psLaunch=padLaunch.replace('RB','R1')
  const padJump='Take off with A, then LB + LT',psJump='Take off with ✕, then L1 + L2'
- let touch,carrier,deckFight,invasion,bosses,legion,prehensile,atmosphere,rivals,jarvisVoice,encounterVisible=false
+ let touch,carrier,deckFight,invasion,bosses,prehensile,atmosphere,rivals,model51,model51Skin=readModel51Skin(),jarvisVoice,encounterVisible=false
  const hintFor=(keys,ps,xbox)=>touch?.enabled?(keys===launchTip?'Push the stick fully forward to launch':'Tap Lift, then Moves'): document.body.dataset.input==='gamepad'?document.body.dataset.pad==='ps'?ps:xbox:keys
  let practiceStart=false,padOpen=true,nextPadCheck=0
  let brace=0,braceTimer=0,preload=0,lastGust=-20
@@ -193,10 +193,16 @@ async function launch(){
  const gear=equipment({scene,hero,pos,vel,eye,camera,trace,heading,notify,fx,sound,
    recharge:inc=>{power=Math.min(1,power+inc)}})
  const externalFight=()=>!!(deckFight?.active||bosses?.active||invasion?.active&&!invasion.won)
- // Active optical camo, Iron Legion wingmen, and Marvel Rivals Overdrive bonus shield intercept incoming fire.
+ // Active optical camo, Model 51 Stealth Phase / Overdrive barrier, and Marvel Rivals Overdrive bonus shield intercept incoming fire.
  const stealthIntercept=(dir,amt=14)=>{
    if(stealthCamoOn&&Math.random()<.55){notify('Optical camo   /   Evaded',.6);return true}
-   if(legion?.interceptIncoming()){notify('Iron Legion   /   Wingman drew hostile fire',.6);return true}
+   if(kit?.model51){
+     const rem=model51.absorbDamage(amt)
+     if(rem<=0){
+       if(model51.bonusHp>0)notify(`Overdrive shield   /   ${Math.ceil(model51.bonusHp)} bonus HP`,.55)
+       return true
+     }
+   }
    if(kit?.rivals&&rivals?.bonusHp>0){
      rivals.absorbDamage(amt)
      notify(`Overdrive shield   /   ${Math.ceil(rivals.bonusHp)} bonus HP`,.55)
@@ -374,8 +380,31 @@ async function launch(){
    autoTurretTime=autoTurretCD=autoTurretPose=autoTurretShot=turretYaw=0
    stealthCamoPose=stealthCD=0;stealthCamoOn=ambushReady=false
    veronicaCD=juggernautCD=breakerCD=barrierCD=0
-   rivals?.reset();atmosphere?.deIce(1)
+   rivals?.reset();model51?.reset();atmosphere?.deIce(1)
  }
+ function applyModel51Skin(skinId,announce=false){
+   model51Skin=saveModel51Skin(skinId)
+   hero.setModel51Skin?.(model51Skin)
+   const bar=by('m51SkinBar')
+   if(bar){
+     for(const b of bar.querySelectorAll('[data-m51-skin]')){
+       b.setAttribute('aria-pressed',String(b.dataset.m51Skin===model51Skin))
+     }
+   }
+   if(suit===35){
+     const chosen=suits[35]
+     fx.tint(chosen.color,chosen)
+     if(announce)notify(`MODEL 51 SKIN   /   ${getModel51Skin(model51Skin).name}`,1.25)
+   }
+   return model51Skin
+ }
+ by('m51SkinBar')?.addEventListener('click',e=>{
+   const btn=e.target.closest('[data-m51-skin]')
+   if(!btn)return
+   e.stopPropagation()
+   sound.init();sound.click();poseFlash=1
+   applyModel51Skin(btn.dataset.m51Skin,false)
+ })
  // live=true swaps armor in the field (Stark Gantry, Veronica drop, Hall
  // of Armor) without returning to the hangar or resetting the city.
  function setSuit(n,init=false,live=false){
@@ -385,7 +414,15 @@ async function launch(){
    suit=(n+suits.length)%suits.length;kit=suits[suit]
    resetSpecialty()
    missiles.clear();rounds.clear()
+   hero.setModel51Skin?.(model51Skin)
    hero.setSuit(suit);bay.select(suit);fx.tint(suit?kit.color:null,kit);sound.suit(suit)
+   const m51SkinBar=by('m51SkinBar')
+   if(m51SkinBar){
+     m51SkinBar.hidden=!kit?.model51
+     for(const b of m51SkinBar.querySelectorAll('[data-m51-skin]')){
+       b.setAttribute('aria-pressed',String(b.dataset.m51Skin===model51Skin))
+     }
+   }
    if(mode==='play'&&hero.root.parent!==scene)scene.add(hero.root)
    if(by('boostStat')){
      by('boostStat').textContent=Math.round(kit.boost*3.6)
@@ -769,7 +806,7 @@ async function launch(){
    if(route||patrol||invade)practiceStart=false
    else if(mode==='home'||renew&&practice)practiceStart=practice
    if(mode==='home'||patrol)hints=12
-   if(renew){bosses?.clear();legion?.clear();prehensile?.reset();atmosphere?.reset();rivals?.reset();jarvisVoice?.clearAlert();dynamicEvents?.clear();carrier.reset();deckFight.reset();works30.reset();blocks.reset();city.reset();port.reset();pier.reset();land.reset();debris.reset();crowd.reset();hitCount=0;padOpen=true;course.clear();f1.reset();worldExp?.reset?.();reset(true,patrol||actions.incidents.active,invade)}
+   if(renew){bosses?.clear();prehensile?.reset();atmosphere?.reset();rivals?.reset();model51?.reset();jarvisVoice?.clearAlert();dynamicEvents?.clear();carrier.reset();deckFight.reset();works30.reset();blocks.reset();city.reset();port.reset();pier.reset();land.reset();debris.reset();crowd.reset();hitCount=0;padOpen=true;course.clear();f1.reset();worldExp?.reset?.();reset(true,patrol||actions.incidents.active,invade)}
    if(route){f1.clear();actions.clear();bosses?.clear();dynamicEvents?.clear();jarvisVoice?.clearAlert?.();reset(false);course.start(pos)}
    else if(patrol&&!actions.incidents.active){f1.clear();course.clear();streetStart();pitch=-.075;actions.start(yaw)}
    else if(mode==='home'&&!renew){bosses?.clear();dynamicEvents?.clear();jarvisVoice?.clearAlert?.();startFreeFlight()}
@@ -802,7 +839,7 @@ async function launch(){
    setActiveMap('city')
    jarvisVoice?.stop()
    skillWheel?.hide?.()
-   bosses?.clear();legion?.clear();prehensile?.reset();veronica?.reset();atmosphere?.reset();rivals?.reset();jarvisVoice?.clearAlert();dynamicEvents?.clear()
+   bosses?.clear();prehensile?.reset();veronica?.reset();atmosphere?.reset();rivals?.reset();model51?.reset();jarvisVoice?.clearAlert();dynamicEvents?.clear()
    clearKeys();course.clear();f1.clear();arena.clear();actions.clear();records.resetSession();reset(false)
    mode='home';document.body.dataset.mode=mode
    manual.hide()
@@ -987,7 +1024,7 @@ async function launch(){
      const before=(actions.incidents.stats().enemies||[]).length
      hits+=actions.incidents.area(point,radius,scaled,dirVec,kind)||0
      const after=(actions.incidents.stats().enemies||[]).length
-     if(after<before)rivals?.onKill(before-after)
+     if(after<before){rivals?.onKill(before-after);model51?.onKill(before-after)}
    }
    if(bosses?.active)hits+=bosses.damage(point,radius,scaled)
    if(worldExp)hits+=worldExp.damage(point,radius,scaled)
@@ -1065,16 +1102,13 @@ async function launch(){
    land,fx,sound,notify,voice:speakLine,
    hitPlayer:absorbIncomingHit,
    onDefeat:()=>{
-     actions.heal(45);power=1;rivals?.onKill(2);ultronGlitchTimer=0
-     legion?.setHijacked?.(false)
+     actions.heal(45);power=1;rivals?.onKill(2);model51?.onKill(2);ultronGlitchTimer=0
    },
-   onBossEffect:(kind,data)=>{
+   onBossEffect:(kind)=>{
      if(kind==='ultron_hack'){
        ultronGlitchTimer=4.5
        castWingman?.speak('ultron_hack',true)
        notify('ULTRON OVERRIDE   /   J.A.R.V.I.S. HUD COMPROMISED!',2.2)
-     }else if(kind==='ultron_hijack'){
-       legion?.setHijacked?.(!!data?.active)
      }else if(kind==='reactor_drain'){
        power=Math.min(power,.35)
        notify('OBADIAH REACTOR DRAIN  /  Break Chest Armor Weakpoint [Tab]!',2.2)
@@ -1184,7 +1218,10 @@ async function launch(){
    if(id==='drones')return rescueDroneCD
    if(id==='turret')return autoTurretCD
    if(id==='displacer')return dispCD
-   if(id==='shield'||id==='rv_shield')return gear?.stats?.().fieldCD||0
+   if(id==='shield'||id==='rv_shield'||id==='m51_shield')return gear?.stats?.().fieldCD||0
+   if(id==='m51_missiles')return model51?.missileCD||0
+   if(id==='m51_drones')return model51?.dronesCD||0
+   if(id==='m51_overdrive')return model51?.overdriveCD||0
    if(id==='hb_breaker')return breakerCD
    return 0
  }
@@ -1203,7 +1240,28 @@ async function launch(){
    if(id==='hb_repair')return !!veronica?.deployRepairDrone?.(pos)
    if(id==='hb_breaker')return !!seismicBreaker()
    if(id==='hb_eject')return !!ejectHulkbuster()
-   // Model 51 Rivals skills
+   // Model 51 Chronovium skills
+   if(id==='m51_missiles')return !!model51?.triggerMissiles?.()
+   if(id==='m51_drones')return !!model51?.triggerDrones?.()
+   if(id==='m51_mode')return !!model51?.cycleMode?.(1)
+   if(id==='m51_katana'){
+     if(actions.input('KeyY',yaw,landed&&!flying,true)){model51?.onKatanaSlash?.(pos,vel,aimDirNow());return true}
+     return false
+   }
+   if(id==='m51_beam')return !!model51?.triggerBeamPulse?.()
+   if(id==='m51_overdrive')return !!model51?.triggerOverdrive?.()
+   if(id==='m51_shield'){
+     if(gear.shield()){notify('Model 51   /   Chronovium barrier deployed',1.05);return true}
+     notify('Shield   /   recharging',.8);return false
+   }
+   if(id==='m51_skin'){
+     const next=cycleModel51Skin(model51Skin,1)
+     applyModel51Skin(next.id,true)
+     sound.click()
+     return true
+   }
+   if(id==='m51_ult')return !!model51?.triggerUltimate?.()
+   // Mark 86 Rivals skills
    if(id==='rv_missiles'){
      const launched=!!rivals.triggerMicroMissiles(flying&&(boost>.2||pressed('ShiftLeft','ShiftRight')),flying)
      if(launched&&flying)boost=Math.max(boost,.6)
@@ -1296,9 +1354,6 @@ async function launch(){
      notify('Energy displacer   /   '+dispCD.toFixed(1)+'s',.8);return false
    }
    if(id==='camo'){toggleCamo();return true}
-   // Tactical update keybinds adapted into the wheel
-   if(id==='legion'){legion.toggle(suit,pos,yaw);return true}
-   if(id==='suit_swap'){setSuit((suit+1)%suits.length,false,true);veronica?.triggerMidAirSuitUp(pos,'EMERGENCY SUIT SWAP');return true}
    if(id==='forge'){suitForge?.open();return true}
    // City Patrol-exclusive events & bosses
    if(id==='pt_event'){
@@ -1420,20 +1475,7 @@ async function launch(){
    sound.combat('orb')
    notify(`SHOULDER MICRO-MISSILES   /   ${targets.length} TARGETS LOCKED!`,1.3)
  }
- legion=createHouseParty(scene,{
-   suits,finishes,statue:i=>bay.statue?.(i)??null,
-   fx,sound,notify,voice:speakLine,getHostiles:hostiles,
-   damagePlayer:(dmg,pt)=>absorbIncomingHit(dmg,pt),
-   damageTarget:(target,pt,dmg,dirVec)=>{
-     if(target?.isBoss)bosses.hurtBoss(dmg)
-     else if(actions.incidents.active){
-        const before=(actions.incidents.stats().enemies||[]).length
-        actions.incidents.area(pt,2.2,dmg,dirVec,'pulse')
-        const after=(actions.incidents.stats().enemies||[]).length
-        if(after<before)rivals?.onKill(before-after)
-      }
-   }
- })
+
  prehensile=createPrehensileSuit(scene,{
    suits,finishes,statue:i=>bay.statue?.(i)??null,hero,land,trace,fx,sound,notify,voice:speakLine,
    onComplete:(airborne,completedSuit)=>{
@@ -1460,6 +1502,18 @@ async function launch(){
    },
    getHostiles:hostiles,
    onShake:(s,g)=>{shake=Math.max(shake,s);glare=Math.max(glare,g)}
+ })
+ model51=createModel51System({
+   scene,hero,trace:actions.aimTrace,fx,sound,notify,voice:speakLine,missiles,
+   damageArea:damageAll,
+   damageBuilding:(pt,r,dirVec,hit)=>{
+     const n=breakAt(pt,r,dirVec,true,'',hit?.building?hit:null,true)
+     if(n)debris.hit(pt,hit?.normal??up,.9)
+     return n
+   },
+   getHostiles:hostiles,
+   onShake:(s,g)=>{shake=Math.max(shake,s);glare=Math.max(glare,g)},
+   onHeal:n=>actions.heal(n)
  })
  function launchBossFight(){
    arena.clear();course.clear();f1.clear()
@@ -1733,10 +1787,8 @@ async function launch(){
      return
    }
    if(e.ctrlKey&&!e.metaKey&&!e.altKey){
-     if(k==='KeyH'){e.preventDefault();legion.toggle(suit,pos,yaw);return}
      if(k==='KeyU'){e.preventDefault();if(!actions.incidents.active){notify('Switch to City Patrol mode for bosses & events',1.6);return}bosses.spawn('ultron',pos,yaw);return}
      if(k==='KeyV'){e.preventDefault();veronica?.deployOrEject(pos);castWingman?.speak('veronica_drop');return}
-     if(k==='KeyE'){e.preventDefault();setSuit((suit+1)%suits.length,false,true);veronica?.triggerMidAirSuitUp(pos,'EMERGENCY SUIT SWAP');return}
      if(k==='KeyT'){e.preventDefault();visitPenthouse();return}
      if(k==='KeyA'){e.preventDefault();visitArctic();return}
      if(k==='KeyM'){e.preventDefault();if(!actions.incidents.active){notify('Switch to City Patrol mode for rescue alerts',1.6);return}setActiveMap('city');worldExp?.triggerTurbineRescue();jarvisVoice.dispatchAlert(pos,kit);return}
@@ -1836,6 +1888,60 @@ async function launch(){
      driving:f1.driving,tonyActive:!!prehensile?.active,
      pierCycleReady:freeRoam()&&!!pier.offer(pos)
    }))return
+   if(kit?.model51){
+     if(k==='Digit7'&&e.altKey){visitMeridian();return}
+     if(k==='KeyG'&&e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();visitGrandPrix(true);return}
+     if(k==='KeyG'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){visitPier();return}
+     if(k==='Escape'||k==='KeyP'){pause();return}
+     if(k==='KeyR'){
+       if(!e.ctrlKey){model51.cycleMode(e.shiftKey?-1:1);return}
+       e.preventDefault()
+       if(invasion.active)play(false,true);else reset()
+       return
+     }
+     if(k==='KeyE'){
+       if(actions.holding){actions.input(k,yaw,landed&&!flying);return}
+       model51.triggerOverdrive();return
+     }
+     if(k==='Digit2'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+       e.preventDefault();model51.triggerDrones();return
+     }
+     if(k==='KeyF'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+       e.preventDefault();keys.add(k)
+       skillWheel.triggerActive()
+       return
+     }
+     if(k==='KeyF'&&e.altKey){
+       diving=false;flying=!flying
+       if(flying){if(landed)depart(0);landed=false;vel.y=Math.max(vel.y,11);pos.y+=.12}
+       return
+     }
+     if(k==='KeyQ'||k==='Enter'){
+       if(k==='Enter'&&freeRoam()&&(f1.nearCar(pos)||f1.nearGrid(pos))){enterF1Car({startRaceNow:true,snapToGrid:true});return}
+       if(k==='Enter'&&!actions.dead&&!course.active&&!invasion.active&&f1.nearCar(pos)){enterF1Car({startRaceNow:false,snapToGrid:false});return}
+       if(k==='Enter'&&freeRoam()&&pier.offer(pos)){board();return}
+       if(shouldBlockDirectEnterSkill({code:k,isTrusted:e.isTrusted,ctrlKey:e.ctrlKey,altKey:e.altKey,metaKey:e.metaKey}))return
+       model51.triggerUltimate();return
+     }
+     if(k==='Digit9'){
+       if(gear.shield())notify('Model 51   /   Chronovium barrier deployed',1.05)
+       else notify('Shield   /   recharging',.8)
+       return
+     }
+     if(k==='KeyY'&&freeRoam()&&pier.cycle(pos)){rideInfo();sound.click();return}
+     if(!model51.allowsKey(k))return
+     keys.add(k)
+     if(k==='Digit1')return
+     if(k==='Space'&&!flying&&landed)preload=.001
+     if(['KeyJ','KeyK','KeyL','KeyT','KeyB','KeyY','Tab'].includes(k)){
+       const acted=actions.input(k,yaw,landed&&!flying)
+       if(k==='KeyY'&&acted)model51.onKatanaSlash?.(pos,vel,camera.getWorldDirection(new V()).normalize())
+     }
+     if(flying&&!diving){
+       if(handleAirStuntKey(k,e))return
+     }
+     return
+   }
    // Marvel Rivals Iron Man: strictly enforces ONLY his authentic Marvel Rivals skill set!
    if(kit?.rivals){
      const directRivals=!!kit.rivalsEndgameModel
@@ -2000,7 +2106,7 @@ async function launch(){
        return
      }
    }
-   if(keybinds.matches('signature',e)&&!kit?.rivals&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&e.isTrusted===false){
+   if(keybinds.matches('signature',e)&&!kit?.rivals&&!kit?.model51&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&e.isTrusted===false){
      const stormOn=!!(scene.userData.rain?.active||view.weather?.active==='rain')
      suitSigs.trigger({kit,pos,vel,heading,camPos:camera.position,camDir:camera.getWorldDirection(new V()).normalize(),stormActive:stormOn,trace})
      return
@@ -2118,7 +2224,7 @@ async function launch(){
    if(e.code==='Digit6')gear.release()
    if(e.code==='Digit1'&&digit1Tap){
      digit1Tap=false
-     if(mode==='play'&&!actions.dead&&!kit?.rivals&&!prehensile?.active&&!atmosphere?.unibeamOverdrive)
+     if(mode==='play'&&!actions.dead&&!kit?.rivals&&!kit?.model51&&!prehensile?.active&&!atmosphere?.unibeamOverdrive)
        actions.input('Digit1',yaw,landed&&!flying)
    }
  })
@@ -2605,11 +2711,11 @@ async function launch(){
        while(latchIndex<latches.length&&suitTime>=latches[latchIndex])sound.latch(latchIndex++)
        if(suitTime>=assemblyDuration)lockSuit()
      }
-     hero.update(dt,{time,suit,showcase:true,inspection:zoom,fly:1,assembly:suitTime})
+     hero.update(dt,{time,suit,model51Skin,showcase:true,inspection:zoom,fly:1,assembly:suitTime})
      return
    }
    // Arm the wrist before emitting the bolt. Keep a short tap until contact.
-   if(!kit?.rivals&&!prehensile?.active&&(lmb||queuedShot)&&!rmb&&shotDelay<=0&&actions.canFire&&!winding&&mode==='play'){
+   if(!kit?.rivals&&!kit?.model51&&!prehensile?.active&&(lmb||queuedShot)&&!rmb&&shotDelay<=0&&actions.canFire&&!winding&&mode==='play'){
      sound.prime(hand%2);actions.startAction('pulse');winding=queuedShot=true;shotDelay=.051
    }
    tracking=damp(tracking,+launchAssist,launchAssist?6:3.7,dt)
@@ -2651,9 +2757,9 @@ async function launch(){
        (1-.764*T.MathUtils.smoothstep(launchAge,.27,.54)*(1-T.MathUtils.smoothstep(gate,-64,-16))):0,
      cover,ignition:opening,chargeLift:Math.max(deckLoad*.62,Math.min(1,preload/.105)),arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,speed:vel.length(),
      flapLeft:flaps.left,flapRight:flaps.right,airbrake:flaps.flare,
-     shotDelay,winding,twinPulse:suit===11&&((winding?hand+1:hand)%3===0),shieldLife:gear.shieldLife,shockCD,nanoGun:nanoGunPose,nanoRockets:nanoRocketPose,crabCannon:crabPose,displacer:dispPose,rescueDrones:rescueDronePose,stealthCamo:stealthCamoPose,autoTurret:autoTurretPose,turretYaw,rivalsOverdrive:rivals?.overdrivePose||0,rivalsMissiles:rivals?.missilePose||0,rivalsUnibeam:rivals?.unibeamActive?1:0,rivalsPulse:rivals?.pulsePose||0,rivalsUltWindup:rivals?.ultWindup||0,tetherTarget:gear.target,pathPitch:freeFlight&&ranged?actualPitch:undefined,sightPitch:pitch,
+     shotDelay,winding,twinPulse:suit===11&&((winding?hand+1:hand)%3===0),shieldLife:gear.shieldLife,shockCD,nanoGun:nanoGunPose,nanoRockets:nanoRocketPose,crabCannon:crabPose,displacer:dispPose,rescueDrones:rescueDronePose,stealthCamo:kit?.model51?(model51?.stealthPose||0):stealthCamoPose,autoTurret:autoTurretPose,turretYaw,rivalsOverdrive:kit?.model51?(model51?.overdrivePose||0):(rivals?.overdrivePose||0),rivalsMissiles:kit?.model51?(model51?.missilePose||0):(rivals?.missilePose||0),rivalsUnibeam:kit?.model51?(model51?.beamActive?1:0):(rivals?.unibeamActive?1:0),rivalsPulse:kit?.model51?(model51?.pulsePose||0):(rivals?.pulsePose||0),rivalsUltWindup:kit?.model51?(model51?.ultWindup||0):(rivals?.ultWindup||0),tetherTarget:gear.target,pathPitch:freeFlight&&ranged?actualPitch:undefined,sightPitch:pitch,
       pathYaw:flightAngle,loop:acro.loop,cork:acro.cork,wallKick:acro.kick,liftBurst:boostLift/.22,
-     run:landed?run:0,fly:+flying,boost:Math.max(boost,flying?(rivals?.overdrivePose||0):0),bank,aim:aim||(kit?.rivals&&rivals?.unibeamActive?1:0)||(atmosphere?.unibeamOverdrive?1:0),fire:fire||(kit?.rivals&&(lmb||rivals?.unibeamActive)?1:0),pitch:circuit||screw?0:fire>.1||atmosphere?.unibeamOverdrive||['chest','salvo','beam','flame'].includes(actions.state.action)?pitch:actualPitch,suit,
+     run:landed?run:0,fly:+flying,boost:Math.max(boost,flying?(kit?.model51?(model51?.overdrivePose||0):(rivals?.overdrivePose||0)):0),bank,aim:aim||(kit?.rivals&&rivals?.unibeamActive?1:0)||(kit?.model51&&model51?.beamActive?1:0)||(atmosphere?.unibeamOverdrive?1:0),fire:fire||(kit?.rivals&&(lmb||rivals?.unibeamActive)?1:0)||(kit?.model51&&(lmb||model51?.beamActive)?1:0),pitch:circuit||screw?0:fire>.1||atmosphere?.unibeamOverdrive||['chest','salvo','beam','flame'].includes(actions.state.action)?pitch:actualPitch,suit,model51Skin,model51Mode:model51?.mode||'assault',
      ...actions.state,breach:brace,grounded:landed,sprint,turn,vy:vel.y,hand:winding?hand%2:Math.max(0,hand-1)%2,
      strafe,brake:braking,land:Math.max(landing,preload*.36*8),drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,dive:+diving,vertical:clamp(vel.y/20,-1,1)})
    if(preload>0){
@@ -2735,9 +2841,9 @@ async function launch(){
        airbraking:lastAirbraking,ignitionKick,proximity:proximityRush
      })
      const hbActive=!!veronica?.active
-     const ultFocus=kit?.rivals&&rivals?.ultWindup>0?1-rivals.ultWindup/.56:0
-     const unibeamOn=Math.max(core,kit?.rivals&&rivals?.unibeamActive?1:0,atmosphere?.unibeamOverdrive?1:0)
-     const overdriveOn=kit?.rivals?Math.min(1,(rivals?.overdriveTime||0)/1.5):0
+     const ultFocus=kit?.rivals&&rivals?.ultWindup>0?1-rivals.ultWindup/.56:kit?.model51&&model51?.ultWindup>0?1-model51.ultWindup/.62:0
+     const unibeamOn=Math.max(core,kit?.rivals&&rivals?.unibeamActive?1:0,kit?.model51&&model51?.beamActive?1:0,atmosphere?.unibeamOverdrive?1:0)
+     const overdriveOn=kit?.rivals?Math.min(1,(rivals?.overdriveTime||0)/1.5):kit?.model51?Math.min(1,(model51?.overdriveTime||0)/1.5):0
      const rivalsCam=computeRivalsIronManCamera({
        flying,speed:speedNow,boost,aim,unibeam:unibeamOn,overdrive:overdriveOn,ultFocus,
        rivalsEndgame:!!kit?.rivalsEndgameModel,
@@ -2866,7 +2972,7 @@ async function launch(){
    }
  }
  function shoot(){
-   if(kit?.rivals||prehensile?.active){winding=queuedShot=false;fx.laserTo(null);return}
+   if(kit?.rivals||kit?.model51||prehensile?.active){winding=queuedShot=false;fx.laserTo(null);return}
    if(!actions.canFire){winding=queuedShot=false;fx.laserTo(null);return}
    if(!rmb)fx.laserTo(null)
    if(!rmb&&(!winding||shotDelay>0))return
@@ -2934,14 +3040,14 @@ async function launch(){
    by('charge').style.background=lockedOut?'#ff7626':''
    const fState=classifyFlightState({flying,speed:vel.length(),burning:boost>.35,airbraking:lastAirbraking,autoAirbraking:autoAirbrake.autoAirbraking,diving,moveLen:vel.length()>2?1:0})
    const flightLabel=fState==='mach'?'MACH SURGE':fState==='airbrake'?'AIRBRAKE':fState==='dive'?'POWER DIVE':fState==='cruise'?'CRUISE':fState==='hover'?'HOVER':(landed?'GROUND':'FREE FALL')
-   const stanceText=veronica?.active?`HULKBUSTER (${veronica.armorHp} HP)`:grapple?.holding?`GRAPPLE: ${grapple.label}`:prehensile.active?(prehensile.calling?'SUIT-UP':prehensile.broken?'ARMOR DOWN · [ENTER]':'TONY STARK'):kit?.rivals&&rivals.overdriveTime>0?'OVERDRIVE':atmosphere.unibeamOverdrive?'UNIBEAM':acro.name||aero.label||actions.label||(gear.latched?'Tether':null)||(glidePose>.45?'Skid':null)||flightLabel
+   const stanceText=veronica?.active?`HULKBUSTER (${veronica.armorHp} HP)`:grapple?.holding?`GRAPPLE: ${grapple.label}`:prehensile.active?(prehensile.calling?'SUIT-UP':prehensile.broken?'ARMOR DOWN · [ENTER]':'TONY STARK'):kit?.model51?(`M51 ${model51.mode.toUpperCase()}${model51.overdriveTime>0?' // OVERDRIVE':model51.cloaked?' // CLOAK':''}`):kit?.rivals&&rivals.overdriveTime>0?'OVERDRIVE':atmosphere.unibeamOverdrive?'UNIBEAM':acro.name||aero.label||actions.label||(gear.latched?'Tether':null)||(glidePose>.45?'Skid':null)||flightLabel
    setText(by('stance'),stanceText.toUpperCase())
    const bio=biomeAt(pos,activeMap)
    const bioEl=by('biomeTag')
    if(bioEl)setText(bioEl,bio.label)
-   const isRivals=!!kit?.rivals
-   // Only the Marvel Rivals Endgame GLB armor (Mark 86) uses the bottom skill screen;
-   // every other armor uses the Skill Wheel for its skills.
+   const isRivals=!!kit?.rivals,isModel51=!!kit?.model51
+   // Only Mark 86 (rivalsEndgameModel) uses #rivalsBar; Model 51 uses its own #model51Bar;
+   // every other armor uses the Skill Wheel.
    const isRivalsBarSuit=!!kit?.rivalsEndgameModel
    const rvBar=by('rivalsBar')
    if(rvBar){
@@ -2985,8 +3091,50 @@ async function launch(){
        }
      }
    }
+   const isM51BarSuit=isModel51&&!veronica?.active&&!prehensile?.active&&!f1?.driving&&!pier?.riding
+   const m51Bar=by('model51Bar')
+   if(m51Bar){
+     m51Bar.hidden=!isM51BarSuit
+     if(isM51BarSuit){
+       const mSpec=model51.modeSpec,odOn=model51.overdriveTime>0
+       m51Bar.dataset.m51Mode=model51.mode
+       setText(by('m51ModeName'),mSpec.short)
+       setText(by('m51Energy'),odOn?'INF':model51.energy+'%')
+       by('m51ModeName').parentElement.classList.toggle('hot',odOn)
+       setText(by('m51LmbName'),mSpec.lmb)
+       setText(by('m51LmbState'),model51.cloaked?'CRIT ×2':odOn?'OVERDRIVE':'READY')
+       by('m51LmbName').parentElement.classList.toggle('hot',(lmb&&!rmb)||model51.pulsePose>.15||model51.cloaked)
+       setText(by('m51RmbName'),mSpec.rmb)
+       setText(by('m51RmbState'),model51.mode==='assault'?(model51.beamActive?(odOn?'215 DPS':'155 DPS'):'25.0M'):model51.mode==='samurai'?(model51.beamActive?'SPINNING':'360°'):(model51.cloaked?'CLOAKED':'PHASE'))
+       by('m51RmbName').parentElement.classList.toggle('hot',model51.beamActive||model51.cloaked)
+       const drEl=by('m51Drones')
+       if(drEl){
+         const drHot=model51.dronesTime>0
+         setText(drEl,drHot?model51.dronesTime.toFixed(1)+'S':model51.dronesCD>0?model51.dronesCD.toFixed(1)+'S':'READY')
+         drEl.parentElement.classList.toggle('hot',drHot)
+         drEl.parentElement.classList.toggle('cd',!drHot&&model51.dronesCD>0)
+       }
+       const mslEl=by('m51Msl')
+       if(mslEl){
+         setText(mslEl,model51.missileCD>0?model51.missileCD.toFixed(1)+'S':'READY')
+         mslEl.parentElement.classList.toggle('hot',model51.missilePose>.15)
+         mslEl.parentElement.classList.toggle('cd',model51.missileCD>0)
+       }
+       const ovdEl=by('m51Ovd')
+       if(ovdEl){
+         setText(ovdEl,odOn?model51.overdriveTime.toFixed(1)+'S':model51.overdriveCD>0?model51.overdriveCD.toFixed(1)+'S':'READY')
+         ovdEl.parentElement.classList.toggle('hot',odOn)
+         ovdEl.parentElement.classList.toggle('cd',!odOn&&model51.overdriveCD>0)
+       }
+       const ultEl=by('m51Ult')
+       if(ultEl){
+         setText(ultEl,model51.ultReady?'MAX!':Math.floor(model51.ultCharge)+'%')
+         ultEl.parentElement.classList.toggle('hot',model51.ultReady||model51.ultWindup>0)
+       }
+     }
+   }
    for(const id of ['burnSkill','sweepSkill','fieldSkill','tetherSkill','rift']){
-     const el=by(id);if(el)el.hidden=isRivals
+     const el=by(id);if(el)el.hidden=isRivals||isModel51
    }
    by('pulse').classList.toggle('hot',lmb&&!rmb)
    setText(by('pulse').lastElementChild,isRivals?(rivals.infiniteAmmo?'INF':rivals.reloading?'RLD':String(rivals.ammo)):'LMB')
@@ -3067,7 +3215,7 @@ async function launch(){
      if(alertWp)targets.push(alertWp)
      if(gantry.intact&&!gantry.occupied&&(combatStats.hp<95||power<.7))
        targets.push({x:gantry.position.x,y:gantry.position.y+1.2,z:gantry.position.z,label:'STARK GANTRY',kind:'friendly'})
-     visor.update({kit,pos,yaw,pitch,roll:bank*.22,speed:vel.length(),accel:cameraAccel,hp:combatStats.hp+(isRivals?rivals.bonusHp:0),power,flying,camo:stealthCamoOn,drones:rescueDroneTime>0,turret:autoTurretTime>0,targets})
+     visor.update({kit,pos,yaw,pitch,roll:bank*.22,speed:vel.length(),accel:cameraAccel,hp:combatStats.hp+(isRivals?rivals.bonusHp:isModel51?model51.bonusHp:0),power,flying,camo:isModel51?model51.cloaked:stealthCamoOn,drones:isModel51?model51.dronesTime>0:rescueDroneTime>0,turret:autoTurretTime>0,targets})
    }
    scene.userData.speedLines=boost*boost*.22;by('flash').style.opacity=glare
    records.update(dt)
@@ -3076,10 +3224,11 @@ async function launch(){
    lastLockObj=lockTarget||null
    const ret=by('reticle')
    const hitFx=records.hitFlash
-   ret.style.borderColor=hitFx>.15?'#ff5f40':lockTarget?'#ffbd52':'#ffffffd0'
+   ret.dataset.m51Mode=isModel51?model51.mode:''
+   ret.style.borderColor=hitFx>.15?'#ff5f40':lockTarget?'#ffbd52':isModel51?model51.modeSpec.colorHex:'#ffffffd0'
    ret.classList.toggle('hit-confirm',hitFx>.12)
    ret.style.opacity=String((1-plantView)*(1-orbit)*(1-tracking*(1-Math.max(aim,fire))))
-   ret.style.transform='translate(-50%,-50%) scale('+(1-.34*aim+(lockTarget?.14:0)+hitFx*.22)+')'
+   ret.style.transform='translate(-50%,-50%)'+(isModel51&&model51.mode==='stealth'?' rotate(45deg)':'')+' scale('+(1-.34*aim+(lockTarget?.14:0)+hitFx*.22)+')'
    const dmgArc=by('dmgArc')
    if(dmgArc){
      const dtDmg=records.dmgTimer
@@ -3119,12 +3268,12 @@ async function launch(){
    onExportProfile:()=>({
      forge:suitForge?.exportConfig?.()||{},
      progression:progression?.exportState?.()||{},
-     houseParty:legion?.getSquad?.()||[]
+     model51Skin
    }),
    onImportProfile:extra=>{
      if(extra?.forge)suitForge?.importConfig?.(extra.forge)
      if(extra?.progression)progression?.importState?.(extra.progression)
-     if(extra?.houseParty)legion?.setSquad?.(extra.houseParty)
+     if(extra?.model51Skin)applyModel51Skin(extra.model51Skin,false)
    },
    onBenchmark:cb=>{
      if(mode!=='play')play(false,false,false)
@@ -3278,7 +3427,6 @@ async function launch(){
          const inPatrol=!!actions.incidents.active
          if(inPatrol)bosses.update(dt,time,pos)
          else if(bosses.active)bosses.clear()
-         legion.update(dt,time,pos,vel,yaw)
          castWingman?.update(dt,time,pos,yaw,vel,false)
          worldExp?.update(dt,time,pos,flying,inPatrol)
          worldExp?.updateBiomeProps?.(dt,time,pos)
@@ -3388,6 +3536,11 @@ async function launch(){
              fireRateMult:(suitForge?.modifiers?.fireRateMult||1)*(powerRouter?.mode==='weapons'?1.1:1),
              setPower:v=>{power=v},getPower:()=>power
            })
+           model51.update({
+             dt,active:!!kit?.model51,pos,vel,eyePos:eye(),camPos:camera.position,camDir:camAim,heading,lateral,
+             lmb,rmb,secondaryKey:pressed('Digit1')||(pressed('KeyF')&&skillWheel?.getActive?.()?.id==='m51_beam'),
+             fireRateMult:(suitForge?.modifiers?.fireRateMult||1)*(powerRouter?.mode==='weapons'?1.1:1)
+           })
          }
          const combatHp=actions.stats().hp
          jarvisVoice.update({
@@ -3431,7 +3584,7 @@ async function launch(){
        debris.update(dt,camera)
      }
      stats.update(dt,flying,landed,port.carry)
-     sound.update(flying,vel.length(),boost,mode==='play',{tony:!!prehensile?.active,hulkbuster:!!veronica?.active,spill:works30.flood.open?Math.max(0,1-Math.hypot(pos.x-858,pos.z+1116)/260):0,laser:(rmb&&suit!==26&&!kit?.rivals||kit?.rivals&&rivals.unibeamActive||atmosphere.unibeamOverdrive)&&actions.canFire,pulse:lmb&&!rmb&&!kit?.rivals&&actions.canFire,flame:actions.state.action==='flame',stride:hero.stridePhase,drift:aero.drift,dive:+diving,roll:aero.roll,turn,grounded:landed,suit,altitude:pos.y,action:actions.state.action,vertical:vel.y,charge:Math.max(deckLoad,Math.min(1,preload/.105)),cover:roofTone,glide:wingCarry,runway:launchAssist&&pressed('ShiftLeft','ShiftRight')&&pressed('KeyW')})
+     sound.update(flying,vel.length(),boost,mode==='play',{tony:!!prehensile?.active,hulkbuster:!!veronica?.active,spill:works30.flood.open?Math.max(0,1-Math.hypot(pos.x-858,pos.z+1116)/260):0,laser:(rmb&&suit!==26&&!kit?.rivals&&!kit?.model51||kit?.rivals&&rivals.unibeamActive||kit?.model51&&model51.mode==='assault'&&model51.beamActive||atmosphere.unibeamOverdrive)&&actions.canFire,pulse:lmb&&!rmb&&!kit?.rivals&&!kit?.model51&&actions.canFire,flame:actions.state.action==='flame',stride:hero.stridePhase,drift:aero.drift,dive:+diving,roll:aero.roll,turn,grounded:landed,suit,altitude:pos.y,action:actions.state.action,vertical:vel.y,charge:Math.max(deckLoad,Math.min(1,preload/.105)),cover:roofTone,glide:wingCarry,runway:launchAssist&&pressed('ShiftLeft','ShiftRight')&&pressed('KeyW')})
      if(photoMode.active)photoMode.update(raw)
      skillWheel.update(raw,mode==='play'&&skillWheelAllowed()&&!actions.dead&&!pier.riding&&!f1.driving&&!prehensile?.active&&!photoMode.active&&!hall.active)
      view.render(time,pos,Math.min(1,vel.length()/110),turn,vel)
@@ -3439,7 +3592,7 @@ async function launch(){
    scheduleNext()
  }
  addEventListener('resize',()=>{if(mode==='pause')view.render(time,pos)})
- if(DEBUG)window.pilot={preflight,touch,carrier,deckFight,invasion,arena,hall,gantry,visor,bosses,heavyUnits,landmarks2,damageControl,workshopNpcs,adaptiveMusic,menuGroups,advancedCombat,legion,prehensile,atmosphere,rivals,jarvisVoice,progression,dynamicEvents,suitSigs,keybinds,photoMode,radialWheel,skillWheel,visitMeridian,visitGrandPrix,visitPenthouse,visitArctic,setActiveMap,get activeMap(){return activeMap},worldExp,veronica,suitForge,castWingman,grapple,powerRouter,f1,sound,options,pad,fx,projectiles,missiles,rounds,works30,pier,stats,acro,bay,port,actions,setSuit,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,damageAll,play,pause,pose,motion,cameraFrame,shoot,step(sec){frame(prev+sec*1000)},
+ if(DEBUG)window.pilot={preflight,touch,carrier,deckFight,invasion,arena,hall,gantry,visor,bosses,heavyUnits,landmarks2,damageControl,workshopNpcs,adaptiveMusic,menuGroups,advancedCombat,prehensile,atmosphere,rivals,model51,jarvisVoice,progression,dynamicEvents,suitSigs,keybinds,photoMode,radialWheel,skillWheel,visitMeridian,visitGrandPrix,visitPenthouse,visitArctic,setActiveMap,get activeMap(){return activeMap},worldExp,veronica,suitForge,castWingman,grapple,powerRouter,f1,sound,options,pad,fx,projectiles,missiles,rounds,works30,pier,stats,acro,bay,port,actions,setSuit,applyModel51Skin,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,damageAll,play,pause,pose,motion,cameraFrame,shoot,step(sec){frame(prev+sec*1000)},
   look(a,b){yaw=a;pitch=b}, setFly(v){flying=v},state:()=>({mode,suit,dusk:view.dusk,wingCarry,launchAssist,kneel,flare,brace,glideAge,glidePose,glidePrep,glideSide,combat:actions.stats(),equipment:gear.stats(),hitCount,drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,maneuver:acro.name||aero.label,position:pos.toArray(),speed:vel.length(),flying,landed,power,boost,shockCD,time,yaw,pitch,scale,lastfps,render:{...scene.userData.frameInfo},mem:{...view.renderer.info.memory}})}
  scheduleNext()
 }
