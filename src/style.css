@@ -149,7 +149,7 @@ body.overview .picker{left:50%}
 .suitinfo{display:none!important;position:absolute;top:4.5%;left:3.5%;gap:12px;font:800 21px Display;letter-spacing:1.5px}
 .suitinfo svg{width:34px;height:34px;color:var(--cyan)}
 .suitinfo small{font:600 11px Type,'JetBrains Mono',monospace;border-left:1px solid #ffffff75;padding:3px 0 3px 14px}
-#race{position:absolute;top:4%;right:3.5%;font:600 17px Type,'JetBrains Mono',monospace;letter-spacing:.1em;font-variant-numeric:tabular-nums}
+#race{position:absolute;top:58px;right:18px;font:700 13px 'JetBrains Mono',Type,monospace;letter-spacing:.08em;font-variant-numeric:tabular-nums;color:#ecfbff;text-shadow:0 0 12px rgba(56,236,255,.45),0 2px 6px rgba(0,0,0,.85);pointer-events:none;z-index:7}
 #marker{position:absolute;color:#fff;font-size:15px;transform:translate(-50%,-50%);white-space:nowrap}
 #marker:before{content:'◆';margin-right:6px;color:var(--gold)}
 #marker:empty{display:none}
@@ -194,16 +194,18 @@ body.overview .picker{left:50%}
 #rivalsBar .rv-slot.rv-ult span{color:#ffda7a}
 #rivalsBar .rv-slot.rv-ult.hot{background:rgba(148,86,12,.94);border-color:#ffe48a;box-shadow:0 0 16px rgba(255,204,78,.58)}
 #rivalsBar .rv-slot.rv-ult.hot span{color:#fff7d6}
-#model51Bar{--m51-col:#5cf2ff;position:absolute;left:50%;bottom:4.5%;transform:translateX(-50%);display:flex;gap:5px;align-items:stretch;font-family:'JetBrains Mono',Type,monospace;font-variant-numeric:tabular-nums;pointer-events:none}
+#model51Bar{--m51-col:#5cf2ff;position:absolute;left:50%;bottom:4.5%;transform:translateX(-50%);display:flex;gap:5px;align-items:stretch;font-family:'JetBrains Mono',Type,monospace;font-variant-numeric:tabular-nums;pointer-events:none;z-index:12}
 #model51Bar[data-m51-mode="assault"]{--m51-col:#5cf2ff}
 #model51Bar[data-m51-mode="samurai"]{--m51-col:#ffd166}
 #model51Bar[data-m51-mode="stealth"]{--m51-col:#a68cff}
 #model51Bar[hidden],body:not([data-mode="play"]) #model51Bar{display:none!important}
-#model51Bar .m51-slot{min-width:82px;padding:7px 9px;display:flex;flex-direction:column;align-items:center;gap:2px;background:rgba(7,14,26,.88);border:1px solid color-mix(in srgb,var(--m51-col) 34%,transparent);border-bottom:2px solid color-mix(in srgb,var(--m51-col) 78%,transparent);clip-path:polygon(0 6px,6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%);color:#e6f8ff;letter-spacing:.04em}
+#model51Bar .m51-slot{min-width:78px;padding:7px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;background:rgba(7,14,26,.88);border:1px solid color-mix(in srgb,var(--m51-col) 34%,transparent);border-bottom:2px solid color-mix(in srgb,var(--m51-col) 78%,transparent);clip-path:polygon(0 6px,6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%);color:#e6f8ff;letter-spacing:.04em;font:inherit;pointer-events:auto;cursor:pointer;transition:transform .12s ease,border-color .14s ease,background .14s ease}
+#model51Bar .m51-slot:hover{transform:translateY(-2px);border-color:var(--m51-col);background:color-mix(in srgb,var(--m51-col) 18%,rgba(10,24,42,.94))}
+#model51Bar .m51-slot:active{transform:translateY(0)}
 #model51Bar .m51-slot small{font-size:8.5px;font-weight:700;color:color-mix(in srgb,var(--m51-col) 80%,#fff);letter-spacing:.1em;text-transform:uppercase}
 #model51Bar .m51-slot strong{font-size:9.5px;font-weight:800;color:#ffffff;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
-#model51Bar .m51-slot span{font-size:12.5px;font-weight:800;color:var(--m51-col);line-height:1.1}
-#model51Bar .m51-slot.m51-mode-pill{min-width:96px;border-color:var(--m51-col);background:color-mix(in srgb,var(--m51-col) 14%,rgba(7,14,26,.94))}
+#model51Bar .m51-slot span{font-size:12px;font-weight:800;color:var(--m51-col);line-height:1.1}
+#model51Bar .m51-slot.m51-mode-pill{min-width:92px;border-color:var(--m51-col);background:color-mix(in srgb,var(--m51-col) 14%,rgba(7,14,26,.94))}
 #model51Bar .m51-slot.hot{background:color-mix(in srgb,var(--m51-col) 28%,rgba(10,36,56,.94));border-color:var(--m51-col);box-shadow:0 0 14px color-mix(in srgb,var(--m51-col) 48%,transparent)}
 #model51Bar .m51-slot.hot span{color:#ffffff}
 #model51Bar .m51-slot.cd{opacity:.68;border-bottom-color:rgba(255,196,92,.45)}

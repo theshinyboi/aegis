@@ -1,7 +1,7 @@
 import * as T from 'three'
-import {createPbrTextureSuite} from './pbr-textures.js'
-import {createPlanarReflector} from './planar-reflector.js'
 import {buildProceduralInstancing} from './procedural-instancing.js'
+import {batchStaticGroup,quantizeGeometry} from './engine-opt.js'
+import {createStarkGarage,STARK_GARAGE} from './stark-garage.js'
 
 const V=T.Vector3,{sin,cos,PI,hypot,max,min}=Math
 
@@ -32,6 +32,9 @@ export function biomeAt(pos,activeMap='city'){
     return {id:'stratosphere',label:'STRATOSPHERE · ORBITAL EDGE'}
   }
   const pd=hypot(pos.x-WORLD_LANDMARKS.penthouse.x,pos.z-WORLD_LANDMARKS.penthouse.z)
+  if(pos.y<-16&&pd<40){
+    return {id:'garage',label:'STARK TOWER B1 · GARAGE & HALL OF ARMOR'}
+  }
   if(pd<WORLD_LANDMARKS.penthouse.deckRadius+10&&pos.y>WORLD_LANDMARKS.penthouse.y-10){
     return {id:'penthouse',label:'STARK TOWER PENTHOUSE'}
   }
@@ -197,19 +200,18 @@ export function createWorldExpansion(scene,{
   arcticMapGroup.visible=false
   root.add(arcticMapGroup)
 
-  const pbr=createPbrTextureSuite({maxAnisotropy:8})
-  const steel=pbr.applyToMaterial(new T.MeshStandardMaterial({color:0x607084,metalness:.84,roughness:.28}),'brushedSteel',{normalScale:.65,roughness:.92,tint:0x8a9eb4})
-  const steelLight=pbr.applyToMaterial(new T.MeshStandardMaterial({color:0x9eb0c4,metalness:.88,roughness:.22}),'brushedSteel',{normalScale:.5,roughness:.8,tint:0xc4d4e6})
-  const darkMetal=pbr.applyToMaterial(new T.MeshStandardMaterial({color:0x323d4c,metalness:.82,roughness:.34}),'brushedSteel',{normalScale:.6,roughness:1.0,tint:0x4a586c})
+  const steel=new T.MeshStandardMaterial({color:0x607084,metalness:.84,roughness:.28})
+  const steelLight=new T.MeshStandardMaterial({color:0x9eb0c4,metalness:.88,roughness:.22})
+  const darkMetal=new T.MeshStandardMaterial({color:0x323d4c,metalness:.82,roughness:.34})
   const brassMat=new T.MeshStandardMaterial({color:0xc99c52,metalness:.92,roughness:.24})
-  const marble=pbr.applyToMaterial(new T.MeshStandardMaterial({color:0xffffff,metalness:.36,roughness:.18}),'darkMarble',{normalScale:.42,roughness:.95,tint:0xe4ecf6})
-  const marbleLight=pbr.applyToMaterial(new T.MeshStandardMaterial({color:0xffffff,metalness:.14,roughness:.26}),'lightMarble',{normalScale:.55,roughness:.96,tint:0xf2f6fb})
-  const wood=pbr.applyToMaterial(new T.MeshStandardMaterial({color:0xffffff,metalness:.08,roughness:.58}),'walnutWood',{normalScale:.65,roughness:1.0,tint:0xd2a880})
-  const walnut=pbr.applyToMaterial(new T.MeshStandardMaterial({color:0xffffff,metalness:.10,roughness:.44}),'walnutWood',{normalScale:.7,roughness:.92,tint:0xb88f6c})
+  const marble=new T.MeshStandardMaterial({color:0x1b2330,metalness:.36,roughness:.22})
+  const marbleLight=new T.MeshStandardMaterial({color:0xd8e2ec,metalness:.14,roughness:.28})
+  const wood=new T.MeshStandardMaterial({color:0x8c5e3c,metalness:.08,roughness:.62})
+  const walnut=new T.MeshStandardMaterial({color:0x543824,metalness:.10,roughness:.48})
   const leather=new T.MeshStandardMaterial({color:0x3c271d,metalness:.14,roughness:.48})
-  const sofaFabric=pbr.applyToMaterial(new T.MeshStandardMaterial({color:0xffffff,metalness:.04,roughness:.90}),'wovenFabric',{normalScale:.55,roughness:1.0,tint:0x7e8a9c})
+  const sofaFabric=new T.MeshStandardMaterial({color:0x7e8a9c,metalness:.04,roughness:.90})
   const pillowAccent=new T.MeshStandardMaterial({color:0xb84a39,metalness:.08,roughness:.78})
-  const rugMat=pbr.applyToMaterial(new T.MeshStandardMaterial({color:0xffffff,metalness:.02,roughness:.96}),'wovenFabric',{normalScale:.45,roughness:1.0,tint:0x525c6c})
+  const rugMat=new T.MeshStandardMaterial({color:0x525c6c,metalness:.02,roughness:.96})
   const foliage=new T.MeshStandardMaterial({color:0x2e6f46,metalness:.05,roughness:.8})
   const glassTex=makeTowerGlassTexture()
   const curtainGlass=new T.MeshStandardMaterial({
@@ -221,25 +223,11 @@ export function createWorldExpansion(scene,{
   const redGlow=new T.MeshStandardMaterial({color:0xff3b2f,emissive:0xff2820,emissiveIntensity:2.8})
   const amberGlow=new T.MeshStandardMaterial({color:0xffb84d,emissive:0xff9822,emissiveIntensity:2.4})
   const warmGlow=new T.MeshStandardMaterial({color:0xffe4b8,emissive:0xffc168,emissiveIntensity:2.2})
-  const snowMat=pbr.applyToMaterial(new T.MeshStandardMaterial({color:0xffffff,roughness:.86,metalness:.04}),'snow',{normalScale:.55,roughness:1.0,tint:0xf2f8ff})
-  const glacierMat=pbr.applyToMaterial(new T.MeshStandardMaterial({color:0xffffff,roughness:.30,metalness:.18}),'glacierIce',{normalScale:.75,roughness:.9,tint:0xd2ecff})
-  const iceMat=pbr.applyToMaterial(new T.MeshPhysicalMaterial({color:0xffffff,metalness:.20,roughness:.12,clearcoat:.9,clearcoatRoughness:.06}),'glacierIce',{normalScale:.6,roughness:.8,tint:0xb8e6ff})
-  const mountainMat=pbr.applyToMaterial(new T.MeshStandardMaterial({color:0xffffff,roughness:.82,metalness:.08}),'snow',{normalScale:.48,roughness:1.0,tint:0xd8e8f6})
-  const isSoftGl=!!scene.userData?.isSoftwareGl
-  const plazaPoolReflector=createPlanarReflector({
-    width:384,height:216,yLevel:1.63,maxDistance:190,updateHz:26,
-    distortion:0.009,fresnelPower:2.8,baseColor:0x0a2e46,tintColor:0x9ee8ff,opacity:0.95,isSoftwareGl:isSoftGl
-  })
-  const penthouseFloorReflector=createPlanarReflector({
-    width:384,height:216,yLevel:WORLD_LANDMARKS.penthouse.y+0.016,maxDistance:75,updateHz:24,
-    distortion:0.0012,fresnelPower:3.4,baseColor:0x0c131d,tintColor:0xcfe8ff,opacity:0.30,isSoftwareGl:isSoftGl
-  })
-  const lakeReflector=createPlanarReflector({
-    width:512,height:288,yLevel:1.71,maxDistance:320,updateHz:24,
-    distortion:0.004,fresnelPower:3.2,baseColor:0x103652,tintColor:0xb8f2ff,opacity:0.86,isSoftwareGl:isSoftGl
-  })
-  const plazaPoolMeshes=[]
-  const reflectorEntries=[]
+  const snowMat=new T.MeshStandardMaterial({color:0xeaf4fc,roughness:.86,metalness:.04})
+  const glacierMat=new T.MeshStandardMaterial({color:0xaed8f2,roughness:.28,metalness:.18})
+  const iceMat=new T.MeshStandardMaterial({color:0x8fd2f4,metalness:.28,roughness:.14})
+  const mountainMat=new T.MeshStandardMaterial({color:0xd8e8f6,roughness:.82,metalness:.08})
+  const poolWaterMat=new T.MeshStandardMaterial({color:0x1a5878,metalness:.65,roughness:.12,transparent:true,opacity:.88})
 
   // =========================================================================
   // 1. FULL-HEIGHT STARK TOWER SKYSCRAPER (y = -5.5 -> 156 -> 204)
@@ -561,23 +549,13 @@ export function createWorldExpansion(scene,{
       tower.add(planter,trunk,canopy1,canopy2)
     }
 
-    // Outdoor plaza reflection pools flanking the front entrance (planar Fresnel reflector!)
+    // Outdoor plaza reflection pools flanking the front entrance
     const poolFrame=new T.Mesh(new T.BoxGeometry(8.5,.38,5.4),marbleLight)
     poolFrame.position.set(side*17.5,1.38,27.0)
-    const poolWater=new T.Mesh(new T.PlaneGeometry(7.7,4.6),plazaPoolReflector.material)
+    const poolWater=new T.Mesh(new T.PlaneGeometry(7.7,4.6),poolWaterMat)
     poolWater.rotation.x=-PI/2
     poolWater.position.set(side*17.5,1.63,27.0)
-    plazaPoolMeshes.push(poolWater)
-    reflectorEntries.push({name:`plaza_pool_${side}`,reflector:plazaPoolReflector,mesh:poolWater,map:'city'})
     tower.add(poolFrame,poolWater)
-  }
-  // Soft additive volumetric skylight & arc-reactor god-ray cones inside Stark Plaza Lobby
-  const lobbyShaftMat=new T.MeshBasicMaterial({color:0x7eeeff,transparent:true,opacity:.075,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide})
-  for(const [sx,sz,rxOff,rzOff] of [[0,0,0.16,0.08],[-10,4,0.18,-0.1],[10,4,-0.18,-0.08]]){
-    const shaft=new T.Mesh(new T.ConeGeometry(5.6,17.2,18,1,true),lobbyShaftMat)
-    shaft.position.set(sx,9.4,sz)
-    shaft.rotation.set(rxOff,0,rzOff)
-    tower.add(shaft)
   }
   // North atrium glowing Stark OS wall mural behind reception
   const lobbyScreenTex=makeStarkScreenTexture()
@@ -689,11 +667,6 @@ export function createWorldExpansion(scene,{
   const phFloorW=32.5,phFloorD=26.5,phCenterZ=-1.7
   const phSlabW=phFloorW/4,phSlabD=phFloorD/4
   const phFloorDecals=new T.Group()
-  const phReflectMesh=new T.Mesh(new T.PlaneGeometry(31.4,24.8),penthouseFloorReflector.material)
-  phReflectMesh.rotation.x=-PI/2
-  phReflectMesh.position.set(0,0.016,phCenterZ)
-  phFloorDecals.add(phReflectMesh)
-  reflectorEntries.push({name:'penthouse_floor',reflector:penthouseFloorReflector,mesh:phReflectMesh,map:'city'})
   for(const sx of [-10,0,10]){
     const led=new T.Mesh(new T.BoxGeometry(.16,.04,22.4),cyanGlow)
     led.position.set(sx,.03,-2)
@@ -822,7 +795,7 @@ export function createWorldExpansion(scene,{
   addPart({id:'ph_crown_slope',mesh:crownSlope,cx:ph.x,cy:ph.y+17.2,cz:ph.z-5.5,sx:22,sy:3.6,sz:24,hp:130,color:0x607084,onDestroy:()=>{spireRing.visible=false}})
   addPart({id:'ph_spire_mast',mesh:spireMast,cx:ph.x,cy:ph.y+31,cz:ph.z-11,sx:2.4,sy:26,sz:2.4,hp:85,color:0x9eb0c4,onDestroy:()=>{spireBeacon.visible=spireShaft.visible=false}})
 
-  // Centerpiece Interactive Rotating Holographic Arc Reactor Table [E]
+  // Centerpiece Interactive Rotating Holographic Arc Reactor Table [G]
   const holoGroup=new T.Group()
   holoGroup.position.set(0,0,-3.5)
   const holoPlinth=new T.Mesh(new T.CylinderGeometry(2.4,2.75,.18,24),marbleLight)
@@ -852,7 +825,7 @@ export function createWorldExpansion(scene,{
   penthouse.add(holoGroup,holoOrb,holoOrbitRing,holoOrbitRing2)
   addPart({id:'ph_holo_table',mesh:holoGroup,cx:ph.x,cy:ph.y+.6,cz:ph.z-3.5,sx:5.0,sy:1.2,sz:5.0,hp:65,color:0x38d8ff,onDestroy:()=>{holoOrb.visible=holoOrbitRing.visible=holoOrbitRing2.visible=false}})
 
-  // Curved Backlit Lounge Bar, Bottles, Espresso Station & Articulated Stools (East Wing) [E]
+  // Curved Backlit Lounge Bar, Bottles, Espresso Station & Articulated Stools (East Wing) [G]
   const barGroup=new T.Group()
   barGroup.position.set(10.5,0,-4.5)
   const bar=new T.Mesh(new T.BoxGeometry(2.1,1.12,9.2),walnut)
@@ -973,7 +946,7 @@ export function createWorldExpansion(scene,{
   penthouse.add(screenFrame,screenFace)
   addPart({id:'ph_screen',mesh:screenFrame,cx:ph.x,cy:ph.y+4.8,cz:ph.z-14.2,sx:7.2,sy:3.2,sz:.5,hp:45,color:0x38d8ff,onDestroy:()=>{screenFace.visible=false}})
 
-  // Executive Command Desk (South-West overlooking Manhattan) [E]
+  // Executive Command Desk (South-West overlooking Manhattan) [G]
   const deskGroup=new T.Group()
   deskGroup.position.set(-8.5,0,4.2)
   const deskTop=new T.Mesh(new T.BoxGeometry(4.2,.14,1.65),walnut)
@@ -1134,19 +1107,17 @@ export function createWorldExpansion(scene,{
     tPos.setY(i,arcticTerrainHeight(x,z))
   }
   terrGeo.computeVertexNormals()
+  quantizeGeometry(terrGeo,{quantizePosition:false,quantizeNormal:true,quantizeUv:true})
   const arcticTerrain=new T.Mesh(terrGeo,snowMat)
+  arcticTerrain.userData.noBatch=true
   arcticTerrain.receiveShadow=true
   arcticMapGroup.add(arcticTerrain)
 
-  // Reflective frozen lake surface (base glacier bed + Fresnel planar reflection sheet)
+  // Frozen lake surface
   const frozenLake=new T.Mesh(new T.CylinderGeometry(68,70,.35,36),iceMat)
   frozenLake.position.set(82,1.5,72)
   frozenLake.receiveShadow=true
-  const frozenLakeRef=new T.Mesh(new T.CircleGeometry(67.2,36),lakeReflector.material)
-  frozenLakeRef.rotation.x=-PI/2
-  frozenLakeRef.position.set(82,1.71,72)
-  arcticMapGroup.add(frozenLake,frozenLakeRef)
-  reflectorEntries.push({name:'arctic_frozen_lake',reflector:lakeReflector,mesh:frozenLakeRef,map:'arctic'})
+  arcticMapGroup.add(frozenLake)
 
   // Continuous jagged alpine peak ring around perimeter (deeply seated into terrain)
   for(let i=0;i<22;i++){
@@ -1262,19 +1233,8 @@ export function createWorldExpansion(scene,{
   arcticMapGroup.add(snowField)
 
   // =========================================================================
-  // 4. HIGH-ALTITUDE STRATOSPHERE (Veronica Orbital Satellite + Starfield)
+  // 4. HIGH-ALTITUDE STRATOSPHERE (Starfield dome)
   // =========================================================================
-  const veronicaSat=new T.Group()
-  veronicaSat.name='Veronica Orbital Satellite'
-  veronicaSat.position.set(160,WORLD_LANDMARKS.stratosphere.satelliteY,-140)
-  const satCore=new T.Mesh(new T.CylinderGeometry(4.5,5.2,14,12),steel)
-  const satGlow=new T.Mesh(new T.TorusGeometry(6.2,.45,8,20),cyanGlow)
-  satGlow.rotation.x=PI/2
-  const panelGeo=new T.BoxGeometry(28,.4,7.5)
-  const wingL=new T.Mesh(panelGeo,glassPane);wingL.position.x=-19
-  const wingR=new T.Mesh(panelGeo,glassPane);wingR.position.x=19
-  veronicaSat.add(satCore,satGlow,wingL,wingR)
-  root.add(veronicaSat)
 
   // Starfield dome visible above 240 m
   const starCount=360
@@ -1292,25 +1252,7 @@ export function createWorldExpansion(scene,{
   const stars=new T.Points(starGeo,starMat)
   root.add(stars)
 
-  // =========================================================================
-  // 5. HEROIC SET-PIECE: MERIDIAN TURBINE RESCUE BEACON
-  // =========================================================================
-  const turb=WORLD_LANDMARKS.turbine
-  const turbineGroup=new T.Group()
-  turbineGroup.position.set(turb.x,turb.y,turb.z)
-  const turbRing=new T.Mesh(new T.TorusGeometry(14,1.2,10,24),steel)
-  turbRing.rotation.x=PI/2
-  const turbRotor=new T.Group()
-  for(let b=0;b<4;b++){
-    const blade=new T.Mesh(new T.BoxGeometry(24,.5,2.4),amberGlow)
-    blade.rotation.y=b*PI/4
-    turbRotor.add(blade)
-  }
-  const turbBeacon=new T.Mesh(new T.CylinderGeometry(1.1,1.1,110,10),amberGlow)
-  turbBeacon.position.y=55
-  turbineGroup.add(turbRing,turbRotor,turbBeacon)
-  turbineGroup.visible=false
-  cityGroup.add(turbineGroup)
+  // (Meridian Turbine floating ring & beacon removed from city skyline.)
 
   // Living Penthouse upgrades: Animated Dum-E & Dum-U robots, Glass Elevator, and Live Crime Blips!
   const dumGroup=new T.Group()
@@ -1387,16 +1329,15 @@ export function createWorldExpansion(scene,{
   }
 
   function triggerTurbineRescue(){
-    turbineActive=true
+    turbineActive=false
     turbineProgress=0
-    turbineGroup.visible=true
-    notify?.('HEROIC ALERT   /   Meridian Turbine Failing! Fly through the amber rotor ring to restart it!',2.6)
-    voice?.('Sir, Meridian skyport turbine three is stalling! Fly into the rotor housing to jump-start it!',true)
-    return new V(turb.x,turb.y+4,turb.z)
+    return null
   }
 
   function groundAt(x,z,y=0,mapOverride=activeMap){
     if(mapOverride==='arctic')return worldExpansionGroundAt(x,z,y,'arctic')
+    const garageY=garage.groundAt(x,z,y)
+    if(garageY!==null)return garageY
     if(y>ph.y-6){
       const margin=.18
       let anyPh=false
@@ -1431,6 +1372,7 @@ export function createWorldExpansion(scene,{
 
   function separate(pos,vel,r=.45){
     if(activeMap!=='city'||!pos)return false
+    if(garage.isInside(pos))return garage.separate(pos,vel,r)
     if(Math.abs(pos.x-ph.x)>40)return false
     let pushed=false
     for(const b of structParts){
@@ -1574,7 +1516,6 @@ export function createWorldExpansion(scene,{
       const wave=.5+.5*sin(time*5.2-ci*.85)
       runwayChevrons[ci].emissiveIntensity=1.0+wave*2.4
     }
-    veronicaSat.rotation.y+=dt*.22
     instancing.update(time,activeMap==='arctic')
 
     // Starfield fade-in above 220 m
@@ -1628,25 +1569,8 @@ export function createWorldExpansion(scene,{
     }
 
     if(!inPatrol){
-      if(turbineActive){turbineActive=false;turbineGroup.visible=false}
+      turbineActive=false
       return
-    }
-
-    // Meridian Turbine Heroic Rescue Set-Piece (City Patrol mode only)
-    if(turbineActive){
-      turbRotor.rotation.y+=dt*(1.5+turbineProgress*14)
-      const d=hypot(playerPos.x-turb.x,playerPos.y-turb.y,playerPos.z-turb.z)
-      if(d<turb.radius){
-        turbineProgress=min(1,turbineProgress+dt*.55)
-        fx?.flash?.(new V(turb.x,turb.y,turb.z),0x5cecff,1.4,.08)
-        if(turbineProgress>=1){
-          turbineActive=false
-          turbineGroup.visible=false
-          fx?.wave?.(new V(turb.x,turb.y,turb.z),20)
-          sound?.impact?.(true)
-          notify?.('HEROIC RESCUE COMPLETE   /   Meridian Turbine stabilized!',2.4)
-        }
-      }
     }
   }
 
@@ -1664,7 +1588,7 @@ export function createWorldExpansion(scene,{
     for(const c of debrisChunks)cityGroup.remove(c.mesh)
     debrisChunks.length=0
     arcticTriggered=false;stratoTriggered=false
-    turbineActive=false;turbineGroup.visible=false;balconyArmed=false
+    turbineActive=false;balconyArmed=false
   }
 
   function syncCrimeBlips(blips=[]){
@@ -1678,6 +1602,7 @@ export function createWorldExpansion(scene,{
   }
 
   function updateBiomeProps(dt,time,playerPos){
+    garage.update(dt,time,playerPos,activeMap==='city')
     if(activeMap==='city'){
       for(const d of dumArms){
         d.pivot.rotation.y=sin(time*.8+d.phase)*.45
@@ -1697,18 +1622,36 @@ export function createWorldExpansion(scene,{
 
   function interact(playerPos,handlers={}){
     if(activeMap!=='city'||!playerPos)return false
-    // Ground-level elevator return to Penthouse!
+    // B1 Garage & Hall of Armor interactive stations + Elevator!
+    if(garage.isInside(playerPos)){
+      return garage.interact(playerPos,handlers)
+    }
+    // Ground-level elevator -> 3-floor selector (PH / B1 Garage / Lobby)!
     if(playerPos.y<12&&hypot(playerPos.x-ph.x,playerPos.z-ph.z)<24){
-      playerPos.set(ph.x-10,ph.y+.05,ph.z-6.5)
-      notify?.('GLASS ELEVATOR   /   Arrived at Stark Tower Penthouse',1.8)
+      if(handlers.onFloorSelect){
+        garage.openElevator('lobby',handlers.onFloorSelect,{
+          onReleaseLock:handlers.onReleaseLock,
+          onClose:handlers.onCloseOverlay
+        })
+      }else{
+        playerPos.copy(garage.spawnPos)
+        notify?.('GLASS ELEVATOR   /   Arrived at Stark Tower B1 Garage & Hall of Armor',2.0)
+      }
       return true
     }
     if(playerPos.y<ph.y-3||playerPos.y>ph.y+8)return false
     const lx=playerPos.x-ph.x,lz=playerPos.z-ph.z
-    // Glass Elevator down to Waterfront Plaza lobby!
+    // Penthouse Elevator -> 3-floor selector (PH / B1 Garage / Lobby)!
     if(hypot(lx+12.2,lz+9.5)<4.2){
-      playerPos.set(ph.x,1.4,ph.z+18)
-      notify?.('GLASS ELEVATOR   /   Arrived at Stark Tower Plaza Lobby',1.8)
+      if(handlers.onFloorSelect){
+        garage.openElevator('penthouse',handlers.onFloorSelect,{
+          onReleaseLock:handlers.onReleaseLock,
+          onClose:handlers.onCloseOverlay
+        })
+      }else{
+        playerPos.copy(garage.spawnPos)
+        notify?.('GLASS ELEVATOR   /   Arrived at Stark Tower B1 Garage & Hall of Armor',2.0)
+      }
       return true
     }
     // Arc Reactor Holo-Table: full power, heal & Suit Forge
@@ -1737,17 +1680,23 @@ export function createWorldExpansion(scene,{
 
   function prompt(playerPos){
     if(activeMap!=='city'||!playerPos)return null
+    if(garage.isInside(playerPos)){
+      return garage.prompt(playerPos)
+    }
     if(playerPos.y<12&&hypot(playerPos.x-ph.x,playerPos.z-ph.z)<24){
-      return '[E] Glass Elevator · Up to Stark Penthouse'
+      return '[G] Stark Elevator · Penthouse / B1 Garage & Armor Bay'
     }
     if(playerPos.y<ph.y-3||playerPos.y>ph.y+8)return null
     const lx=playerPos.x-ph.x,lz=playerPos.z-ph.z
-    if(hypot(lx+12.2,lz+9.5)<4.2)return '[E] Glass Elevator · Down to Plaza Lobby'
-    if(hypot(lx,lz+3.5)<4.0)return '[E] Holo-Table · Recharge & Open Suit Forge'
-    if(hypot(lx-9.8,lz+4.5)<4.2)return '[E] Stark Bar · Espresso Recharge (+45 HP)'
-    if(hypot(lx+8.5,lz-4.2)<4.0)return '[E] Command Desk · Launch Briefing'
+    if(hypot(lx+12.2,lz+9.5)<4.2)return '[G] Stark Elevator · B1 Garage & Hall of Armor / Lobby'
+    if(hypot(lx,lz+3.5)<4.0)return '[G] Holo-Table · Recharge & Open Suit Forge'
+    if(hypot(lx-9.8,lz+4.5)<4.2)return '[G] Stark Bar · Espresso Recharge (+45 HP)'
+    if(hypot(lx+8.5,lz-4.2)<4.0)return '[G] Command Desk · Launch Briefing'
     return null
   }
+
+  // Build sub-level B1 Stark Garage & Hall of Armor (excluded from static batching)
+  const garage=createStarkGarage(cityGroup)
 
   // Build GPU-instanced Arctic forest/boulders/crystals/pylons & city harbor buoys/solar/stanchions/motes
   const instancing=buildProceduralInstancing({
@@ -1756,43 +1705,37 @@ export function createWorldExpansion(scene,{
     materials:{ice:iceMat}
   })
 
-  // Throttled Planar Reflector scheduler: updates at most the single closest visible reflector per frame
-  const _refPos=new V()
-  function updatePlanarReflectors(renderer,targetScene,camera,time,refLevel=2){
-    if(!refLevel||!camera||!renderer)return
-    const scale=refLevel===2?1:0.5
-    plazaPoolReflector.setResolution(Math.round(384*scale),Math.round(216*scale))
-    penthouseFloorReflector.setResolution(Math.round(384*scale),Math.round(216*scale))
-    lakeReflector.setResolution(Math.round(512*scale),Math.round(288*scale))
-    let best=null,bestDistSq=Infinity
-    for(const entry of reflectorEntries){
-      if(entry.map!==activeMap||!entry.mesh.visible)continue
-      entry.mesh.getWorldPosition(_refPos)
-      const dSq=camera.position.distanceToSquared(_refPos)
-      if(dSq<bestDistSq){bestDistSq=dSq;best=entry}
-    }
-    if(best){
-      best.reflector.update(renderer,targetScene,camera,best.mesh,time,{active:true})
-    }
+  // Apply Draw Call Batching + Mesh Quantization to static architectural meshes
+  const skipStatic=new Set([
+    arcticTerrain,lobbyFloorExtras,phFloorDecals,roofExtras,
+    balcChevrons,spireRing,spireBeacon,spireShaft,screenFace,
+    garage.root,
+    ...structParts.map(p=>p.mesh),
+    ...dumArms.map(d=>d.pivot),
+    ...vtols.map(v=>v.group),
+    ...crimeBlips
+  ].filter(Boolean))
+  const arcticBatch=batchStaticGroup(arcticMapGroup,{skipObjects:skipStatic,quantize:true,bakeLighting:false,label:'ArcticBatched'})
+  const cityBatch=batchStaticGroup(cityGroup,{skipObjects:skipStatic,quantize:true,bakeLighting:false,label:'CityStaticBatched'})
+  const batchStats={
+    savedDraws:arcticBatch.savedDraws+cityBatch.savedDraws,
+    batchedMeshes:arcticBatch.batchedMeshes+cityBatch.batchedMeshes,
+    bytesSaved:arcticBatch.bytesSaved+cityBatch.bytesSaved+(instancing.quantizedBytesSaved||0)
   }
-  scene.userData.updatePlanarReflectors=updatePlanarReflectors
 
   return {
     update,updateBiomeProps,syncCrimeBlips,ray,separate,groundAt,damage,target,hostiles,reset,triggerTurbineRescue,setActiveMap,interact,prompt,
-    updatePlanarReflectors,pbr,instancing,
-    reflectors:()=>({
-      count:reflectorEntries.length,
-      plazaRenders:plazaPoolReflector.renderCount,
-      penthouseRenders:penthouseFloorReflector.renderCount,
-      lakeRenders:lakeReflector.renderCount
-    }),
+    instancing,batchStats,garage,
     get structParts(){return structParts},
     get activeMap(){return activeMap},
     get cityGroup(){return cityGroup},
     get arcticMapGroup(){return arcticMapGroup},
     get tower(){return tower},
     get penthousePos(){return new V(ph.x,ph.y+.05,ph.z+3.5)},
+    get garagePos(){return garage.spawnPos},
+    get garageGantryPos(){return garage.gantryPos},
     get arcticPos(){return new V(0,12,72)},
-    get turbineActive(){return turbineActive}
+    get turbineActive(){return turbineActive},
+    STARK_GARAGE
   }
 }

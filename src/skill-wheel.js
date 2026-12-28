@@ -30,21 +30,9 @@ export function buildSkillList(kit,{hulkbuster=false,inPatrol=false}={}){
       {id:'hb_breaker', label:'Seismic Breaker',short:'BRK',   color:'#ff4458', desc:'Overcharged radial shock'},
       {id:'hb_eject',   label:'Eject Suit',     short:'EXIT',  color:'#d8e8ff', desc:'Return to standard armor'}
     )
-  }else if(kit?.rivalsEndgameModel||kit?.rivalsOnly){
-    // Mark 86 (Marvel Rivals Endgame model) uses the bottom combat bar & direct bindings only.
+  }else if(kit?.rivalsEndgameModel||kit?.rivalsOnly||kit?.model51){
+    // Mark 86 and Model 51 use their dedicated on-screen combat skill bars & direct bindings only.
     return []
-  }else if(kit?.model51){
-    list.push(
-      {id:'m51_missiles', label:'Hex-Swarm',      short:'SWM',  color:'#5cf2ff', desc:'8 seeking Chronovium missiles'},
-      {id:'m51_drones',   label:'Hex-Drones',     short:'DRN',  color:'#46ffcb', desc:'4 orbiting zap & repair satellites'},
-      {id:'m51_mode',     label:'Morph Mode',     short:'MOD',  color:'#ffd166', desc:'Cycle Assault / Samurai / Stealth [R]'},
-      {id:'m51_katana',   label:'Zero Katana',    short:'KAT',  color:'#ffd166', desc:'Chronovium dash cleave & plasma wave'},
-      {id:'m51_beam',     label:'Mode Special',   short:'SPEC', color:'#a68cff', desc:'Hex-Beam / Zero Vortex / EMP Lance'},
-      {id:'m51_overdrive',label:'Overdrive',      short:'OVD',  color:'#ff4458', desc:'+60 Shield, infinite core & +35% dmg'},
-      {id:'m51_shield',   label:'Chrono Shield',  short:'SHLD', color:'#6ce8ff', desc:'Chronovium nanoshield barrier'},
-      {id:'m51_skin',     label:'Cycle Skin',     short:'SKIN', color:'#8ef8ff', desc:'Swap Model 51 visual skin'},
-      {id:'m51_ult',      label:'Singularity',    short:'ULT',  color:'#c46eff', desc:'Prime Singularity gravity implosion'}
-    )
   }else if(kit?.rivals){
     list.push(
       {id:'rv_missiles', label:'Micro-Missiles', short:'MSL',  color:'#ffcf54', desc:'Volley of homing rockets'},

@@ -3,118 +3,203 @@ body.encounter33 .vital{display:block}
 body.encounter33 #hints{display:none}
 
 /* =========================================================================
-   GLOBAL JETBRAINS MONO / SANS DEFAULT + PERSONA 5 GROUPED MAIN MENU & PAUSE
-   High-contrast Persona Crimson (#e60012), Ink Obsidian (#09090b),
-   Stark White (#ffffff), diagonal razor shards & comic drop shadows.
+   PERSONA 5 KINETIC ANIMATION × J.A.R.V.I.S. / F.R.I.D.A.Y.
+   HOLOGRAPHIC BLUE LIQUID GLASS MENU SYSTEM
+   Sharp angular parallax shards, liquid specular glass sheen, glowing cyan
+   hairline bevels, subtle HUD scanlines & directional whip-in transitions.
    ========================================================================= */
 :root{
-  --font-ui:'JetBrains Mono',Type,system-ui,-apple-system,sans-serif;
-  --font-display:Display,'JetBrains Mono',system-ui,sans-serif;
-  --p5-red:#e60012;
-  --p5-red-deep:#b5000e;
-  --p5-ink:#09090b;
-  --p5-ink2:#141418;
-  --p5-white:#ffffff;
-  --p5-gold:#ffd426;
+  --font-ui:'JetBrains Mono',Type,ui-monospace,monospace;
+  --font-display:'JetBrains Mono',Display,ui-monospace,monospace;
+  --font-mono:'JetBrains Mono',Type,ui-monospace,monospace;
+
+  --holo-cyan:#38ecff;
+  --holo-bright:#8bf8ff;
+  --holo-blue:#0092ff;
+  --holo-deep:#031a34;
+  --holo-glass:rgba(5,26,52,.54);
+  --holo-glass-strong:rgba(6,32,64,.72);
+  --holo-rim:rgba(92,240,255,.68);
+  --holo-rim-soft:rgba(92,240,255,.32);
+  --holo-ice:#ecfbff;
+  --holo-muted:#9fdbf0;
+  --holo-amber:#ffd26a;
+  --holo-shadow:rgba(1,14,32,.72);
   --p5-snap:cubic-bezier(.16,1,.3,1);
 }
 
 body,button,input,select,textarea,kbd,dialog{
   font-family:var(--font-ui)!important;
 }
-h1,h2,#menu .actions button span,#menu .picker strong,#menu #gallery .button-label{
-  font-family:'JetBrains Mono',Display,system-ui,sans-serif!important;
+h1,h2,#menu .intro h2.paused,#menu .picker strong,#menu #gallery .button-label{
+  font-family:var(--font-display)!important;
+}
+#menu .actions button span{
+  font-family:var(--font-ui)!important;
+}
+#suitLabel,#boostStat,#forceStat,#timeStat,.dummy-dps-hud,.f1-split-popup{
+  font-family:var(--font-mono)!important;
 }
 
-/* Main Menu Backdrop — keeps 3D Hangar suit crystal clear on the right */
+/* Main Menu Liquid-Glass Atmospheric Backdrop — keeps 3D Hangar suit razor-clear */
 #menu{
   background:
-    linear-gradient(96deg,rgba(9,9,11,.94) 0%,rgba(9,9,11,.76) 24%,rgba(9,9,11,.14) 37%,transparent 52%),
-    linear-gradient(0deg,rgba(9,9,11,.88) 0%,rgba(9,9,11,.28) 12%,transparent 26%,transparent 86%,rgba(9,9,11,.68) 100%)!important;
+    radial-gradient(ellipse 46% 68% at 14% 48%,rgba(0,168,255,.16),transparent 72%),
+    linear-gradient(98deg,rgba(2,14,30,.9) 0%,rgba(3,20,42,.62) 26%,rgba(0,120,210,.08) 40%,transparent 56%),
+    linear-gradient(0deg,rgba(2,14,30,.82) 0%,rgba(4,22,46,.18) 16%,transparent 32%,transparent 84%,rgba(2,16,34,.64) 100%)!important;
+  transition:opacity .28s var(--p5-snap),backdrop-filter .28s var(--p5-snap);
 }
 #menu:before{display:none!important}
 body[data-mode=pause] #menu{
-  backdrop-filter:blur(7px);
+  backdrop-filter:blur(14px) saturate(145%);
+  -webkit-backdrop-filter:blur(14px) saturate(145%);
   background:
-    linear-gradient(104deg,rgba(9,9,11,.95) 0%,rgba(16,8,10,.88) 34%,rgba(9,9,11,.48) 72%,rgba(230,0,18,.18) 100%)!important;
+    radial-gradient(ellipse 52% 72% at 20% 45%,rgba(56,236,255,.2),transparent 68%),
+    linear-gradient(108deg,rgba(2,16,36,.88) 0%,rgba(4,26,54,.72) 38%,rgba(2,18,40,.46) 72%,rgba(0,145,255,.2) 100%)!important;
 }
 body[data-mode=home].overview #menu{
-  background:linear-gradient(0deg,rgba(9,9,11,.94) 0%,transparent 22%,transparent 84%,rgba(9,9,11,.82) 100%)!important;
+  background:linear-gradient(0deg,rgba(2,14,30,.9) 0%,transparent 24%,transparent 82%,rgba(2,16,36,.78) 100%)!important;
 }
-body[data-mode=home].overview .p5-stage{opacity:0;transition:opacity .2s}
+body[data-mode=home].overview .p5-stage{opacity:0;transition:opacity .24s var(--p5-snap)}
 
-/* Angular Persona 5 Graphic Shards */
+/* Kinetic Menu & Pause Entrance Animations */
+@keyframes holoStageIn{
+  0%{opacity:0;transform:translate3d(-36px,0,0) skewX(-6deg)}
+  100%{opacity:1;transform:translate3d(0,0,0) skewX(0)}
+}
+@keyframes holoIntroWhip{
+  0%{opacity:0;transform:translate3d(-32px,-46%,0) scale(.97)}
+  100%{opacity:1;transform:translate3d(0,-50%,0) scale(1)}
+}
+@keyframes holoPauseSlam{
+  0%{opacity:0;transform:translate3d(-44px,-6px,0) scale(1.08) skewX(-16deg) rotate(-5deg)}
+  64%{opacity:1;transform:translate3d(6px,2px,0) scale(.99) skewX(-9deg) rotate(-2.5deg)}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1) skewX(-10deg) rotate(-3deg)}
+}
+@keyframes holoGlassSheen{
+  0%{transform:translate3d(-140%,0,0) skewX(-24deg);opacity:0}
+  20%{opacity:.55}
+  100%{transform:translate3d(240%,0,0) skewX(-24deg);opacity:0}
+}
+@keyframes holoScanDrift{
+  0%{background-position:0 0}
+  100%{background-position:0 64px}
+}
+@keyframes holoDialogIn{
+  0%{opacity:0;transform:translate3d(0,18px,0) scale(.96) skewX(-3deg)}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1) skewX(0)}
+}
+
+/* Angular Persona 5 × Liquid Glass Holographic Blue Shards */
 .p5-stage{
   position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0;
+  animation:holoStageIn .44s var(--p5-snap) both;
 }
 .p5-slash-red{
   position:absolute;inset:0;
-  background:var(--p5-red);
-  clip-path:polygon(0 0,33.2vw 0,25.6vw 38vh,30.8vw 43.5vh,23.6vw 100%,0 100%);
-  opacity:.96;
+  background:linear-gradient(155deg,rgba(56,236,255,.88) 0%,rgba(0,148,255,.72) 52%,rgba(4,92,190,.82) 100%);
+  clip-path:polygon(0 0,33.4vw 0,25.8vw 38vh,31vw 43.6vh,23.8vw 100%,0 100%);
+  filter:drop-shadow(0 0 18px rgba(56,236,255,.55));
+  opacity:.9;
 }
 .p5-slash-white{
   position:absolute;inset:0;
-  background:var(--p5-white);
-  clip-path:polygon(0 0,32vw 0,24.4vw 38.4vh,29.5vw 43.8vh,22.4vw 100%,0 100%);
+  background:linear-gradient(160deg,rgba(232,252,255,.82) 0%,rgba(120,242,255,.46) 46%,rgba(220,250,255,.75) 100%);
+  clip-path:polygon(0 0,32.2vw 0,24.6vw 38.4vh,29.7vw 43.9vh,22.6vw 100%,0 100%);
 }
 .p5-slash-ink{
   position:absolute;inset:0;
   background:
-    repeating-linear-gradient(-28deg,rgba(255,255,255,.035) 0 2px,transparent 2px 14px),
-    linear-gradient(162deg,#111116 0%,#08080a 56%,#170407 100%);
-  clip-path:polygon(0 0,31vw 0,23.6vw 38.7vh,28.5vw 44vh,21.5vw 100%,0 100%);
+    repeating-linear-gradient(0deg,rgba(94,242,255,.04) 0 1px,transparent 1px 4px),
+    repeating-linear-gradient(-28deg,rgba(140,245,255,.045) 0 2px,transparent 2px 18px),
+    linear-gradient(148deg,rgba(7,38,72,.82) 0%,rgba(3,19,40,.86) 54%,rgba(4,34,68,.84) 100%);
+  backdrop-filter:blur(12px) saturate(145%);
+  -webkit-backdrop-filter:blur(12px) saturate(145%);
+  clip-path:polygon(0 0,31.3vw 0,23.8vw 38.7vh,28.8vw 44.1vh,21.7vw 100%,0 100%);
+  animation:holoScanDrift 9s linear infinite;
 }
 .p5-halftone{
-  position:absolute;left:0;top:0;width:30vw;height:36vh;
-  background-image:radial-gradient(rgba(230,0,18,.34) 1.5px,transparent 1.6px);
-  background-size:10px 10px;
-  mask-image:linear-gradient(135deg,rgba(0,0,0,.9),transparent 72%);
+  position:absolute;left:0;top:0;width:32vw;height:48vh;
+  background-image:
+    radial-gradient(rgba(94,242,255,.32) 1.35px,transparent 1.65px),
+    linear-gradient(135deg,rgba(180,250,255,.16) 0%,transparent 48%);
+  background-size:12px 12px,100% 100%;
+  mask-image:linear-gradient(135deg,rgba(0,0,0,.95),transparent 76%);
 }
+
+/* Header Brand Badge (Pause Mode) */
 body[data-mode=home] #menu header .brand{opacity:0;pointer-events:none}
 body[data-mode=pause] #menu header .brand{
-  opacity:1;color:var(--p5-white);
-  background:var(--p5-ink);border:2px solid var(--p5-white);
-  padding:5px 14px;transform:skewX(-10deg);
-  box-shadow:5px 4px 0 var(--p5-red);
+  opacity:1;color:var(--holo-ice);
+  background:linear-gradient(135deg,rgba(8,46,84,.72),rgba(3,20,44,.78));
+  backdrop-filter:blur(12px) saturate(150%);
+  -webkit-backdrop-filter:blur(12px) saturate(150%);
+  border:1.5px solid var(--holo-rim);
+  padding:6px 16px;transform:skewX(-10deg);
+  box-shadow:inset 0 1px 0 rgba(200,250,255,.45),0 0 22px rgba(56,236,255,.32),5px 4px 0 rgba(1,16,38,.78);
+  animation:holoStageIn .32s var(--p5-snap) both;
 }
-body[data-mode=pause] #menu header .brand svg{color:var(--p5-red)}
+body[data-mode=pause] #menu header .brand svg{color:var(--holo-cyan);filter:drop-shadow(0 0 6px var(--holo-cyan))}
 
-/* Persona 5 Skewed Left Navigation Column */
-#menu .intro{top:46%;z-index:2}
+/* Skewed Left Navigation Column */
+#menu .intro{
+  top:46%;z-index:2;
+  animation:holoIntroWhip .42s var(--p5-snap) both;
+}
 #menu .intro h1{
   position:relative;
-  width:calc(var(--nav)*.88);
-  margin:0 0 2.6vh;
-  padding:9px 16px 11px 12px;
-  background:var(--p5-ink);
-  border:2.5px solid var(--p5-white);
-  border-left:8px solid var(--p5-red);
-  box-shadow:7px 6px 0 var(--p5-red),11px 10px 0 #000;
-  transform:rotate(-2.4deg) skewX(-8deg);
+  width:calc(var(--nav)*.9);
+  margin:0 0 2.5vh;
+  padding:11px 18px 13px 14px;
+  background:
+    linear-gradient(125deg,rgba(140,248,255,.16) 0%,transparent 38%),
+    linear-gradient(148deg,rgba(8,44,82,.72) 0%,rgba(3,18,40,.8) 100%);
+  backdrop-filter:blur(14px) saturate(155%);
+  -webkit-backdrop-filter:blur(14px) saturate(155%);
+  border:1.5px solid var(--holo-rim);
+  border-left:7px solid var(--holo-cyan);
+  box-shadow:
+    inset 0 1px 0 rgba(210,252,255,.52),
+    inset 0 -1px 0 rgba(56,236,255,.22),
+    0 0 28px rgba(0,165,255,.32),
+    7px 6px 0 rgba(0,122,220,.48),
+    11px 10px 0 rgba(1,12,28,.75);
+  transform:rotate(-2.1deg) skewX(-8deg);
   filter:none!important;
+  overflow:hidden;
+}
+#menu .intro h1::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(108deg,transparent 25%,rgba(190,252,255,.34) 48%,transparent 65%);
+  animation:holoGlassSheen 5.2s var(--p5-snap) 1.2s infinite;
 }
 #menu .intro h1 .wordmark{
   transform:skewX(5deg);
-  filter:drop-shadow(2px 2px 0 #000);
+  filter:drop-shadow(0 0 10px rgba(56,236,255,.45)) drop-shadow(2px 2px 0 rgba(0,14,32,.85));
 }
 body[data-mode=pause] #menu .intro h2.paused{
   display:inline-block;
   margin:0 0 2.2vh;
-  padding:7px 26px 9px;
-  font-size:min(6.4vh,4.8vw);
+  padding:8px 28px 10px;
+  font-size:min(5.6vh,4.2vw);
   line-height:1;
-  letter-spacing:.08em;
-  color:var(--p5-white);
-  background:var(--p5-red);
-  border:3px solid var(--p5-white);
-  box-shadow:8px 7px 0 #000;
+  font-weight:800;
+  letter-spacing:.12em;
+  color:var(--holo-ice);
+  text-shadow:0 0 18px rgba(56,236,255,.72),2px 2px 0 rgba(0,22,48,.85);
+  background:
+    linear-gradient(132deg,rgba(56,236,255,.34) 0%,rgba(0,130,245,.46) 56%,rgba(4,28,60,.74) 100%);
+  backdrop-filter:blur(14px) saturate(160%);
+  -webkit-backdrop-filter:blur(14px) saturate(160%);
+  border:2px solid var(--holo-bright);
+  border-left:7px solid var(--holo-cyan);
+  box-shadow:inset 0 1px 0 rgba(230,254,255,.6),0 0 32px rgba(56,236,255,.42),8px 7px 0 rgba(1,16,38,.78);
   transform:skewX(-10deg) rotate(-3deg);
+  animation:holoPauseSlam .32s var(--p5-snap) both;
 }
 
 /* =========================================================================
-   PERSONA 5 MODE GROUP TABS (Missions / Events / Locations)
-   Visible cleanly on Home mode; hidden in Pause & Hangar Overview.
+   MODE GROUP TABS (Missions / Events / Locations) — Holographic Liquid Glass
    ========================================================================= */
 body:not([data-mode=home]) .p5-group-tabs,
 body.overview .p5-group-tabs{
@@ -133,31 +218,39 @@ body.overview .p5-group-tabs{
   height:clamp(34px,4.3vh,42px);
   padding:0 6px;
   border-radius:0!important;
-  background:var(--p5-ink)!important;
-  color:#d6dbe4!important;
-  border:2px solid rgba(255,255,255,.78)!important;
-  box-shadow:4px 3px 0 #000!important;
-  font-size:clamp(10px,.76vw,12.5px);
-  font-weight:800;
-  letter-spacing:.09em;
+  background:
+    linear-gradient(135deg,rgba(140,246,255,.12),transparent 42%),
+    var(--holo-glass)!important;
+  backdrop-filter:blur(10px) saturate(140%);
+  -webkit-backdrop-filter:blur(10px) saturate(140%);
+  color:var(--holo-muted)!important;
+  border:1.5px solid rgba(92,240,255,.42)!important;
+  box-shadow:inset 0 1px 0 rgba(200,250,255,.28),4px 3px 0 var(--holo-shadow)!important;
+  font-size:clamp(10.5px,.78vw,13px);
+  font-weight:700;
+  letter-spacing:.11em;
   text-transform:uppercase;
   transform:skewX(-12deg) rotate(-1deg);
-  transition:transform .14s var(--p5-snap),background-color .12s,color .12s,border-color .12s,box-shadow .14s!important;
+  transition:transform .16s var(--p5-snap),background .16s,color .12s,border-color .14s,box-shadow .16s!important;
 }
 .p5-group-tabs button:nth-child(2){transform:skewX(-12deg) rotate(.7deg)}
 .p5-group-tabs button:nth-child(3){transform:skewX(-12deg) rotate(-.6deg)}
 .p5-group-tabs button span{transform:skewX(9deg);white-space:nowrap}
 .p5-group-tabs button:is(:hover,:focus-visible){
-  background:#221216!important;
-  color:var(--p5-white)!important;
-  border-color:var(--p5-white)!important;
+  background:
+    linear-gradient(135deg,rgba(140,248,255,.24),rgba(0,136,245,.28))!important;
+  color:var(--holo-ice)!important;
+  border-color:var(--holo-bright)!important;
+  box-shadow:inset 0 1px 0 rgba(220,252,255,.55),0 0 18px rgba(56,236,255,.35),5px 4px 0 var(--holo-shadow)!important;
   transform:translateY(-2px) skewX(-12deg) rotate(-1.2deg)!important;
 }
 .p5-group-tabs button[aria-selected=true]{
-  background:var(--p5-red)!important;
-  color:var(--p5-white)!important;
-  border:2.5px solid var(--p5-white)!important;
-  box-shadow:5px 4px 0 #000!important;
+  background:
+    linear-gradient(135deg,rgba(140,248,255,.34) 0%,rgba(0,152,255,.68) 56%,rgba(0,104,210,.78) 100%)!important;
+  color:var(--holo-ice)!important;
+  text-shadow:0 0 10px rgba(56,236,255,.75);
+  border:2px solid var(--holo-bright)!important;
+  box-shadow:inset 0 1px 0 rgba(235,254,255,.75),0 0 22px rgba(56,236,255,.52),5px 4px 0 var(--holo-shadow)!important;
   transform:translateY(-2px) scale(1.04) skewX(-12deg) rotate(-1.5deg)!important;
   z-index:2;
 }
@@ -169,25 +262,25 @@ body[data-mode=home] #menu[data-menu-group="locations"] .actions button[data-gro
   display:none!important;
 }
 
-/* Persona 5 Tab-Swap Directional Slash & Staggered Slide-In Animations */
+/* Persona 5 Tab-Swap Directional Cyan Liquid-Glass Slash & Staggered Slide-In */
 @keyframes p5TabPop{
   0%{transform:translateY(2px) scale(.92) skewX(-16deg) rotate(-3deg)}
   58%{transform:translateY(-4px) scale(1.09) skewX(-10deg) rotate(-1deg)}
   100%{transform:translateY(-2px) scale(1.04) skewX(-12deg) rotate(-1.5deg)}
 }
 @keyframes p5CardInFwd{
-  0%{opacity:0;transform:translate3d(46px,-10px,0) scale(.94) skewX(-18deg) rotate(-3.5deg)}
+  0%{opacity:0;transform:translate3d(48px,-10px,0) scale(.94) skewX(-18deg) rotate(-3.5deg)}
   68%{opacity:1;transform:translate3d(-5px,1px,0) scale(1.015) skewX(-10deg) rotate(var(--p5-rot,-1.1deg))}
   100%{opacity:1;transform:translate3d(0,0,0) scale(1) skewX(-11deg) rotate(var(--p5-rot,-1.1deg))}
 }
 @keyframes p5CardInBack{
-  0%{opacity:0;transform:translate3d(-46px,10px,0) scale(.94) skewX(-4deg) rotate(2.5deg)}
+  0%{opacity:0;transform:translate3d(-48px,10px,0) scale(.94) skewX(-4deg) rotate(2.5deg)}
   68%{opacity:1;transform:translate3d(5px,-1px,0) scale(1.015) skewX(-12deg) rotate(var(--p5-rot,-1.1deg))}
   100%{opacity:1;transform:translate3d(0,0,0) scale(1) skewX(-11deg) rotate(var(--p5-rot,-1.1deg))}
 }
 @keyframes p5SlashSweep{
-  0%{opacity:.9;transform:translate3d(-110%,0,0) skewX(-24deg)}
-  100%{opacity:0;transform:translate3d(135%,0,0) skewX(-24deg)}
+  0%{opacity:.95;transform:translate3d(-115%,0,0) skewX(-26deg)}
+  100%{opacity:0;transform:translate3d(140%,0,0) skewX(-26deg)}
 }
 .p5-group-tabs button.p5-tab-pop{
   animation:p5TabPop .24s var(--p5-snap) both;
@@ -199,8 +292,8 @@ body[data-mode=home] #menu[data-menu-group="locations"] .actions button[data-gro
   inset:-6px -14px;
   pointer-events:none;
   z-index:6;
-  background:linear-gradient(90deg,transparent 0%,rgba(230,0,18,.52) 45%,rgba(255,255,255,.72) 52%,transparent 100%);
-  animation:p5SlashSweep .32s var(--p5-snap) forwards;
+  background:linear-gradient(90deg,transparent 0%,rgba(56,236,255,.55) 44%,rgba(232,254,255,.88) 52%,rgba(0,152,255,.45) 60%,transparent 100%);
+  animation:p5SlashSweep .34s var(--p5-snap) forwards;
 }
 #menu[data-tab-dir="forward"] .intro .actions.p5-tab-swap button[data-group]{
   animation:p5CardInFwd .29s var(--p5-snap) calc(var(--p5-idx,0) * 38ms) both;
@@ -209,7 +302,7 @@ body[data-mode=home] #menu[data-menu-group="locations"] .actions button[data-gro
   animation:p5CardInBack .29s var(--p5-snap) calc(var(--p5-idx,0) * 38ms) both;
 }
 
-/* Persona 5 Mode Action Bars — Generous Razor-Skewed Comic Strips */
+/* Persona 5 × Liquid Glass Mode Action Bars */
 #menu .intro .actions{
   --unit:clamp(46px,6.3vh,64px);
   gap:clamp(8px,1.05vh,12px);
@@ -225,103 +318,145 @@ body[data-mode=pause] #menu .intro .actions{
 #menu .actions button{
   position:relative;
   border-radius:0!important;
-  background:var(--p5-ink)!important;
-  color:var(--p5-white)!important;
-  border:2px solid var(--p5-white)!important;
-  box-shadow:6px 5px 0 #000!important;
+  background:
+    linear-gradient(128deg,rgba(165,248,255,.16) 0%,transparent 36%),
+    linear-gradient(148deg,rgba(6,34,68,.64) 0%,rgba(3,18,40,.72) 100%)!important;
+  backdrop-filter:blur(12px) saturate(145%);
+  -webkit-backdrop-filter:blur(12px) saturate(145%);
+  color:var(--holo-ice)!important;
+  border:1.5px solid var(--holo-rim)!important;
+  border-left:4px solid var(--holo-cyan)!important;
+  box-shadow:
+    inset 0 1px 0 rgba(210,252,255,.4),
+    inset 0 -1px 0 rgba(56,236,255,.18),
+    0 0 14px rgba(0,152,255,.16),
+    6px 5px 0 var(--holo-shadow)!important;
   transform:skewX(-11deg) rotate(var(--p5-rot,-1.1deg));
-  transition:transform .16s var(--p5-snap),background-color .12s,color .12s,border-color .12s,box-shadow .16s var(--p5-snap)!important;
-  overflow:visible!important;
-  letter-spacing:.04em;
+  transition:transform .17s var(--p5-snap),background .14s,color .12s,border-color .14s,box-shadow .17s var(--p5-snap)!important;
+  overflow:hidden!important;
+  letter-spacing:.06em;
   font-size:clamp(14px,min(2.05vh,1.18vw),20px)!important;
 }
 #menu .actions button:nth-child(odd){--p5-rot:-1.3deg}
 #menu .actions button:nth-child(even){--p5-rot:.85deg}
 #menu .actions button:nth-child(3n){--p5-rot:-.55deg}
-#menu .actions button:before,#menu .actions button:after{display:none!important}
+#menu .actions button:before{display:none!important}
+#menu .actions button:after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(108deg,transparent 20%,rgba(215,254,255,.42) 50%,transparent 72%);
+  transform:translate3d(-140%,0,0) skewX(-22deg);
+  opacity:0;
+}
 #menu .actions button span,
 #menu .actions button small,
 #menu .actions button i,
 #menu .actions button>svg{
   transform:skewX(8deg);
+  position:relative;z-index:1;
 }
 #menu .actions button span{
-  color:var(--p5-white);
-  font-weight:800;
-  text-shadow:2px 2px 0 #000;
+  color:var(--holo-ice);
+  font-weight:700;
+  text-transform:uppercase;
+  text-shadow:0 0 10px rgba(56,236,255,.32),1px 2px 0 rgba(0,14,30,.78);
 }
 #menu .actions button small{
-  color:#d8dce6!important;
+  color:var(--holo-muted)!important;
   font-size:clamp(9.5px,min(1.18vh,.72vw),11.5px)!important;
-  letter-spacing:.05em;
+  letter-spacing:.08em;
   text-transform:uppercase;
 }
 #menu .actions button i{
   border-radius:0!important;
-  background:var(--p5-red)!important;
-  color:var(--p5-white)!important;
-  border:1.5px solid var(--p5-white)!important;
-  box-shadow:2px 2px 0 #000!important;
+  background:linear-gradient(145deg,rgba(56,236,255,.26),rgba(0,132,240,.5))!important;
+  color:var(--holo-bright)!important;
+  border:1.5px solid var(--holo-bright)!important;
+  box-shadow:inset 0 1px 0 rgba(225,254,255,.55),0 0 12px rgba(56,236,255,.35),2px 2px 0 var(--holo-shadow)!important;
 }
 #menu .actions button>svg{
-  color:var(--p5-white)!important;
+  color:var(--holo-bright)!important;
+  filter:drop-shadow(0 0 5px rgba(56,236,255,.55));
 }
 
-/* Primary Free Flight CTA — Bold Crimson Anchor */
+/* Primary Free Flight / Resume CTA — Luminous Arc-Cyan Liquid Glass Anchor */
 #menu .actions #start{
-  background:var(--p5-red)!important;
-  border:2.5px solid var(--p5-white)!important;
-  box-shadow:7px 6px 0 #000!important;
-  --p5-rot:-1.75deg;
+  background:
+    linear-gradient(128deg,rgba(220,254,255,.36) 0%,transparent 40%),
+    linear-gradient(138deg,rgba(28,214,255,.72) 0%,rgba(0,144,255,.78) 56%,rgba(2,78,180,.86) 100%)!important;
+  border:2px solid var(--holo-bright)!important;
+  border-left:6px solid var(--holo-ice)!important;
+  box-shadow:
+    inset 0 1px 0 rgba(240,255,255,.8),
+    0 0 28px rgba(56,236,255,.46),
+    7px 6px 0 var(--holo-shadow)!important;
+  --p5-rot:-1.7deg;
 }
-#menu .actions #start small{color:#ffe6e8!important}
+#menu .actions #start span{
+  color:#ffffff!important;
+  text-shadow:0 0 14px rgba(180,252,255,.7),1px 2px 0 rgba(0,22,52,.65);
+}
+#menu .actions #start small{color:#e2f9ff!important}
 #menu .actions #start i{
-  background:var(--p5-ink)!important;
-  color:var(--p5-white)!important;
-  border-color:var(--p5-white)!important;
+  background:rgba(3,24,52,.78)!important;
+  color:var(--holo-bright)!important;
+  border-color:var(--holo-ice)!important;
 }
 
-/* Persona 5 Explosive Hover & Focus Pop */
+/* Persona 5 Explosive Hover & Focus Pop + Liquid Glass Sheen Sweep */
 #menu .actions button:is(:hover,:focus-visible){
-  background:var(--p5-red)!important;
-  color:var(--p5-white)!important;
-  border-color:var(--p5-white)!important;
-  box-shadow:9px 7px 0 #000!important;
-  transform:translateX(14px) scale(1.03) skewX(-11deg) rotate(-1.8deg)!important;
+  background:
+    linear-gradient(128deg,rgba(215,254,255,.28) 0%,transparent 42%),
+    linear-gradient(138deg,rgba(36,216,255,.68) 0%,rgba(0,140,248,.76) 58%,rgba(2,76,174,.84) 100%)!important;
+  color:#fff!important;
+  border-color:var(--holo-ice)!important;
+  box-shadow:
+    inset 0 1px 0 rgba(235,255,255,.78),
+    0 0 28px rgba(56,236,255,.52),
+    9px 7px 0 var(--holo-shadow)!important;
+  transform:translateX(14px) scale(1.032) skewX(-11deg) rotate(-1.75deg)!important;
   z-index:4;
 }
-#menu .actions button:is(:hover,:focus-visible) small{color:#fff0f1!important}
+#menu .actions button:is(:hover,:focus-visible)::after{
+  animation:holoGlassSheen .55s var(--p5-snap) forwards;
+}
+#menu .actions button:is(:hover,:focus-visible) small{color:#eafcff!important}
 #menu .actions button:is(:hover,:focus-visible) i{
-  background:var(--p5-white)!important;
-  color:var(--p5-ink)!important;
-  border-color:var(--p5-ink)!important;
+  background:var(--holo-ice)!important;
+  color:#022244!important;
+  border-color:#fff!important;
+  box-shadow:0 0 16px rgba(180,252,255,.85)!important;
 }
 #menu .actions #start:is(:hover,:focus-visible){
-  background:var(--p5-white)!important;
-  color:var(--p5-ink)!important;
-  border-color:var(--p5-red)!important;
-  box-shadow:8px 6px 0 var(--p5-red),12px 10px 0 #000!important;
+  background:
+    linear-gradient(128deg,rgba(255,255,255,.94) 0%,rgba(195,250,255,.9) 55%,rgba(128,238,255,.88) 100%)!important;
+  color:#032242!important;
+  border-color:#ffffff!important;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 0 36px rgba(92,240,255,.75),
+    8px 6px 0 rgba(0,144,255,.78),
+    12px 10px 0 var(--holo-shadow)!important;
 }
 #menu .actions #start:is(:hover,:focus-visible) span{
-  color:var(--p5-ink)!important;
+  color:#021c3a!important;
   text-shadow:none!important;
 }
-#menu .actions #start:is(:hover,:focus-visible) small{color:#35353c!important}
+#menu .actions #start:is(:hover,:focus-visible) small{color:#0c446c!important}
 #menu .actions #start:is(:hover,:focus-visible) i{
-  background:var(--p5-red)!important;
-  color:var(--p5-white)!important;
-  border-color:var(--p5-ink)!important;
+  background:linear-gradient(145deg,#0098ff,#0066cc)!important;
+  color:#fff!important;
+  border-color:#032242!important;
 }
-#menu .actions #start:is(:hover,:focus-visible)>svg{color:var(--p5-red)!important}
+#menu .actions #start:is(:hover,:focus-visible)>svg{color:#007ce0!important;filter:none}
 #menu .actions button:active{
   transform:translateX(8px) translateY(2px) scale(.985) skewX(-11deg)!important;
 }
 
-/* Standalone Hangar Option — Visually Distinct Section by Itself */
+/* Standalone Hangar Option — Frosted Ice-Cyan Liquid Glass Strip */
 #menu .intro #hangarSwitch{
   margin-top:clamp(18px,2.8vh,30px);
   padding-top:clamp(14px,2vh,20px);
-  border-top:2px solid rgba(255,255,255,.22);
+  border-top:1px solid rgba(92,240,255,.32);
   position:relative;
 }
 body.overview #menu .intro #hangarSwitch{
@@ -331,60 +466,65 @@ body.overview #menu .intro #hangarSwitch{
 }
 #menu #hangarSwitch #gallery{
   height:clamp(46px,6.1vh,62px);
-  font-size:clamp(16px,2.1vh,24px)!important;
+  font-size:clamp(15px,1.95vh,22px)!important;
   font-weight:800;
-  letter-spacing:.08em;
+  letter-spacing:.12em;
 }
 #menu #gallery .button-surface{
   border-radius:0!important;
-  background:var(--p5-white)!important;
-  border:2.5px solid var(--p5-ink)!important;
-  box-shadow:6px 5px 0 var(--p5-red),10px 9px 0 #000!important;
-  transform:skewX(-10deg) rotate(.8deg);
-  transition:transform .16s var(--p5-snap),background-color .12s,box-shadow .16s var(--p5-snap)!important;
+  background:
+    linear-gradient(128deg,rgba(255,255,255,.88) 0%,rgba(192,248,255,.84) 60%,rgba(128,236,255,.8) 100%)!important;
+  border:2px solid #ffffff!important;
+  box-shadow:inset 0 1px 0 #fff,0 0 24px rgba(56,236,255,.45),6px 5px 0 rgba(0,136,245,.68),10px 9px 0 var(--holo-shadow)!important;
+  transform:skewX(-10deg) rotate(.7deg);
+  transition:transform .16s var(--p5-snap),background .14s,box-shadow .16s var(--p5-snap)!important;
 }
 #menu #hangarSwitch[data-active="true"] #gallery .button-surface{
-  background:var(--p5-ink)!important;
-  border:2.5px solid var(--p5-white)!important;
-  box-shadow:6px 5px 0 var(--p5-red),10px 9px 0 #000!important;
+  background:linear-gradient(145deg,rgba(6,38,76,.82),rgba(3,18,40,.88))!important;
+  border:2px solid var(--holo-bright)!important;
+  box-shadow:inset 0 1px 0 rgba(205,250,255,.55),0 0 26px rgba(56,236,255,.48),6px 5px 0 rgba(0,136,245,.62),10px 9px 0 var(--holo-shadow)!important;
 }
 #menu #hangarSwitch[data-active="true"] #gallery .button-label,
 #menu #hangarSwitch[data-active="true"] #gallery .button-icon{
-  color:var(--p5-white)!important;
+  color:var(--holo-ice)!important;
 }
-#menu #gallery .button-icon{color:var(--p5-red)!important;transform:skewX(8deg)}
-#menu #gallery .button-label{color:var(--p5-ink)!important;font-weight:800;transform:skewX(8deg)}
+#menu #gallery .button-icon{color:#0082ec!important;transform:skewX(8deg)}
+#menu #gallery .button-label{color:#031e3d!important;font-weight:800;transform:skewX(8deg)}
 #menu #gallery kbd{
   border-radius:0!important;
-  background:var(--p5-red)!important;
-  border:1.5px solid var(--p5-ink)!important;
-  color:var(--p5-white)!important;
-  box-shadow:2px 2px 0 #000!important;
+  background:#042446!important;
+  border:1.5px solid var(--holo-cyan)!important;
+  color:var(--holo-bright)!important;
+  box-shadow:0 0 8px rgba(56,236,255,.35),2px 2px 0 rgba(0,12,28,.75)!important;
   font-weight:800;
   transform:skewX(8deg);
 }
 #menu #gallery:is(:hover,:focus-visible) .button-surface{
-  background:var(--p5-red)!important;
-  border-color:var(--p5-white)!important;
-  box-shadow:8px 6px 0 #000!important;
+  background:linear-gradient(138deg,rgba(48,224,255,.84),rgba(0,136,245,.88))!important;
+  border-color:#fff!important;
+  box-shadow:inset 0 1px 0 rgba(235,254,255,.85),0 0 32px rgba(56,236,255,.68),8px 6px 0 var(--holo-shadow)!important;
   transform:translateX(12px) skewX(-10deg) rotate(-1.2deg)!important;
 }
 #menu #gallery:is(:hover,:focus-visible) .button-icon,
-#menu #gallery:is(:hover,:focus-visible) .button-label{color:var(--p5-white)!important}
-#menu #gallery:is(:hover,:focus-visible) kbd{background:var(--p5-ink)!important;color:var(--p5-white)!important;border-color:var(--p5-white)!important}
+#menu #gallery:is(:hover,:focus-visible) .button-label{color:#fff!important}
+#menu #gallery:is(:hover,:focus-visible) kbd{background:#fff!important;color:#022040!important;border-color:#022040!important}
 
-/* Top-Right Tools & Bottom Footer — Matching Persona 5 Ink/White/Crimson Strips */
+/* Top-Right Tools & Bottom Footer — Holographic Liquid Glass Strips */
 #menu .tools button,
 #menu .inspectTools button,
 #menu #help,
 #menu #full .button-surface{
   border-radius:0!important;
-  background:var(--p5-ink)!important;
-  border:2px solid var(--p5-white)!important;
-  color:var(--p5-white)!important;
-  box-shadow:4px 4px 0 #000!important;
+  background:
+    linear-gradient(135deg,rgba(155,248,255,.14),transparent 45%),
+    var(--holo-glass-strong)!important;
+  backdrop-filter:blur(12px) saturate(145%);
+  -webkit-backdrop-filter:blur(12px) saturate(145%);
+  border:1.5px solid var(--holo-rim)!important;
+  color:var(--holo-ice)!important;
+  box-shadow:inset 0 1px 0 rgba(205,252,255,.42),0 0 14px rgba(0,155,255,.2),4px 4px 0 var(--holo-shadow)!important;
   transform:skewX(-10deg);
-  transition:transform .14s var(--p5-snap),background-color .12s,color .12s,box-shadow .14s!important;
+  transition:transform .15s var(--p5-snap),background .14s,color .12s,border-color .14s,box-shadow .15s!important;
 }
 #menu .tools button>*,
 #menu .inspectTools button>*,
@@ -392,91 +532,143 @@ body.overview #menu .intro #hangarSwitch{
 #menu #full .button-surface>*{transform:skewX(8deg)}
 #menu .tools button svg,
 #menu .inspectTools button svg,
-#menu #help svg{color:var(--p5-white)!important}
+#menu #help svg{color:var(--holo-bright)!important}
 #menu .tools button:is(:hover,:focus-visible),
 #menu .inspectTools button:is(:hover,:focus-visible),
 #menu #help:is(:hover,:focus-visible),
 #menu #full:is(:hover,:focus-visible) .button-surface{
-  background:var(--p5-red)!important;
-  border-color:var(--p5-white)!important;
-  color:var(--p5-white)!important;
-  box-shadow:6px 5px 0 #000!important;
+  background:linear-gradient(138deg,rgba(56,236,255,.72),rgba(0,132,240,.8))!important;
+  border-color:#fff!important;
+  color:#fff!important;
+  box-shadow:inset 0 1px 0 rgba(240,255,255,.75),0 0 22px rgba(56,236,255,.5),6px 5px 0 var(--holo-shadow)!important;
   transform:translateY(-2px) skewX(-10deg)!important;
 }
-#menu #help{border-left:5px solid var(--p5-red)!important}
+#menu #help{border-left:5px solid var(--holo-cyan)!important}
 #menu #help kbd{
   border-radius:0!important;
-  background:var(--p5-red)!important;
-  border:1.5px solid var(--p5-white)!important;
-  color:var(--p5-white)!important;
-  box-shadow:2px 2px 0 #000!important;
+  background:rgba(56,236,255,.22)!important;
+  border:1.5px solid var(--holo-bright)!important;
+  color:var(--holo-ice)!important;
+  box-shadow:0 0 8px rgba(56,236,255,.32),2px 2px 0 var(--holo-shadow)!important;
   font-weight:800;
 }
 #menu #help:is(:hover,:focus-visible) kbd{
-  background:var(--p5-ink)!important;
-  color:var(--p5-white)!important;
+  background:#042446!important;
+  color:#fff!important;
 }
-#menu #forgeBtn{border-left:4px solid var(--p5-red)!important}
+#menu #forgeBtn{border-left:4px solid var(--holo-cyan)!important}
 
-/* Hide armor name / picker on Main Menu so the 3D armor showcase stays clean; keep visible in Hangar overview */
+/* Hangar Suit Picker — Holographic Blue Liquid Glass */
 body[data-mode=home]:not(.overview) #menu .picker{
   display:none!important;
 }
 #menu .picker #suitLabel{
   display:inline-block;
-  padding:2px 11px;
-  background:var(--p5-red);
-  color:var(--p5-white)!important;
+  padding:2px 12px;
+  background:linear-gradient(135deg,rgba(56,236,255,.8),rgba(0,136,245,.88));
+  color:#021c38!important;
   font-weight:800;
   letter-spacing:.18em;
-  box-shadow:3px 2px 0 #000;
+  box-shadow:0 0 14px rgba(56,236,255,.48),3px 2px 0 var(--holo-shadow);
 }
 #menu .picker #suitLabel:before,#menu .picker #suitLabel:after{display:none!important}
 #menu .picker strong{
-  color:var(--p5-white);
-  text-shadow:3px 3px 0 var(--p5-red),5px 5px 0 #000;
-  letter-spacing:.05em;
+  color:var(--holo-ice);
+  text-shadow:0 0 16px rgba(56,236,255,.55),3px 3px 0 rgba(0,122,220,.75),5px 5px 0 var(--holo-shadow);
+  letter-spacing:.06em;
   margin:.55vh 0 .35vh;
 }
 #menu .picker #spec{
-  color:var(--p5-gold);
+  color:var(--holo-amber);
   font-weight:700;
   letter-spacing:.18em;
 }
 body.overview #menu .picker{
-  padding:8px 18px;
-  background:var(--p5-ink);
-  border:2px solid var(--p5-white);
-  box-shadow:6px 5px 0 var(--p5-red),10px 9px 0 #000;
+  padding:10px 22px;
+  background:
+    linear-gradient(135deg,rgba(155,248,255,.16),transparent 42%),
+    var(--holo-glass-strong);
+  backdrop-filter:blur(14px) saturate(150%);
+  -webkit-backdrop-filter:blur(14px) saturate(150%);
+  border:1.5px solid var(--holo-rim);
+  box-shadow:inset 0 1px 0 rgba(210,252,255,.45),0 0 28px rgba(0,165,255,.32),6px 5px 0 var(--holo-shadow);
   transform:translateX(-50%) skewX(-8deg);
   filter:none!important;
 }
 body.overview #menu .picker button{
   border-radius:0!important;
-  background:var(--p5-red)!important;
-  border:2px solid var(--p5-white)!important;
-  color:var(--p5-white)!important;
-  box-shadow:3px 3px 0 #000!important;
+  background:linear-gradient(138deg,rgba(56,236,255,.68),rgba(0,132,240,.78))!important;
+  border:1.5px solid var(--holo-bright)!important;
+  color:#fff!important;
+  box-shadow:0 0 14px rgba(56,236,255,.35),3px 3px 0 var(--holo-shadow)!important;
 }
 body.overview #menu .picker button:hover{
-  background:var(--p5-white)!important;
-  color:var(--p5-ink)!important;
+  background:var(--holo-ice)!important;
+  color:#022040!important;
 }
 body.overview #menu #equipArmor{
   border-radius:0!important;
-  background:var(--p5-red)!important;
-  color:var(--p5-white)!important;
-  border:2.5px solid var(--p5-white)!important;
-  box-shadow:6px 5px 0 #000!important;
+  background:linear-gradient(138deg,rgba(56,236,255,.84),rgba(0,144,255,.9))!important;
+  color:#021c38!important;
+  border:2px solid #fff!important;
+  box-shadow:inset 0 1px 0 #fff,0 0 26px rgba(56,236,255,.6),6px 5px 0 var(--holo-shadow)!important;
   transform:skewX(-10deg);
 }
 body.overview #menu #equipArmor kbd{
   border-radius:0!important;
-  background:var(--p5-ink)!important;
-  color:var(--p5-white)!important;
-  border:1.5px solid var(--p5-white)!important;
+  background:#042244!important;
+  color:var(--holo-bright)!important;
+  border:1.5px solid var(--holo-bright)!important;
 }
 .foot{bottom:2.8vh}
+
+/* Cohesive Liquid-Glass Dialogs: Statistics, Guide, KO, Suit Forge, Invasion Loader */
+#statistics[open],#guide[open],#suitForge[open],#settings32[open]{
+  animation:holoDialogIn .28s var(--p5-snap) both;
+}
+#statistics::backdrop,#guide::backdrop,#suitForge::backdrop{
+  background:rgba(1,12,28,.72)!important;
+  backdrop-filter:blur(10px) saturate(135%);
+  -webkit-backdrop-filter:blur(10px) saturate(135%);
+}
+#statistics,#guide{
+  background:
+    linear-gradient(135deg,rgba(150,248,255,.12),transparent 38%),
+    linear-gradient(155deg,rgba(7,38,74,.84),rgba(3,16,36,.9))!important;
+  border:1.5px solid var(--holo-rim)!important;
+  border-left:6px solid var(--holo-cyan)!important;
+  border-radius:2px!important;
+  color:var(--holo-ice)!important;
+  box-shadow:inset 0 1px 0 rgba(210,252,255,.45),0 0 42px rgba(0,160,255,.28),10px 10px 0 var(--holo-shadow)!important;
+}
+#statistics h2,#guide h2,#statsTitle{
+  font-family:var(--font-display)!important;
+  color:var(--holo-ice)!important;
+  text-shadow:0 0 16px rgba(56,236,255,.55)!important;
+}
+#ko>div{
+  background:
+    linear-gradient(135deg,rgba(150,248,255,.16),transparent 40%),
+    linear-gradient(148deg,rgba(7,38,74,.84),rgba(3,16,36,.9))!important;
+  border:2px solid var(--holo-bright)!important;
+  border-left:7px solid var(--holo-cyan)!important;
+  box-shadow:inset 0 1px 0 rgba(220,254,255,.5),0 0 44px rgba(0,170,255,.4),10px 10px 0 var(--holo-shadow)!important;
+  transform:skewX(-4deg);
+}
+#ko h2{
+  font-family:var(--font-display)!important;
+  color:var(--holo-ice)!important;
+  text-shadow:0 0 18px rgba(56,236,255,.7);
+}
+#ko button{
+  border-radius:0!important;
+  background:linear-gradient(138deg,rgba(56,236,255,.78),rgba(0,136,245,.86))!important;
+  border:1.5px solid #fff!important;
+  color:#021c38!important;
+  font-weight:800!important;
+  letter-spacing:.08em!important;
+  box-shadow:0 0 20px rgba(56,236,255,.4),4px 4px 0 var(--holo-shadow)!important;
+}
 
 @media(max-height:680px){
   #menu .intro .actions{--unit:clamp(38px,5.6vh,50px);gap:6px}
@@ -484,9 +676,13 @@ body.overview #menu #equipArmor kbd{
 }
 @media(max-aspect-ratio:4/5){
   .p5-slash-red,.p5-slash-white,.p5-slash-ink,.p5-halftone{display:none}
+  #menu .intro{animation:none!important}
   #menu .intro .actions{--unit:5.4vh;gap:.6vh}
 }
 @media(prefers-reduced-motion:reduce){
+  .p5-stage,#menu .intro,body[data-mode=pause] #menu .intro h2.paused,#menu .intro h1::after,
+  #menu .actions button:is(:hover,:focus-visible)::after,.p5-slash-ink,
+  #statistics[open],#guide[open],#suitForge[open],#settings32[open]{animation:none!important}
   #menu .actions button:is(:hover,:focus-visible){transform:skewX(-11deg) rotate(var(--p5-rot,-1.1deg))!important}
   .p5-group-tabs button.p5-tab-pop,
   #menu .intro .actions.p5-tab-swap::before,
@@ -497,46 +693,48 @@ body.overview #menu #equipArmor kbd{
 #settings32 .s-body{max-height:64vh;overflow-y:auto;padding-bottom:6px}
 #settings32 .s-row{padding:7px 0}
 
-/* === Combat & Gameplay HUD Components (JetBrains Mono Sans Default) === */
+/* === Combat & Gameplay HUD Components === */
 .f1-split-popup{
   position:fixed;top:92px;left:50%;transform:translateX(-50%);z-index:68;
-  padding:7px 16px;border-radius:8px;
-  font-family:var(--font-ui);font-size:12px;font-weight:800;
+  padding:7px 16px;border-radius:2px;
+  font-family:var(--font-mono);font-size:12px;font-weight:800;
   font-variant-numeric:tabular-nums;letter-spacing:.1em;
-  background:rgba(8,14,26,.92);color:#fff;border:1px solid rgba(255,255,255,.22);
-  pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.45);
+  background:rgba(5,26,52,.86);color:var(--holo-ice);border:1px solid var(--holo-rim);
+  pointer-events:none;box-shadow:0 0 18px rgba(56,236,255,.25),0 8px 24px rgba(0,0,0,.45);
 }
 .f1-split-popup[data-tone="purple"]{border-color:#c96eff;color:#ecc2ff;box-shadow:0 0 20px rgba(190,82,255,.35)}
 .f1-split-popup[data-tone="green"]{border-color:#42ff9c;color:#b8ffda;box-shadow:0 0 20px rgba(66,255,156,.3)}
-.f1-split-popup[data-tone="amber"]{border-color:#ffbf47;color:#ffe2a8}
+.f1-split-popup[data-tone="amber"]{border-color:#ffd26a;color:#ffe7a8}
 
 .hall-compare-card{
   position:fixed;right:20px;bottom:84px;z-index:70;width:300px;
-  padding:12px 14px;border-radius:12px;
-  background:rgba(7,14,25,.92);border:1px solid rgba(92,236,255,.42);
-  color:#eef8ff;font-family:var(--font-ui);font-size:11px;
-  pointer-events:none;box-shadow:0 12px 32px rgba(0,0,0,.5);
+  padding:12px 14px;border-radius:2px;
+  background:linear-gradient(148deg,rgba(7,38,74,.86),rgba(3,18,40,.9));
+  border:1.5px solid var(--holo-rim);
+  border-left:4px solid var(--holo-cyan);
+  color:var(--holo-ice);font-family:var(--font-ui);font-size:11px;
+  pointer-events:none;box-shadow:0 0 22px rgba(0,152,255,.26),6px 5px 0 var(--holo-shadow);
 }
 .hall-compare-card .hc-head{
   display:flex;justify-content:space-between;gap:8px;padding-bottom:7px;margin-bottom:7px;
-  border-bottom:1px solid rgba(92,236,255,.22);color:#5cecff;font-weight:800;font-size:10px;
+  border-bottom:1px solid rgba(92,240,255,.28);color:var(--holo-bright);font-weight:800;font-size:10px;
 }
 .hall-compare-card .hc-row{
   display:grid;grid-template-columns:64px 1fr 22px 1fr;align-items:center;padding:3px 0;
   font-variant-numeric:tabular-nums;
 }
-.hall-compare-card .hc-row b{text-align:right;color:#b8d7f0}
+.hall-compare-card .hc-row b{text-align:right;color:#b8e7f8}
 .hall-compare-card .hc-row i{text-align:center;opacity:.45;font-style:normal}
-.hall-compare-card .hc-row strong{color:#ffcf54}
+.hall-compare-card .hc-row strong{color:var(--holo-amber)}
 
 .dummy-dps-hud{
   position:fixed;top:88px;right:22px;z-index:66;
-  padding:8px 14px;border-radius:10px;
-  background:rgba(7,15,28,.9);border:1px solid rgba(92,236,255,.45);
-  color:#e8f8ff;font-family:var(--font-ui);font-variant-numeric:tabular-nums;
+  padding:8px 14px;border-radius:2px;
+  background:rgba(5,26,52,.86);border:1px solid var(--holo-rim);
+  color:var(--holo-ice);font-family:var(--font-mono);font-variant-numeric:tabular-nums;
   pointer-events:none;text-align:right;
 }
-.dummy-dps-hud span{display:block;font-size:9px;letter-spacing:.14em;color:#5cecff}
+.dummy-dps-hud span{display:block;font-size:9px;letter-spacing:.14em;color:var(--holo-bright)}
 .dummy-dps-hud strong{font-size:14px;color:#fff}
 
 /* Visor Scanline Boot, Heavy Damage Glitch & Red Directional Threat Arcs */
@@ -549,7 +747,7 @@ body.overview #menu #equipArmor kbd{
 }
 .visor-boot-scan{
   position:fixed;inset:0;pointer-events:none;
-  background:linear-gradient(180deg,transparent 0%,rgba(92,236,255,.45) 50%,transparent 100%);
+  background:linear-gradient(180deg,transparent 0%,rgba(92,240,255,.45) 50%,transparent 100%);
   background-size:100% 18%;background-repeat:no-repeat;
 }
 .visor-boot-scan.active{animation:visorScanSweep .42s linear forwards}
@@ -561,80 +759,101 @@ body.overview #menu #equipArmor kbd{
 }
 @keyframes visorGlitchPulse{0%{transform:translateX(-3px)}50%{transform:translateX(3px)}100%{transform:translateX(0)}}
 
-/* Suit Forge — Gameplay Circuit Matrix & Loadouts (Persona 5 Crimson/Ink Styling) */
+/* Suit Forge — Holographic Blue Liquid Glass Circuit Matrix & Loadouts */
 #suitForge{
-  border-radius:0!important;
-  border:2.5px solid var(--p5-white)!important;
-  border-top:6px solid var(--p5-red)!important;
-  background:#0a0a0df8!important;
-  box-shadow:10px 10px 0 #000!important;
+  border-radius:2px!important;
+  border:1.5px solid var(--holo-rim)!important;
+  border-top:5px solid var(--holo-cyan)!important;
+  background:
+    linear-gradient(135deg,rgba(140,248,255,.12),transparent 38%),
+    linear-gradient(155deg,rgba(6,34,68,.88),rgba(3,16,36,.92))!important;
+  backdrop-filter:blur(14px) saturate(145%);
+  -webkit-backdrop-filter:blur(14px) saturate(145%);
+  box-shadow:inset 0 1px 0 rgba(215,252,255,.45),0 0 42px rgba(0,165,255,.32),10px 10px 0 var(--holo-shadow)!important;
   font-family:var(--font-ui)!important;
 }
-.forge-top h2{color:var(--p5-white)!important;text-shadow:2px 2px 0 var(--p5-red)}
+.forge-top h2{
+  font-family:var(--font-display)!important;
+  color:var(--holo-ice)!important;
+  text-shadow:0 0 16px rgba(56,236,255,.65);
+}
 .forge-loadouts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .forge-slot-btn{
-  padding:6px 12px;border-radius:0;border:2px solid rgba(255,255,255,.35);
-  background:#141418;color:#fff;font-size:11px;font-weight:800;cursor:pointer;
-  transform:skewX(-8deg);
+  padding:6px 12px;border-radius:0;border:1.5px solid rgba(92,240,255,.4);
+  background:rgba(6,30,58,.72);color:var(--holo-ice);font-size:11px;font-weight:700;cursor:pointer;
+  transform:skewX(-8deg);letter-spacing:.06em;
 }
-.forge-slot-btn.active{border-color:#fff;background:var(--p5-red);color:#fff;box-shadow:3px 3px 0 #000}
+.forge-slot-btn.active{
+  border-color:var(--holo-bright);
+  background:linear-gradient(138deg,rgba(56,236,255,.72),rgba(0,136,245,.8));
+  color:#021c38;box-shadow:0 0 16px rgba(56,236,255,.45),3px 3px 0 var(--holo-shadow);
+}
 .forge-grid-wrap{position:relative}
 .forge-conduits{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
-.forge-conduits line{stroke:#ff3545;stroke-width:2.5;stroke-dasharray:8 6;animation:conduitFlow 1.2s linear infinite}
-.forge-conduits line.overclock{stroke:#ffd426}
+.forge-conduits line{stroke:#38ecff;stroke-width:2.5;stroke-dasharray:8 6;animation:conduitFlow 1.2s linear infinite}
+.forge-conduits line.overclock{stroke:#ffd26a}
 @keyframes conduitFlow{to{stroke-dashoffset:-28}}
 
 /* Settings Benchmark & Profile Transfer Row */
 .s-util-row{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
 .s-util-row button{
-  flex:1;min-width:130px;padding:8px 10px;border-radius:8px;
-  border:1px solid rgba(92,236,255,.35);background:rgba(92,236,255,.12);
-  color:#e8f8ff;font-size:12px;font-weight:700;cursor:pointer;
+  flex:1;min-width:130px;padding:8px 10px;border-radius:2px;
+  border:1px solid var(--holo-rim);background:rgba(56,236,255,.12);
+  color:var(--holo-ice);font-size:12px;font-weight:700;cursor:pointer;
+  letter-spacing:.05em;
 }
-.s-util-row button:hover{background:rgba(92,236,255,.24)}
+.s-util-row button:hover{
+  background:rgba(56,236,255,.28);border-color:var(--holo-bright);
+  box-shadow:0 0 14px rgba(56,236,255,.32);
+}
 
-/* Invasion Mode Loading Indicator (JetBrains Mono + Persona 5 ink/crimson/white) */
+/* Invasion Mode Loading Indicator (Holographic Blue Liquid Glass) */
 #invasionLoader{
   position:fixed;inset:0;z-index:90;
   display:grid;place-items:center;
-  background:rgba(9,9,11,.82);
+  background:rgba(2,14,32,.78);
+  backdrop-filter:blur(10px) saturate(140%);
+  -webkit-backdrop-filter:blur(10px) saturate(140%);
   pointer-events:auto;
 }
 #invasionLoader[hidden]{display:none!important}
 .inv-load-card{
   display:flex;align-items:center;gap:20px;
   padding:22px 30px;
-  background:var(--p5-ink);
-  border:2.5px solid var(--p5-white);
-  border-left:8px solid var(--p5-red);
-  box-shadow:9px 8px 0 var(--p5-red),14px 13px 0 #000;
+  background:
+    linear-gradient(135deg,rgba(155,248,255,.16),transparent 42%),
+    var(--holo-glass-strong);
+  border:2px solid var(--holo-bright);
+  border-left:8px solid var(--holo-cyan);
+  box-shadow:inset 0 1px 0 rgba(220,254,255,.55),0 0 36px rgba(56,236,255,.42),9px 8px 0 rgba(0,128,235,.58),14px 13px 0 var(--holo-shadow);
   transform:skewX(-10deg) rotate(-1deg);
   font-family:var(--font-ui);
 }
 .inv-load-card>*{transform:skewX(8deg)}
 .inv-spinner{
   position:relative;width:46px;height:46px;flex-shrink:0;
-  border:3.5px solid rgba(255,255,255,.18);
-  border-top-color:var(--p5-red);
-  border-right-color:var(--p5-white);
+  border:3.5px solid rgba(92,240,255,.2);
+  border-top-color:var(--holo-cyan);
+  border-right-color:var(--holo-ice);
   border-radius:50%;
   animation:invSpin .72s linear infinite;
 }
 .inv-spinner span{
   position:absolute;inset:8px;
-  border:2.5px solid rgba(255,255,255,.12);
-  border-bottom-color:var(--p5-gold);
+  border:2.5px solid rgba(92,240,255,.14);
+  border-bottom-color:var(--holo-amber);
   border-radius:50%;
   animation:invSpinRev .54s linear infinite;
 }
 .inv-load-copy{display:flex;flex-direction:column;gap:4px}
 .inv-load-copy strong{
-  font-size:18px;font-weight:800;letter-spacing:.12em;
-  color:var(--p5-white);text-shadow:2px 2px 0 var(--p5-red);
+  font-family:var(--font-display);
+  font-size:17px;font-weight:800;letter-spacing:.12em;
+  color:var(--holo-ice);text-shadow:0 0 14px rgba(56,236,255,.65);
 }
 .inv-load-copy small{
-  font-size:12px;font-weight:600;letter-spacing:.06em;
-  color:#d8dce6;text-transform:uppercase;
+  font-size:12px;font-weight:600;letter-spacing:.08em;
+  color:var(--holo-muted);text-transform:uppercase;
 }
 @keyframes invSpin{to{transform:rotate(360deg)}}
 @keyframes invSpinRev{to{transform:rotate(-360deg)}}

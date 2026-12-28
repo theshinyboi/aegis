@@ -3,10 +3,9 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
 import {buildSkillList} from '../src/skill-wheel.js'
-import {COLOR_GRADE_PRESETS,computeColorGradeParams} from '../src/planar-reflector.js'
-import {PBR_SURFACE_SPECS,sampleProceduralHeight,createPbrTextureSuite} from '../src/pbr-textures.js'
 import {generateArcticPlacements,generateCityIslandPlacements} from '../src/procedural-instancing.js'
 import {arcticTerrainHeight,createWorldExpansion} from '../src/world-expansion.js'
+import {readOptions} from '../src/settings32.js'
 
 const REMOVED_SKILL_IDS=['veronica','visor','arc_power','legion','suit_swap']
 
@@ -29,13 +28,12 @@ test('Skill wheel excludes veronica, visor, arc_power, legion, and suit_swap acr
     for(const banned of REMOVED_SKILL_IDS){
       assert.equal(ids.includes(banned),false,`${cfg.name} should NOT contain ${banned}`)
     }
+    if(cfg.kit.model51){
+      assert.equal(list.length,0,`${cfg.name} should exclude the Skill Wheel and use its on-screen skill tab only`)
+      continue
+    }
     for(const kept of ['forge']){
       assert.equal(ids.includes(kept),true,`${cfg.name} should keep ${kept}`)
-    }
-    if(cfg.kit.model51){
-      for(const m51 of ['m51_missiles','m51_drones','m51_mode','m51_overdrive','m51_ult']){
-        assert.equal(ids.includes(m51),true,`${cfg.name} should include ${m51}`)
-      }
     }
     if(cfg.opts.inPatrol){
       assert.equal(ids.includes('pt_event'),true,`${cfg.name} should include patrol events`)
@@ -43,49 +41,6 @@ test('Skill wheel excludes veronica, visor, arc_power, legion, and suit_swap acr
       assert.equal(ids.includes('pt_event'),false,`${cfg.name} should hide patrol events in Free Flight`)
     }
   }
-})
-
-test('Color grading presets compute valid finite Lift/Gamma/Gain and adapt to Dusk/Arctic/Storm',()=>{
-  for(const id of Object.keys(COLOR_GRADE_PRESETS)){
-    const neutral=computeColorGradeParams(id,{dusk:0,arctic:false,storm:0,rain:0})
-    assert.equal(neutral.id,id)
-    for(const vec of [neutral.lift,neutral.gamma,neutral.gain]){
-      assert.equal(vec.length,3)
-      for(const v of vec)assert.equal(Number.isFinite(v)&&v>0,true)
-    }
-    assert.equal(Number.isFinite(neutral.contrast)&&neutral.contrast>0.5,true)
-    assert.equal(Number.isFinite(neutral.saturation)&&neutral.saturation>=0.75,true)
-
-    const dusk=computeColorGradeParams(id,{dusk:1})
-    assert.equal(dusk.gain[0]>neutral.gain[0],true,`${id} dusk warms highlight red`)
-    assert.equal(dusk.gain[2]<neutral.gain[2],true,`${id} dusk shifts highlight blue down`)
-
-    const arctic=computeColorGradeParams(id,{arctic:true})
-    assert.equal(arctic.lift[2]>neutral.lift[2],true,`${id} arctic cools shadows`)
-
-    const storm=computeColorGradeParams(id,{storm:1,rain:1})
-    assert.equal(storm.contrast<neutral.contrast,true,`${id} storm softens contrast`)
-    assert.equal(storm.saturation<=neutral.saturation,true,`${id} storm desaturates slightly`)
-  }
-})
-
-test('Procedural PBR texture suite specs are complete and sampleProceduralHeight tiles cleanly',()=>{
-  const required=['darkMarble','lightMarble','brushedSteel','walnutWood','concrete','wovenFabric','snow','glacierIce']
-  for(const k of required){
-    assert.ok(PBR_SURFACE_SPECS[k],`Missing PBR spec ${k}`)
-  }
-  for(const kind of ['darkMarble','lightMarble','brushedSteel','walnutWood']){
-    for(let i=0;i<=8;i++){
-      const t=i/8
-      const h=sampleProceduralHeight(kind,t,t)
-      assert.equal(Number.isFinite(h)&&h>=0&&h<=1,true,`${kind} height out of [0,1]: ${h}`)
-    }
-    assert.ok(Math.abs(sampleProceduralHeight(kind,0,0.35)-sampleProceduralHeight(kind,1,0.35))<1e-6,`${kind} tiles seamlessly in U`)
-    assert.ok(Math.abs(sampleProceduralHeight(kind,0.4,0)-sampleProceduralHeight(kind,0.4,1))<1e-6,`${kind} tiles seamlessly in V`)
-  }
-  const suite=createPbrTextureSuite({maxAnisotropy:4})
-  assert.equal(typeof suite.applyToMaterial,'function')
-  assert.equal(typeof suite.dispose,'function')
 })
 
 test('Procedural instancing generators respect clear zones and ground placements',()=>{
@@ -104,34 +59,35 @@ test('Procedural instancing generators respect clear zones and ground placements
   assert.equal(city.buoys.length,22)
   assert.equal(city.solar.length,24)
   assert.equal(city.motes.length,180)
-  // South plaza entrance opening stays unobstructed
   const blockingSouth=city.stanchions.filter(s=>s.z>30&&Math.abs(s.x-52)<12)
   assert.equal(blockingSouth.length,0,'plaza south entrance stays open')
 })
 
-test('World expansion constructs instancing, reflectors, and PBR materials safely in Node',()=>{
+test('World expansion constructs cleanly without planar reflector or PBR texture overhead',()=>{
   const scene=new T.Scene()
   const exp=createWorldExpansion(scene,{})
-  assert.equal(typeof exp.updatePlanarReflectors,'function')
-  assert.equal(typeof scene.userData.updatePlanarReflectors,'function')
+  assert.equal(exp.updatePlanarReflectors,undefined)
+  assert.equal(scene.userData.updatePlanarReflectors,undefined)
   const stats=exp.instancing.stats()
   assert.equal(stats.arcticTrees,240)
   assert.equal(stats.buoys,22)
   assert.equal(stats.solar,24)
   assert.equal(stats.motes,180)
-  const refStats=exp.reflectors()
-  assert.equal(refStats.count,4,'2 plaza pools + 1 penthouse floor + 1 arctic lake')
 })
 
-test('Optics shader source includes dual-tier bloom, volumetric god rays, and Lift/Gamma/Gain color grading',()=>{
-  const src=readFileSync(new URL('../src/optic.js',import.meta.url),'utf8')
-  assert.match(src,/glowWide/)
-  assert.match(src,/streakMat/)
-  assert.match(src,/volumetricOn/)
-  assert.match(src,/sunUv/)
-  assert.match(src,/gradeLift/)
-  assert.match(src,/gradeGamma/)
-  assert.match(src,/gradeGain/)
-  assert.match(src,/gradeVignette/)
-  assert.match(src,/isSoftwareGl/)
+test('Optics and settings revert heavy graphics updates (no wide bloom, volumetric rays, color grading, or supersampling)',()=>{
+  const opticSrc=readFileSync(new URL('../src/optic.js',import.meta.url),'utf8')
+  assert.doesNotMatch(opticSrc,/glowWide/)
+  assert.doesNotMatch(opticSrc,/streakMat/)
+  assert.doesNotMatch(opticSrc,/volumetricOn/)
+  assert.doesNotMatch(opticSrc,/gradeLift/)
+  assert.match(opticSrc,/isSoftwareGl/)
+
+  const opts=readOptions()
+  assert.equal(opts.video.preset,'high')
+  assert.equal(opts.video.resolution,90)
+  assert.equal(opts.video.volumetric,undefined)
+  assert.equal(opts.video.grading,undefined)
+  assert.equal(opts.video.hardwareAccel,undefined)
+  assert.equal(opts.video.unlimitedRam,undefined)
 })

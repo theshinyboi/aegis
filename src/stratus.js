@@ -50,17 +50,17 @@ export function stratus(depth){
     uniform vec3 origin,sunDir;uniform float clock,dusk,storm,rain,mist;
     void main(){
       gl_FragColor=vec4(0.);
-      float z=.07/(1.-.99998333*texture2D(depth,v).r);
-      if(z<21.)return;
+      float z=.2/(1.-.99997826*texture2D(depth,v).r);
+      if(z<24.)return;
       float m=length(dir);
       vec3 ray=dir/m;
       float dy=abs(ray.y)<.0001?.0001:ray.y;
       float lift=28.*(1.-storm)-mist*21.;
       vec2 range=(vec2(61.,165.)+lift-origin.y)/dy;
       float t0=max(15.,min(range.x,range.y));
-      float t1=min(min(820.,z*m),max(range.x,range.y));
+      float t1=min(min(1800.,z*m),max(range.x,range.y));
       if(t1<=t0)return;
-      float stepLen=(t1-t0)/22.;
+      float stepLen=(t1-t0)/16.;
       float offset=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       float t=t0+stepLen*(.19+.62*offset);
       float sun=clamp(dot(ray,sunDir),0.,1.);
@@ -71,7 +71,7 @@ export function stratus(depth){
       shade=mix(shade,vec3(.13,.185,.247),storm);
       shade*=1.-.43*rain;light*=1.-.45*rain;
       vec4 sum=vec4(0.);
-      for(int i=0;i<22;i++){
+      for(int i=0;i<16;i++){
         vec3 p=origin+t*ray;
         vec3 uvw=(p+vec3(clock*2.7,0.,clock*1.1))*vec3(.00166,.0058,.0023);
         float s=texture(clouds,uvw).r;
@@ -81,7 +81,7 @@ export function stratus(depth){
           float noise=texture(clouds,uvw*3.23+vec3(.11,.23,.44)).r;
           float d=smoothstep(.51,.705,.78*s+.22*noise-.135*(1.-layer)+storm*.132);
           if(d>.003){
-            float a=1.-exp(-.047*d*stepLen*layer*smoothstep(16.,81.,t)*(1.-smoothstep(545.,820.,t)));
+            float a=1.-exp(-.047*d*stepLen*layer*smoothstep(16.,81.,t)*(1.-smoothstep(1200.,1800.,t)));
             float illumination=clamp(.64+1.87*(s-texture(clouds,uvw+sunDir*vec3(.092,.162,.083)).r)-.41*d,.05,.97);
             sum.rgb+=(1.-sum.a)*a*mix(shade,light,illumination);
             sum.a+=(1.-sum.a)*a;
@@ -92,13 +92,18 @@ export function stratus(depth){
       }
       gl_FragColor=sum*mix(mix(.463,.68,dusk),.81,storm);
     }`})
-  return {mat,target,setup(camera,time,evening,w,h,climate,level=2){
+  let lastW=0,lastH=0
+  return {mat,target,setup(camera,time,evening,w,h,climate,level=2,qualityScale=1){
     u.storm.value=climate.storm.value
     u.rain.value=climate.rain.value
     u.mist.value=climate.mist.value
     u.sunDir.value.copy(climate.sunDir.value)
-    const width=Math.max(1,Math.min(362*level,Math.round(w*.2*level)))
-    target.setSize(width,Math.max(1,Math.round(h*width/w)))
+    const width=Math.max(1,Math.min(Math.round(320*level*qualityScale),Math.round(w*.18*level*qualityScale)))
+    const height=Math.max(1,Math.round(h*width/w))
+    if(width!==lastW||height!==lastH){
+      lastW=width;lastH=height
+      target.setSize(width,height)
+    }
     u.origin.value.copy(camera.position)
     u.rays.value.copy(camera.matrixWorld).setPosition(0,0,0).multiply(camera.projectionMatrixInverse)
     u.clock.value=climate.clock.value;u.dusk.value=evening

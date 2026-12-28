@@ -12,27 +12,48 @@ export function rubbleScale(restSeconds,seed=0){
 // Shared material detail at three scales, with a cracked, sandblasted face.
 // Built once, CPU mirrors are retained on the four small instanced meshes.
 export function castConcrete(random) {
-  const size=256,pixels=new Uint8Array(size*size*4)
-  const offset=(x,y)=>4*((x&255)+size*(y&255))
-  const coarse=Float32Array.from({length:256},()=>random()*.78+.50)
-  const at=(i,j)=>coarse[(i&15)+(j&15)*16]
+  const size=512,mask=512-1,pixels=new Uint8Array(size*size*4)
+  const offset=(x,y)=>4*(((x|0)&mask)+size*((y|0)&mask))
+  const coarse=Float32Array.from({length:256},()=>random()*.55+.62)
+  const mid=Float32Array.from({length:1024},()=>random()*.32+.84)
+  const atC=(i,j)=>coarse[(i&15)+(j&15)*16]
+  const atM=(i,j)=>mid[(i&31)+(j&31)*32]
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const k=offset(x,y)
-    const i=x>>4,j=y>>4,u=x/16-i,v=y/16-j
-    const a=at(i,j)*(1-u)+at(i+1,j)*u,b=at(i,j+1)*(1-u)+at(i+1,j+1)*u
-    const l=Math.min(255,(a*(1-v)+b*v)*(92+random()*172))
+    const i=x>>5,j=y>>5,u=(x&31)/32,v=(y&31)/32
+    const a=atC(i,j)*(1-u)+atC(i+1,j)*u,b=atC(i,j+1)*(1-u)+atC(i+1,j+1)*u
+    const mi=x>>4,mj=y>>4,mu=(x&15)/16,mv=(y&15)/16
+    const ma=atM(mi,mj)*(1-mu)+atM(mi+1,mj)*mu,mb=atM(mi,mj+1)*(1-mu)+atM(mi+1,mj+1)*mu
+    let val=(a*(1-v)+b*v)*(ma*(1-mv)+mb*mv)*(118+random()*98)
+    // Subtle precast formwork panel joints and bevel edges
+    if((x&127)<2||(y&127)<2)val*=.72
+    else if((x&127)===2||(y&127)===2)val=Math.min(255,val*1.08)
+    // Occasional dark aggregate speckle
+    const r=random()
+    if(r<.025)val*=.58
+    else if(r>.985)val=Math.min(255,val*1.16)
+    const l=Math.max(0,Math.min(255,val))
     pixels[k]=pixels[k+1]=pixels[k+2]=l;pixels[k+3]=255
   }
-  for(let i=0;i<69;i++){
+  // Subtle recessed formwork tie-holes
+  for(let py=64;py<size;py+=128)for(let px=32;px<size;px+=64){
+    for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+      if(dx*dx+dy*dy>5)continue
+      const k=offset(px+dx,py+dy)
+      const f=dx*dx+dy*dy<2?.35:.62
+      pixels[k]*=f;pixels[k+1]*=f;pixels[k+2]*=f
+    }
+  }
+  for(let i=0;i<92;i++){
     let x=random()*size,y=random()*size,theta=random()*6.28
-    const count=8+random()**3*120
+    const count=12+random()**3*190
     for(let j=0;j<count;j++){
-      theta+=random()*.74-.37
+      theta+=random()*.70-.35
       x+=Math.cos(theta);y+=Math.sin(theta)
       const k=offset(x,y),q=offset(x+1,y+1)
       for(let c=0;c<3;c++){
-        pixels[k+c]*=.26
-        pixels[q+c]=Math.min(255,pixels[q+c]+30)
+        pixels[k+c]*=.28
+        pixels[q+c]=Math.min(255,pixels[q+c]+24)
       }
     }
   }

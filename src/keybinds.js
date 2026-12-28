@@ -4,6 +4,7 @@
 export const KEYBIND_STORAGE_KEY='aegis.keybinds.v1'
 
 export const DEFAULT_KEYBINDS={
+  interact:   {label:'Interact / Elevator / Bay',defaultCode:'KeyG',       code:'KeyG',        hint:'G (replaces E conflict)'},
   stepOut:    {label:'Step Out of Armor',      defaultCode:'<',           code:'<',           hint:'US Shift+, or ISO < key'},
   callSuit:   {label:'Call Suit (as Tony)',    defaultCode:'Enter',       code:'Enter',       hint:'Summons suit back'},
   signature:  {label:'Suit Signature Ultimate',defaultCode:'KeyQ',        code:'KeyQ',        hint:'Q (unique per suit)'},
@@ -79,25 +80,25 @@ export function createKeybindManager({storage=globalThis.localStorage,notify,sou
   function render(){
     if(!el)return
     el.innerHTML=`
-      <div style="width:min(560px,92vw);max-height:84vh;overflow:auto;background:linear-gradient(160deg,rgba(8,14,24,.97),rgba(14,20,34,.96));border:1px solid rgba(92,236,255,.38);border-radius:14px;padding:20px 22px;color:#edf6ff;font-family:Type,'JetBrains Mono',monospace;box-shadow:0 24px 64px rgba(0,0,0,.65);">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <div style="width:min(580px,92vw);max-height:84vh;overflow:auto;background:linear-gradient(148deg,rgba(8,36,68,.78),rgba(4,16,34,.84));border:1.5px solid rgba(90,238,255,.72);border-left:6px solid #38ecff;border-radius:4px;padding:20px 24px;color:#ecfbff;font-family:'JetBrains Mono',Type,ui-monospace,monospace;box-shadow:inset 0 1px 0 rgba(190,250,255,.45),0 0 38px rgba(0,170,255,.28),8px 8px 0 rgba(2,18,40,.85);transform:skewX(-2deg);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid rgba(90,238,255,.28);">
           <div>
-            <div style="font-size:11px;letter-spacing:.18em;color:#5cecff;font-weight:700;">CONTROL MAPPING</div>
-            <div style="font-size:21px;font-weight:800;">Customizable Keybinds</div>
+            <div style="font-size:10px;letter-spacing:.22em;color:#5ef2ff;font-weight:700;text-transform:uppercase;">F.R.I.D.A.Y. // Control Mapping</div>
+            <div style="font-size:22px;font-weight:800;font-family:'JetBrains Mono',Display,ui-monospace,monospace;letter-spacing:.06em;text-shadow:0 0 14px rgba(56,236,255,.45);">KEYBINDS</div>
           </div>
           <div style="display:flex;gap:8px;">
-            <button id="kbReset" style="background:rgba(255,190,64,.14);color:#ffd578;border:1px solid rgba(255,190,64,.4);border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:700;">Reset</button>
-            <button id="kbClose" style="background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700;">Close</button>
+            <button id="kbReset" style="background:rgba(255,210,106,.14);color:#ffe08a;border:1px solid rgba(255,210,106,.55);border-radius:2px;padding:6px 12px;cursor:pointer;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">Reset</button>
+            <button id="kbClose" style="background:rgba(56,236,255,.16);color:#ecfbff;border:1px solid rgba(94,242,255,.65);border-radius:2px;padding:6px 14px;cursor:pointer;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">Close</button>
           </div>
         </div>
         <div style="display:grid;gap:8px;">
           ${Object.entries(binds).map(([id,spec])=>`
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-radius:2px;background:linear-gradient(135deg,rgba(56,236,255,.08),rgba(0,112,210,.06));border:1px solid rgba(90,238,255,.26);">
               <div>
-                <div style="font-weight:700;font-size:14px;">${spec.label}</div>
-                <div style="font-size:11px;color:#9cb8d4;">${spec.hint}</div>
+                <div style="font-weight:700;font-size:14px;letter-spacing:.04em;">${spec.label}</div>
+                <div style="font-size:11px;color:#8ccde6;letter-spacing:.04em;">${spec.hint}</div>
               </div>
-              <button data-rebind="${id}" style="min-width:92px;padding:6px 12px;border-radius:8px;border:1px solid ${listeningId===id?'#ffcf54':'rgba(92,236,255,.45)'};background:${listeningId===id?'rgba(255,207,84,.2)':'rgba(92,236,255,.12)'};color:#fff;font-weight:800;cursor:pointer;">
+              <button data-rebind="${id}" style="min-width:96px;padding:7px 12px;border-radius:2px;border:1.5px solid ${listeningId===id?'#ffd26a':'rgba(94,242,255,.72)'};background:${listeningId===id?'rgba(255,210,106,.24)':'rgba(56,236,255,.18)'};color:${listeningId===id?'#fff3c4':'#ecfbff'};font-weight:800;letter-spacing:.08em;cursor:pointer;box-shadow:0 0 12px ${listeningId===id?'rgba(255,210,106,.35)':'rgba(56,236,255,.22)'};">
                 ${listeningId===id?'Press key...':formatKeyLabel(spec.code)}
               </button>
             </div>

@@ -5,7 +5,8 @@ import data from '../models/generated/paving29-data.js'
 // Refresh the near ring on movement or excavation. Never bridge a hole.
 export function paving(scene){
   const layers={},m=new T.Matrix4(),color=new T.Color()
-  const mat=new T.MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.64})
+  const mat=new T.MeshStandardMaterial({name:'Street concrete paving',vertexColors:true,metalness:0,roughness:.92,envMapIntensity:.1})
+  mat.userData.reflectivity=0
   for(const [name,[v,indices,paint]] of Object.entries(data)){
     if(name==="block")continue
     const pos=[],rgb=[]

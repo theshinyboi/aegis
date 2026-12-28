@@ -1,0 +1,46 @@
+{
+  "appId": "com.aegis.flight",
+  "productName": "AEGIS",
+  "copyright": "AEGIS Contributors",
+  "directories": {
+    "output": "release"
+  },
+  "extraMetadata": {
+    "main": "desktop/main.cjs"
+  },
+  "files": [
+    "desktop/**/*",
+    "dist/**/*",
+    "public/**/*",
+    "models/glb/**/*",
+    "models/*.glb",
+    "package.json",
+    "!desktop/build-exe.mjs",
+    "!desktop/README.md"
+  ],
+  "asar": true,
+  "asarUnpack": [
+    "models/**/*.glb"
+  ],
+  "win": {
+    "target": [
+      { "target": "nsis", "arch": ["x64"] },
+      { "target": "portable", "arch": ["x64"] }
+    ],
+    "artifactName": "${productName}-${version}-${arch}.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "shortcutName": "AEGIS"
+  },
+  "mac": {
+    "category": "public.app-category.games",
+    "target": ["dmg"]
+  },
+  "linux": {
+    "category": "Game",
+    "target": ["AppImage"]
+  }
+}

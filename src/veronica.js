@@ -350,6 +350,7 @@ export function createVeronicaSystem(scene,{
   const podGroup=new T.Group()
   podGroup.name='Veronica Orbital Drop-Pod'
   podGroup.visible=false
+  podGroup.userData.noWarmReveal=true
   const podSteel=new T.MeshStandardMaterial({color:0x8f141c,metalness:.88,roughness:.22})
   const podGold=new T.MeshStandardMaterial({color:0xe5b84b,metalness:.92,roughness:.18})
   const flameMat=new T.MeshBasicMaterial({color:0xff7722,transparent:true,opacity:.78,blending:T.AdditiveBlending,depthWrite:false})
@@ -364,12 +365,15 @@ export function createVeronicaSystem(scene,{
   // 2. Detailed Sculpted Hulkbuster Mark 44 Exo-Frame mounted onto hero.root
   const hb=buildHulkbusterRig()
   const hbFrame=hb.root
+  hbFrame.visible=false
+  hbFrame.userData.noWarmReveal=true
   if(hero?.root)hero.root.add(hbFrame)
 
   // 3. Cinematic Mid-Air Suit-Up 6-Piece Convergence FX
   const suitUpGroup=new T.Group()
   suitUpGroup.name='Mid-Air Suit-Up Plates'
   suitUpGroup.visible=false
+  suitUpGroup.userData.noWarmReveal=true
   const plates=[]
   const plateGeo=new T.BoxGeometry(.44,.52,.22)
   const plateOffsets=[
@@ -386,6 +390,7 @@ export function createVeronicaSystem(scene,{
   // Flying Veronica Repair Pod Drone (orbits & beams cyan nanorepair energy mid-fight!)
   const repairDrone=new T.Group()
   repairDrone.visible=false
+  repairDrone.userData.noWarmReveal=true
   const rdBody=new T.Mesh(new T.CylinderGeometry(.42,.36,.52,10),new T.MeshStandardMaterial({color:0xdde6f2,metalness:.84,roughness:.24}))
   const rdRing=new T.Mesh(new T.TorusGeometry(.55,.06,8,18),new T.MeshBasicMaterial({color:0x38e8ff}))
   rdRing.rotation.x=PI*.5
@@ -407,6 +412,7 @@ export function createVeronicaSystem(scene,{
   const partPod=new T.Group()
   partPod.name='Veronica Replacement Part Pod'
   partPod.visible=false
+  partPod.userData.noWarmReveal=true
   const partHull=new T.Mesh(new T.CylinderGeometry(.55,.72,2.1,10),podSteel)
   const partCap=new T.Mesh(new T.ConeGeometry(.55,.75,10),podGold)
   partCap.position.y=1.42

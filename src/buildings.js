@@ -206,8 +206,15 @@ function atlas() {
     rect(0,0,n,n,masonry[s]);
     if(brick) {
       for(let j=0;j<n;j+=3) for(let i=-(j%2)*4;i<n;i+=8) {
-        rect(i,j,7,2,random()>.4?'rgba(60,18,12,.19)':'rgba(240,212,160,.15)');
-        rect(i,j+2,8,1,'rgba(242,224,182,.12)');
+        const tone=random();
+        rect(i,j,7,2,tone>.68?'rgba(52,16,10,.26)':tone>.35?'rgba(242,216,168,.18)':'rgba(84,42,28,.16)');
+        rect(i,j+2,8,1,'rgba(232,216,184,.2)');
+        rect(i+7,j,1,3,'rgba(218,200,170,.16)');
+      }
+      // Subtle soot & rainwater weathering streaks
+      for(let k=0;k<48;k++){
+        const sx=random()*n,sy=random()*n,sh=24+random()*96;
+        rect(sx,sy,1+random()*4,sh,'rgba(26,20,18,'+(0.04+random()*.07)+')');
       }
     }
     for(let j=0;j<n;j+=64) for(let i=0;i<n;i+=64) {
@@ -445,7 +452,64 @@ function architectureMaterial(scene,field) {
         outgoingLight*=.61+.39*smoothstep(0.,33.,faceWorld.y);
         #include <opaque_fragment>`);
   };
-  mat.addEventListener('dispose',()=>tex.dispose());
+  // Dedicated lightweight reflectivity mask shader matching the exact window bay layout:
+  // Concrete, brick, limestone, mullions, sills, roofs, and interiors output R=0.0 (matte).
+  // ONLY actual glass window panes output R>0.0 so SSR never reflects off concrete walls!
+  const maskMat=new THREE.ShaderMaterial({
+    name:'City facade reflectivity mask',
+    fog:false,toneMapped:false,
+    uniforms:{cityWet:scene.userData.climate?.wetness||{value:0}},
+    vertexShader:`
+      attribute vec3 skinUVW;
+      varying vec3 vMaskUvw,vMaskWorld,vMaskDir;
+      void main(){
+        vMaskUvw=skinUVW;
+        vMaskWorld=(modelMatrix*vec4(position,1.0)).xyz;
+        vMaskDir=mat3(modelMatrix)*normal;
+        gl_Position=projectionMatrix*viewMatrix*vec4(vMaskWorld,1.0);
+      }`,
+    fragmentShader:`
+      uniform float cityWet;
+      varying vec3 vMaskUvw,vMaskWorld,vMaskDir;
+      float mEdge(vec2 q){return min(min(q.x,q.y),min(1.-q.x,1.-q.y));}
+      float mBand(float w,float d,float aa){return 1.-smoothstep(w-aa,w+aa,abs(d));}
+      void main(){
+        float z=floor(vMaskUvw.z+.5);
+        // Brushed steel launch rails: moderate metallic sheen
+        if(z==-3.){gl_FragColor=vec4(.42,.34,0.,1.);return;}
+        // Roofs, concrete, masonry walls, signs, interiors, ruins = strictly matte (R=0)
+        if(z<0.||z>6.&&z!=10.&&z!=11.){gl_FragColor=vec4(0.,.96,0.,1.);return;}
+        // Ground-floor retail storefronts
+        if(z==6.||(z>=0.&&z<6.&&vMaskWorld.y<4.&&vMaskUvw.y>-.125)){
+          vec2 p=fract(vMaskUvw.xy*8.);
+          vec2 glass=vec2((p.x-.047)/.906,(p.y-.23)/.714);
+          float pane=smoothstep(-.02,.02,mEdge(glass));
+          float frame=max(mBand(.018,glass.x-.5,.015),mBand(.018,glass.y-.178,.015));
+          float refl=pane*(1.-frame)*.68;
+          gl_FragColor=vec4(refl,mix(.95,.09,pane*(1.-frame)),0.,1.);
+          return;
+        }
+        // Upper office / residential facades: strictly gate to glass pane inside frame
+        if(z>=0.&&z<6.){
+          bool classic=z==1.;
+          bool brick=z==2.||z==5.;
+          bool stoneFrame=z==4.;
+          vec2 side=classic?vec2(.17,.14):brick?vec2(.185,.147):stoneFrame?vec2(.038,.157):vec2(.023,.096);
+          vec2 q=fract(vMaskUvw.xy*vec2(16.,8.));
+          vec2 frame=(q-side)/(1.-2.*side);
+          float inside=smoothstep(-.02,.02,mEdge(frame));
+          float strength=(brick||classic)?.42:stoneFrame?.66:.86;
+          float r=inside*strength;
+          float rough=mix(.95,brick||classic?.16:.06,inside);
+          gl_FragColor=vec4(r,rough,0.,1.);
+          return;
+        }
+        // Dedicated room glass panels
+        gl_FragColor=vec4(.72,.08,0.,1.);
+      }`
+  })
+  mat.userData.reflectMaskMaterial=maskMat
+  mat.addEventListener('dispose',()=>{tex.dispose();maskMat.dispose()});
   return mat;
 }
 
@@ -1227,7 +1291,9 @@ function rubble(scene,traces) {
   const ownsConcrete=!scene.userData.concreteMap;
   const pools=profiles.map((profile,k)=>{
     const maxCount=[340,113,116,384,400][k];
-    const mat=k===3?new THREE.MeshStandardMaterial({roughness:.085,metalness:.78,envMapIntensity:1.75}):new THREE.MeshLambertMaterial();
+    const mat=k===3?new THREE.MeshStandardMaterial({name:'Broken glass shard',roughness:.085,metalness:.78,envMapIntensity:1.75}):new THREE.MeshLambertMaterial({name:'Concrete rubble'});
+    if(k===3)mat.userData.reflectivity=.88
+    else mat.userData.reflectivity=0
     if(k===4){
       mat.vertexColors=true;
       mat.map=scene.userData.concreteMap??(scene.userData.concreteMap=castConcrete(rnd(1128)));

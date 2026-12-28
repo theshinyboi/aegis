@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {beamFactory,coreFlux,wakes} from './fx32.js'
 import {resolveCrosshairBarrageTarget,findSegmentHostileHit} from './rivals.js'
+import {createObjectPool} from './engine-opt.js'
 
 const V=T.Vector3,clamp=T.MathUtils.clamp
 
@@ -111,6 +112,16 @@ export function saveModel51Skin(id,storage=globalThis?.localStorage){
   return valid
 }
 
+export const MODEL51_MODE_SKIN=Object.freeze({
+  assault:'classic',
+  samurai:'samurai_crimson',
+  stealth:'hex_obsidian'
+})
+
+export function getModel51SkinForMode(modeId){
+  return MODEL51_MODE_SKIN[modeId]||MODEL51_MODE_SKIN.assault
+}
+
 export function getModel51Mode(id){
   return MODEL51_MODES[id]||MODEL51_MODES.assault
 }
@@ -152,7 +163,7 @@ function makeChronoviumMaterial(hex,coreMix=.58){
 
 export function createModel51System({
   scene,hero,trace,fx,sound,notify,voice,missiles,
-  damageArea,damageBuilding,getHostiles,onShake,onHeal,onCloakChange
+  damageArea,damageBuilding,getHostiles,onShake,onHeal,onCloakChange,onModeChange
 }){
   let mode='assault'
   let energy=100,idleTime=0
@@ -189,6 +200,21 @@ export function createModel51System({
   const matSamurai=makeChronoviumMaterial(0xffd166,.68)
   const matStealth=makeChronoviumMaterial(0xa68cff,.72)
   const matOverdrive=makeChronoviumMaterial(0x64ffea,.82)
+
+  // Zero-GC Projectile Object Pool (avoids per-shot Mesh allocations & scene add/remove spikes)
+  const boltPoolGroup=new T.Group()
+  boltPoolGroup.name='Model 51 Pooled Projectiles'
+  scene.add(boltPoolGroup)
+  const boltPool=createObjectPool(()=>{
+    const m=new T.Mesh(boltGeo,matAssault)
+    m.visible=false
+    boltPoolGroup.add(m)
+    return {mesh:m,pos:new V(),vel:new V(),kind:'tri',lane:0,life:0,radius:2,dmg:0,colorHex:0x5cf2ff}
+  },{
+    initialSize:24,
+    maxSize:96,
+    reset:item=>{item.mesh.visible=false;item.mesh.rotation.set(0,0,0)}
+  })
 
   // Zero-Point Vortex spinning ring around pilot
   const vortexGroup=new T.Group()
@@ -265,7 +291,7 @@ export function createModel51System({
   }
 
   function clearProjectiles(){
-    while(bolts.length)scene.remove(bolts.pop().mesh)
+    while(bolts.length)boltPool.release(bolts.pop())
     while(singularities.length)scene.remove(singularities.pop().mesh)
     hexBeamMesh.visible=false
     chestFlux.mesh.visible=false
@@ -287,6 +313,7 @@ export function createModel51System({
     vortexTick=0;empCD=0
     cloakTime=0;cloakPose=0;ambushReady=false
     onCloakChange?.(false)
+    onModeChange?.(mode,getModel51SkinForMode(mode))
     clearProjectiles()
   }
 
@@ -334,6 +361,7 @@ export function createModel51System({
       fx?.wave?.(chestPos,3.6)
     }
     sound?.model51?.('morph',mode)
+    onModeChange?.(mode,getModel51SkinForMode(mode))
     notify?.(`MODEL 51   /   ${spec.label} MODE · ${spec.desc}`,1.45)
     return mode
   }
@@ -346,6 +374,7 @@ export function createModel51System({
     if(mode==='stealth'){cloakTime=Math.max(cloakTime,2.0);ambushReady=true;onCloakChange?.(true)}
     else{cloakTime=0;ambushReady=false;onCloakChange?.(false)}
     sound?.model51?.('morph',mode)
+    onModeChange?.(mode,getModel51SkinForMode(mode))
     notify?.(`MODEL 51   /   ${spec.label} MODE`,1.2)
     return mode
   }
@@ -424,19 +453,27 @@ export function createModel51System({
   }
 
   function spawnBolt({origin,directionVec,kind,speed,radius,dmg,colorHex,life=1.8,scale=1,mat=matAssault,geo=boltGeo}){
-    const mesh=new T.Mesh(geo,mat)
+    const slot=boltPool.acquire()
+    const mesh=slot.mesh
+    if(mesh.geometry!==geo)mesh.geometry=geo
+    if(mesh.material!==mat)mesh.material=mat
     mesh.scale.setScalar(scale)
     mesh.position.copy(origin)
+    mesh.rotation.set(0,0,0)
     if(kind==='rail'||kind==='wave'){
-      mesh.lookAt(origin.clone().add(directionVec))
+      tmpV.copy(origin).add(directionVec)
+      mesh.lookAt(tmpV)
     }
-    scene.add(mesh)
-    bolts.push({
-      mesh,kind,lane:wakeSlot++%8,
-      pos:origin.clone(),
-      vel:directionVec.clone().multiplyScalar(speed),
-      life,radius,dmg,colorHex
-    })
+    mesh.visible=true
+    slot.kind=kind
+    slot.lane=wakeSlot++%8
+    slot.pos.copy(origin)
+    slot.vel.copy(directionVec).multiplyScalar(speed)
+    slot.life=life
+    slot.radius=radius
+    slot.dmg=dmg
+    slot.colorHex=colorHex
+    bolts.push(slot)
   }
 
   function firePrimary(pos,eyePos,heading,fireRateMult=1,camPos=null,camDir=null){
@@ -797,7 +834,7 @@ export function createModel51System({
           fx?.flash?.(impact,p.colorHex,p.kind==='rail'?2.1:1.5,.1)
           sound?.combat?.('hit')
         }
-        scene.remove(p.mesh)
+        boltPool.release(p)
         bolts.splice(i,1)
       }else{
         p.pos.copy(nextPos)
@@ -877,7 +914,9 @@ export function createModel51System({
     cycleMode,setMode,
     triggerOverdrive,triggerDrones,triggerMissiles,triggerBeamPulse,triggerUltimate,firePrimary,
     allowsKey:code=>!MODEL51_BLOCKED_KEYS.has(code),
+    poolStats:()=>boltPool.stats(),
     get mode(){return mode},
+    get skinId(){return getModel51SkinForMode(mode)},
     get modeSpec(){return getModel51Mode(mode)},
     get energy(){return Math.ceil(energy)},
     get infiniteEnergy(){return overdriveTime>0},
@@ -898,7 +937,7 @@ export function createModel51System({
     get cloaked(){return cloakTime>0},
     get stealthPose(){return cloakPose},
     stats:()=>({
-      mode,energy:Math.ceil(energy),infiniteEnergy:overdriveTime>0,
+      mode,skinId:getModel51SkinForMode(mode),energy:Math.ceil(energy),infiniteEnergy:overdriveTime>0,
       overdriveTime,overdriveCD,bonusHp,dronesTime,dronesCD,missileCD,
       ultCharge:Math.floor(ultCharge),beamActive,cloaked:cloakTime>0
     })

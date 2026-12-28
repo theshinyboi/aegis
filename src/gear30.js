@@ -238,8 +238,8 @@ export function rig30(id,{head,spine,limbs},{modules,mat,rgb,finish,title}){
         sh.fragmentShader='uniform float stealthCloak;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
           if(stealthCloak>.001){
             float ign=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-            if(ign<stealthCloak*.78)discard;
-            outgoingLight=mix(outgoingLight,vec3(.18,.74,.98),stealthCloak*.55);
+            if(ign<stealthCloak*.93)discard;
+            outgoingLight=mix(outgoingLight*(1.-stealthCloak*.65),vec3(.16,.72,.98)*.42,stealthCloak*.82);
           }
           #include <opaque_fragment>
         `)

@@ -114,7 +114,7 @@ const hardware={
   Rescue:{guard:.07,carry:.91,throttle:5.0,rescueDrones:true,tip:'Mark 49 drone defense armor. Skill Wheel + F deploys 6 escort drones and wide repair barrier.'},
   Stealth:{guard:.14,carry:.42,throttle:5.2,stealthCamo:true,blades:true,tip:'Mark 15 Sneaky. Optical camo drops locks and deals 2.2× ambush hits · stealth blades (Skill Wheel + F).'},
   'Silver Centurion':{gauntlet:1.25,guard:.11,throttle:4.4,centurion:true,blades:true,modularPod:true,rotaryGun:true,autoTurret:true,tip:'Mark 33 heavy munitions. Energizer blades, auto-tracking shoulder gatling, wrist gun & missiles (Skill Wheel + F).'},
-  'Model 51':{guard:.09,throttle:5.3,carry:.35,model51:true,blades:true,highAltitude:true,tip:'Model-Prime Chronovium · [R] Morph Modes (Assault/Samurai/Stealth) · [E] Armor Overdrive · [F] Hex-Swarm / Hex-Drones · [Y] Zero-Point Katana · [Q] Prime Singularity.'},
+  'Model 51':{guard:.09,throttle:5.3,carry:.35,model51:true,blades:true,highAltitude:true,tip:'Model-Prime Chronovium · Screen Skill Tab only · [R] Morph Modes & Armor Skins (Assault/Classic · Samurai · Stealth/Obsidian) · [2] Hex-Drones · [F] Hex-Swarm · [Y] Katana · [E] Overdrive · [Q] Singularity.'},
   'Mark 86':{guard:.085,throttle:5.5,carry:.42,rivals:true,rivalsOnly:true,rivalsEndgameModel:true,highAltitude:true,tip:'Marvel Rivals Endgame Iron Man · LMB Repulsor Blast · RMB Unibeam · Shift Hyper-Velocity · F Micro-Missiles · E Armor Overdrive · Q Maximum Pulse.'}
 }
 export const suits=manifest.map(([title,spec,cruise,boost,damage,charge,jet],i)=>({

@@ -1,5 +1,5 @@
 import {stratus} from './stratus.js'
-import {computeColorGradeParams} from './planar-reflector.js'
+import {computeRayTraceParams,classifyMaterialReflectivity} from './engine-platform.js'
 import * as T from 'three'
 
 function detectSoftwareGl(renderer){
@@ -12,27 +12,133 @@ function detectSoftwareGl(renderer){
   }catch{return false}
 }
 
-// Linear-light lens pass with:
-// - Dual-tier HDR emissive bloom (tight inner halo + wide atmospheric glow + anamorphic flare)
-// - Depth-aware screen-space volumetric crepuscular sun shafts (god rays)
-// - 3-way Lift / Gamma / Gain filmic color grading, vibrance, vignette & speed micro-aberration
+// Linear-light HDR optics & physically gated hybrid Screen-Space Ray Tracing pass:
+// - Lightweight half-res material reflectivity mask (R=reflectivity, G=roughness, B=skip)
+//   so concrete, brick, stone, dry asphalt, plaster, wood, and foliage NEVER reflect.
+// - View-space depth reconstruction & edge-preserving normal estimation
+// - Screen-Space Ray-Traced Reflections (SSR) with binary refinement exclusively on shiny surfaces
+// - Ray-Traced Local Global Illumination (RTGI color bounce) & crevice occlusion
+// - 1/4-res HDR emissive bloom (intensity-tunable)
+// - Depth-aware stratus clouds, atmospheric haze & ACES Filmic tone mapping
+// - Contrast Adaptive Sharpening (CAS) for 4K / supersampled clarity
+// Automatically skips ray-tracing & mask passes on software WebGL (SwiftShader).
 export function optics(renderer){
  const isSoftwareGl=detectSoftwareGl(renderer)
- const main=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:isSoftwareGl?0:4})
+ const main=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:isSoftwareGl?0:2})
  main.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType)
+ const reflectMask=new T.WebGLRenderTarget(1,1,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:true})
  const glow=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
  const ping=glow.clone()
- const glowWide=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
- const pingWide=glowWide.clone()
- const streak=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
  const full=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const quad=new T.Mesh(new T.PlaneGeometry(2,2))
  quad.frustumCulled=false;full.add(quad)
  const texel=new T.Vector2(),copy=new T.Vector2()
- const _sunWorld=new T.Vector3(),_sunProj=new T.Vector3(),_camFwd=new T.Vector3()
  const vert='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}'
 
- // Soft-knee HDR extraction targeting true emissives without washing out snow or sunlit concrete
+ const maskMatCache=new Map()
+ const blackClear=new T.Color(0x000000)
+ const defaultMatteMask=new T.MeshBasicMaterial({color:new T.Color(0,0.96,0),fog:false,toneMapped:false})
+ const skipMask=new T.MeshBasicMaterial({color:new T.Color(0,1,1),fog:false,toneMapped:false,depthWrite:false})
+ function getMaskMaterial(mat){
+   if(!mat)return defaultMatteMask
+   if(mat.userData?.reflectMaskMaterial)return mat.userData.reflectMaskMaterial
+   let cached=maskMatCache.get(mat.uuid)
+   if(cached)return cached
+   const cls=classifyMaterialReflectivity(mat)
+   if(cls.skip){
+     cached=skipMask
+   }else{
+     cached=new T.MeshBasicMaterial({
+       color:new T.Color(cls.reflectivity,cls.roughness,0),
+       side:mat.side??T.FrontSide,
+       fog:false,
+       toneMapped:false
+     })
+     // Ensure alpha-tested foliage cards never write false reflection blocks
+     if(mat.alphaTest>0&&mat.map){
+       cached.map=mat.map
+       cached.alphaTest=mat.alphaTest
+       cached.color.setRGB(0,0.98,0)
+     }
+   }
+   maskMatCache.set(mat.uuid,cached)
+   return cached
+ }
+ const maskMeshes=[]
+ const savedObjs=[],savedMats=[],savedVis=[]
+ let maskScanFrame=0,maskChildCount=-1
+ function collectMaskMeshes(scene){
+   maskMeshes.length=0
+   scene.traverse(obj=>{
+     if(!obj.isMesh||!obj.material)return
+     maskMeshes.push(obj)
+   })
+   maskChildCount=scene.children.length
+ }
+ function renderReflectMask(scene,camera){
+   if(scene.children.length!==maskChildCount||++maskScanFrame>=45){
+     maskScanFrame=0
+     collectMaskMeshes(scene)
+   }
+   let savedCount=0
+   const prevFog=scene.fog
+   const prevBg=scene.background
+   const prevShadows=renderer.shadowMap.enabled
+   const prevTarget=renderer.getRenderTarget()
+   const prevAutoClear=renderer.autoClear
+   const camPos=camera.position
+   const maxDistSq=760*760
+   try{
+     for(let i=0;i<maskMeshes.length;i++){
+       const obj=maskMeshes[i]
+       if(!obj.visible||!obj.material||!obj.parent)continue
+       // Skip distant single-mesh objects well past SSR cutoff (680m)
+       if(!obj.isInstancedMesh&&obj.frustumCulled!==false){
+         const m=obj.matrixWorld.elements
+         const dx=m[12]-camPos.x,dy=m[13]-camPos.y,dz=m[14]-camPos.z
+         const r=obj.geometry?.boundingSphere?.radius
+         if(r!==undefined&&r<120&&dx*dx+dy*dy+dz*dz>maxDistSq+r*r)continue
+       }
+       const origMat=obj.material
+       if(Array.isArray(origMat)){
+         savedObjs[savedCount]=obj;savedMats[savedCount]=origMat;savedVis[savedCount]=false;savedCount++
+         const arr=obj.userData._maskArr||(obj.userData._maskArr=new Array(origMat.length))
+         arr.length=origMat.length
+         for(let k=0;k<origMat.length;k++)arr[k]=getMaskMaterial(origMat[k])
+         obj.material=arr
+       }else{
+         const mm=getMaskMaterial(origMat)
+         if(mm===skipMask&&(origMat.userData?.isSkybox||(origMat.transparent&&origMat.blending===T.AdditiveBlending))){
+           savedObjs[savedCount]=obj;savedMats[savedCount]=origMat;savedVis[savedCount]=true;savedCount++
+           obj.visible=false
+           continue
+         }
+         savedObjs[savedCount]=obj;savedMats[savedCount]=origMat;savedVis[savedCount]=false;savedCount++
+         obj.material=mm
+       }
+     }
+     scene.fog=null
+     scene.background=blackClear
+     renderer.shadowMap.enabled=false
+     renderer.autoClear=true
+     renderer.setRenderTarget(reflectMask)
+     renderer.clear(true,true,false)
+     renderer.render(scene,camera)
+   }finally{
+     for(let i=0;i<savedCount;i++){
+       const o=savedObjs[i]
+       o.material=savedMats[i]
+       if(savedVis[i])o.visible=true
+       savedObjs[i]=null;savedMats[i]=null
+     }
+     scene.fog=prevFog
+     scene.background=prevBg
+     renderer.shadowMap.enabled=prevShadows
+     renderer.autoClear=prevAutoClear
+     renderer.setRenderTarget(prevTarget)
+   }
+ }
+
  const bright=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{src:{value:main.texture},pixel:{value:texel}},
    vertexShader:vert,fragmentShader:`varying vec2 v; uniform sampler2D src;uniform vec2 pixel;
     void main(){vec3 c=vec3(0.);
@@ -43,7 +149,6 @@ export function optics(renderer){
         c+=min(l,vec3(10.))*knee;}
       gl_FragColor=vec4(c*.25,1.);}`})
 
- // Separable Gaussian blur pass (shared across tight & wide bloom tiers)
  const blur=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{src:{value:glow.texture},stepSize:{value:copy}},vertexShader:vert,
  fragmentShader:`varying vec2 v; uniform sampler2D src;uniform vec2 stepSize;
  void main(){vec3 col=texture2D(src,v).rgb*.22;
@@ -52,182 +157,245 @@ export function optics(renderer){
    col+=(texture2D(src,v+stepSize*5.25).rgb+texture2D(src,v-stepSize*5.25).rgb)*.039;
    gl_FragColor=vec4(col,1.);}`})
 
- // Subtle horizontal anamorphic streak flare strictly on ultra-hot HDR peaks (arc reactor, sun, repulsors)
- const streakMat=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{src:{value:glowWide.texture},stepSize:{value:copy}},vertexShader:vert,
- fragmentShader:`varying vec2 v; uniform sampler2D src;uniform vec2 stepSize;
- void main(){
-   vec3 col=vec3(0.);
-   float wsum=0.;
-   for(int i=-6;i<=6;i++){
-     float fi=float(i);
-     float w=exp(-fi*fi*0.09);
-     vec3 s=texture2D(src,v+vec2(fi*stepSize.x*2.4,0.)).rgb;
-     float peak=smoothstep(1.35,3.2,max(s.r,max(s.g,s.b)));
-     col+=s*peak*w;
-     wsum+=w;
-   }
-   gl_FragColor=vec4(col/max(0.001,wsum)*vec3(0.85,1.05,1.28),1.);}`})
-
  const air=stratus(main.depthTexture)
  const lens=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{
    contactOn:{value:true},
    bloomOn:{value:true},
    cloudsOn:{value:true},
-   volumetricOn:{value:!isSoftwareGl},
    cloudTime:{value:0},
    sunDir:{value:new T.Vector3()},
-   sunUv:{value:new T.Vector2(0.5,0.65)},
-   sunVis:{value:0},
    rays:{value:new T.Matrix4()},
+   projMat:{value:new T.Matrix4()},
+   projInv:{value:new T.Matrix4()},
    origin:{value:new T.Vector3()},
    hazeColor:{value:new T.Color()},
    atmos:{value:new T.Vector3()},
    adapt:{value:0},
    mist:{value:air.target.texture},
+   reflectMask:{value:reflectMask.texture},
    weather:{value:0},
-   arctic:{value:0},
    src:{value:main.texture},
    lights:{value:glow.texture},
-   lightsWide:{value:glowWide.texture},
-   flareTex:{value:streak.texture},
    depth:{value:main.depthTexture},
    pixel:{value:texel},
    speedLines:{value:0},
-   // Color Grading uniforms (3-way Lift/Gamma/Gain + S-curve + vibrance + vignette + aberration)
-   gradeLift:{value:new T.Vector3(0.96,0.99,1.05)},
-   gradeGamma:{value:new T.Vector3(1.0,1.0,1.01)},
-   gradeGain:{value:new T.Vector3(1.06,1.01,0.95)},
-   gradeContrast:{value:1.09},
-   gradeSat:{value:1.10},
-   gradeVib:{value:0.18},
-   gradeVignette:{value:0.22},
-   gradeAber:{value:0.0007}
+   // Hybrid Ray Tracing uniforms (material-gated SSR + RTGI + RT contact)
+   rtEnabled:{value:false},
+   rtSsrSteps:{value:0},
+   rtRefineSteps:{value:0},
+   rtGiRays:{value:0},
+   rtStrength:{value:0},
+   rtGiStrength:{value:0},
+   rtMaxDist:{value:0},
+   sharpenAmt:{value:0}
  },vertexShader:vert,
- fragmentShader:`varying vec2 v;uniform sampler2D src,depth,lights,lightsWide,flareTex,mist;
- uniform float weather,adapt,speedLines,cloudTime,sunVis,arctic;
- uniform bool contactOn,bloomOn,cloudsOn,volumetricOn;
- uniform vec2 pixel,sunUv;
- uniform mat4 rays;uniform vec3 origin,atmos,hazeColor,sunDir;
- uniform vec3 gradeLift,gradeGamma,gradeGain;
- uniform float gradeContrast,gradeSat,gradeVib,gradeVignette,gradeAber;
- float zAt(vec2 uv){float z=texture2D(depth,clamp(uv,0.001,0.999)).r;return .07/(1.-.99998333*z);}
+ fragmentShader:`varying vec2 v;uniform sampler2D src,depth,lights,mist,reflectMask;
+ uniform float weather,adapt,speedLines,cloudTime,sharpenAmt;
+ uniform bool contactOn,bloomOn,cloudsOn,rtEnabled;
+ uniform int rtSsrSteps,rtRefineSteps,rtGiRays;
+ uniform float rtStrength,rtGiStrength,rtMaxDist;
+ uniform vec2 pixel;
+ uniform mat4 rays,projMat,projInv;uniform vec3 origin,atmos,hazeColor,sunDir;
+
+ // Exact depth linearization for camera near=0.2, far=9200
+ float zAt(vec2 uv){float z=texture2D(depth,clamp(uv,0.001,0.999)).r;return .2/(1.-.99997826*z);}
  float occ(float z,float s,float range){float h=(z-s)/range;return smoothstep(.015,.14,h)*(1.-smoothstep(.32,1.,h));}
+
+ vec3 viewPos(vec2 uv){
+   float d=texture2D(depth,clamp(uv,0.001,0.999)).r;
+   vec4 ndc=vec4(uv*2.-1.,d*2.-1.,1.);
+   vec4 vp=projInv*ndc;
+   return vp.xyz/max(.0001,vp.w);
+ }
+
+ vec2 projectToUv(vec3 vp){
+   vec4 clip=projMat*vec4(vp,1.);
+   return (clip.xy/max(.0001,clip.w))*.5+.5;
+ }
+
+ vec3 viewNormal(vec2 uv,vec3 P){
+   vec3 px1=viewPos(uv+vec2(pixel.x,0.));
+   vec3 px2=viewPos(uv-vec2(pixel.x,0.));
+   vec3 py1=viewPos(uv+vec2(0.,pixel.y));
+   vec3 py2=viewPos(uv-vec2(0.,pixel.y));
+   vec3 dx=abs(px1.z-P.z)<abs(P.z-px2.z)?(px1-P):(P-px2);
+   vec3 dy=abs(py1.z-P.z)<abs(P.z-py2.z)?(py1-P):(P-py2);
+   vec3 n=cross(dx,dy);
+   float l2=dot(n,n);
+   return l2>1e-10?n*inversesqrt(l2):vec3(0.,0.,1.);
+ }
+
  void main(){
-   // Speed-linked micro chromatic aberration around screen edges
-   vec2 q=v-.5;
-   float r2=dot(q,q);
-   float aber=(gradeAber+speedLines*0.0042)*smoothstep(0.06,0.45,r2);
-   vec3 c;
-   if(aber>0.00005){
-     vec2 off=q*aber;
-     c=vec3(texture2D(src,v+off).r,texture2D(src,v).g,texture2D(src,v-off).b);
-   }else{
-     c=texture2D(src,v).rgb;
+   vec3 c=texture2D(src,v).rgb;
+   float z=zAt(v);
+   float noiseJit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+   float angle=6.2831853*noiseJit;
+
+   // Material-gated Hybrid Screen-Space Ray Tracing:
+   // reflectMask.r = physical reflectivity (0 for concrete/brick/stone/dry asphalt/foliage)
+   // reflectMask.g = surface roughness (0=mirror glass, 1=matte concrete)
+   // reflectMask.b = skip flag (1 for sky/water/additive FX)
+   if(rtEnabled&&z<680.){
+     vec3 P=viewPos(v);
+     vec3 N=viewNormal(v,P);
+     vec3 V=normalize(-P);
+     float ndotv=clamp(dot(N,V),0.,1.);
+     vec3 rMask=texture2D(reflectMask,v).rgb;
+     float matRefl=rMask.r;
+     float matRough=rMask.g;
+     float matSkip=rMask.b;
+
+     // 1. Ray-Traced Screen-Space Reflections ONLY on genuinely reflective surfaces
+     //    (glass, chrome, car enamel, steel, armor — dry concrete & stone are skipped!)
+     if(matRefl>0.06&&matRough<0.56&&matSkip<0.5&&rtSsrSteps>0){
+       vec3 R=normalize(reflect(-V,N));
+       if(R.z<0.72){
+         float baseStep=max(0.35,rtMaxDist/float(rtSsrSteps))*0.42;
+         float tPrev=0.08;
+         float t=tPrev+baseStep*(0.5+0.5*noiseJit);
+         bool hit=false;
+         vec2 hitUv=vec2(0.);
+         for(int i=0;i<42;i++){
+           if(i>=rtSsrSteps||t>rtMaxDist)break;
+           vec3 sampleP=P+R*t;
+           if(sampleP.z> -0.22)break;
+           vec2 uvS=projectToUv(sampleP);
+           if(uvS.x<0.002||uvS.x>0.998||uvS.y<0.002||uvS.y>0.998)break;
+           vec3 sceneP=viewPos(uvS);
+           float dz=sceneP.z-sampleP.z;
+           float thick=max(0.85,t*0.11+0.45);
+           if(dz>0.04&&dz<thick&&sceneP.z>-3400.){
+             float lo=tPrev,hi=t;
+             for(int r=0;r<5;r++){
+               if(r>=rtRefineSteps)break;
+               float mid=0.5*(lo+hi);
+               vec3 mp=P+R*mid;
+               vec2 muv=projectToUv(mp);
+               if(muv.x>0.001&&muv.x<0.999&&muv.y>0.001&&muv.y<0.999){
+                 float mdz=viewPos(muv).z-mp.z;
+                 if(mdz>0.){hi=mid;hitUv=muv;}else{lo=mid;}
+               }
+             }
+             if(hitUv.x==0.)hitUv=uvS;
+             hit=true;
+             break;
+           }
+           tPrev=t;
+           t+=baseStep*(1.0+float(i)*0.09);
+         }
+         if(hit){
+           vec2 edge=smoothstep(vec2(0.),vec2(0.085),min(hitUv,1.-hitUv));
+           float edgeMask=edge.x*edge.y;
+           float distFade=1.-smoothstep(rtMaxDist*0.55,rtMaxDist,t);
+           float roughGate=smoothstep(0.56,0.06,matRough);
+           float fresnel=mix(0.14,0.95,pow(1.-ndotv,3.4));
+           vec3 reflCol=min(texture2D(src,hitUv).rgb,vec3(6.));
+           float reflWeight=rtStrength*matRefl*roughGate*fresnel*edgeMask*distFade*(1.-smoothstep(420.,680.,z));
+           c=mix(c,reflCol,clamp(reflWeight,0.,0.78));
+         }
+       }
+     }
+
+     // 2. Ray-Traced Local Global Illumination (diffuse color bounce + crevice AO)
+     if(rtGiRays>0&&z<190.&&matSkip<0.5){
+       vec3 giAccum=vec3(0.);
+       float aoAccum=0.;
+       float rad=clamp(0.026+1.8/max(z,1.2),0.008,0.068);
+       float ang=noiseJit*6.283185;
+       for(int i=0;i<8;i++){
+         if(i>=rtGiRays)break;
+         ang+=2.399963;
+         float scaleR=(0.32+0.68*(float(i)+0.5)/float(rtGiRays))*rad;
+         vec2 dir2=vec2(cos(ang),sin(ang))*vec2(1.,pixel.y/pixel.x);
+         vec2 suv=clamp(v+dir2*scaleR,0.002,0.998);
+         vec3 sP=viewPos(suv);
+         vec3 diff=sP-P;
+         float dLen=length(diff);
+         if(dLen>0.05&&dLen<14.0){
+           vec3 dirV=diff/dLen;
+           float cosT=max(0.,dot(N,dirV));
+           float fall=1./(1.+dLen*dLen*0.32);
+           aoAccum+=cosT*fall*smoothstep(0.08,0.55,dLen);
+           vec3 sCol=min(texture2D(src,suv).rgb,vec3(4.0));
+           giAccum+=sCol*cosT*fall;
+         }
+       }
+       float invR=1./float(rtGiRays);
+       float rtAo=clamp(1.-aoAccum*invR*1.15,0.46,1.0);
+       c*=mix(1.0,rtAo,0.72*rtGiStrength);
+       c+=giAccum*invR*(0.42*rtGiStrength)*(1.-smoothstep(90.,190.,z));
+     }
    }
-   float z=zAt(v),angle=6.28*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-   if(contactOn&&z<160.){
+
+   if(contactOn&&z<85.){
      float occlusion=0.;
      float rng=min(2.4,.15+z*.055);
-     float reach=clamp(.65*rng/max(z,.65),.002,.058);
-     for(int i=0;i<6;i++){
+     float reach=clamp(.65*rng/max(z,.65),.002,.052);
+     for(int i=0;i<4;i++){
        angle+=2.39996;
-       vec2 dis=vec2(sin(angle)*pixel.x/pixel.y,cos(angle))*reach*(.104+.148*float(i));
+       vec2 dis=vec2(sin(angle)*pixel.x/pixel.y,cos(angle))*reach*(.14+.21*float(i));
        float p=zAt(v+dis),q2=zAt(v-dis);
        float diff=abs((p+q2)-2.*z);
        occlusion+=(occ(z,p,rng)+occ(z,q2,rng))*smoothstep(.013,.18,diff/rng);
      }
-     c*=max(.52,1.-occlusion*.135);
+     c*=max(.54,1.-occlusion*.185);
    }
-   if(weather>=0.&&z>16.){
-     vec4 fog=cloudsOn?texture2D(mist,v)*smoothstep(16.,65.,z):vec4(0.);
+   if(weather>=0.&&z>24.){
+     vec4 fog=cloudsOn?texture2D(mist,v)*smoothstep(24.,96.,z)*(1.-smoothstep(2800.,6200.,z)):vec4(0.);
      c=c*(1.-fog.a)+fog.rgb;
-     float f=weather*smoothstep(42.,590.,z)*(1.-smoothstep(850.,1320.,z));
+     float f=weather*smoothstep(42.,1200.,z)*(1.-smoothstep(1800.,3200.,z));
      c=mix(c,c*vec3(1.13,.91,.94)+vec3(.041,.017,.024),f*.69);
-     if(cloudsOn&&atmos.x>.018&&atmos.x<.992&&z<740.){
+     if(cloudsOn&&atmos.x>.018&&atmos.x<.992&&z<1500.){
        vec3 surface=origin+z*(rays*vec4(v*2.-1.,1.,1.)).xyz;
        vec2 p=surface.xz+sunDir.xz*max(0.,260.-surface.y)/max(.15,sunDir.y);
        p+=cloudTime*vec2(2.7,1.1);
        float field=sin(p.x*.028+p.y*.014)*.38+sin(p.y*.041-p.x*.012)*.31+sin(p.x*.069+p.y*.008)*.18;
        float w=smoothstep(-.26,.32,field)*(.94-abs(atmos.x-.52)*1.78);
-       c*=1.-w*.24*(1.-smoothstep(335.,740.,z))*(1.-smoothstep(205.,267.,surface.y));
+       c*=1.-w*.24*(1.-smoothstep(680.,1500.,z))*(1.-smoothstep(205.,267.,surface.y));
      }
-     if(atmos.z>.004){
+     if(atmos.z>.004&&z<7500.){
        vec3 ray=(rays*vec4(v*2.-1.,1.,1.)).xyz;
-       float span=min(960.,z);
+       float span=min(2400.,z);
        float from=clamp(1.16-origin.y*.009,0.,1.);
        float to=clamp(1.16-(origin.y+ray.y*span)*.009,0.,1.);
-       float opticalDepth=span*.0041*atmos.z*(from+to)*.5;
-       c=mix(c,hazeColor*.93,.84*(1.-exp(-opticalDepth)));
+       float opticalDepth=span*.0026*atmos.z*(from+to)*.5;
+       c=mix(c,hazeColor*.93,.82*(1.-exp(-opticalDepth)));
      }
    }
-   // Depth-aware Screen-Space Volumetric Crepuscular Sun Shafts (God Rays)
-   if(volumetricOn&&sunVis>0.01&&weather>=0.){
-     vec2 delta=(sunUv-v);
-     float distSun=length(delta);
-     vec2 stepUv=delta*(0.88/12.0);
-     float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
-     vec2 sampleUv=v+stepUv*jitter;
-     float raysAccum=0.;
-     float decay=1.0;
-     for(int i=0;i<12;i++){
-       float sz=zAt(sampleUv);
-       float skyMask=smoothstep(180.,420.,sz);
-       raysAccum+=skyMask*decay;
-       decay*=0.89;
-       sampleUv+=stepUv;
-     }
-     raysAccum/=12.0;
-     // Mie forward-scatter lobe attenuated by overcast storm/rain
-     float mie=exp(-distSun*2.35)*(0.45+0.55*smoothstep(0.0,0.4,sunVis));
-     float weatherMute=(1.0-0.78*atmos.x)*(1.0-0.55*atmos.y);
-     vec3 rayCol=mix(vec3(1.0,0.92,0.78),vec3(1.0,0.58,0.34),weather);
-     rayCol=mix(rayCol,vec3(0.76,0.95,1.08),arctic);
-     c+=rayCol*raysAccum*mie*sunVis*weatherMute*(0.24+0.12*weather+0.08*arctic);
-   }
-   // Adaptation daylight bloom on leaving indoor shadow
    float farGate=adapt*smoothstep(8.,34.,z);
    float radiance=dot(c,vec3(.2126,.7152,.0722));
    c*=1.+farGate*(1.9+2.35*smoothstep(.04,.5,radiance));
    c+=vec3(1.,.72,.44)*(.083*farGate+.055*adapt)*smoothstep(.15,.83,v.y);
-   // Dual-tier HDR emissive bloom + subtle horizontal anamorphic streak flare
    if(bloomOn){
-     vec3 tightBloom=texture2D(lights,v).rgb;
-     vec3 wideBloom=texture2D(lightsWide,v).rgb;
-     vec3 anamorphic=texture2D(flareTex,v).rgb;
-     c+=tightBloom*(.26+.28*adapt)+wideBloom*(.16+.18*adapt)+anamorphic*.12;
+     c+=texture2D(lights,v).rgb*(.26+.28*adapt);
    }
-   // 3-Way Filmic Color Grading (Lift / Gamma / Gain + S-Curve Contrast + Selective Vibrance)
    float lum=dot(c,vec3(.2126,.7152,.0722));
-   vec3 cool=vec3(.88,.96,1.12)*gradeLift;
-   vec3 warm=vec3(1.11,1.025,.929)*gradeGain;
-   c*=mix(cool,warm,smoothstep(.044,.69,lum));
-   c=pow(max(c,vec3(0.0001)),vec3(1.0)/max(gradeGamma,vec3(0.2)));
-   // Filmic S-curve contrast in linear space around mid-grey pivot (0.18)
-   c=0.18*pow(max(c/0.18,vec3(0.0)),vec3(gradeContrast));
-   // Selective vibrance lifts muted midtones without clipping cyan arc cores or crimson armor
-   float satMax=max(c.r,max(c.g,c.b));
-   float satMin=min(c.r,min(c.g,c.b));
-   float satAmt=satMax-satMin;
-   float lum2=dot(c,vec3(.2126,.7152,.0722));
-   float vibWeight=gradeSat+gradeVib*(1.0-clamp(satAmt*1.6,0.0,1.0));
-   c=mix(vec3(lum2),c,vibWeight);
+   c*=mix(vec3(.92,.97,1.06),vec3(1.06,1.01,.95),smoothstep(.05,.68,lum));
    if(weather>=0.){
-     float shade=1.-smoothstep(.056,.443,lum2);
+     float shade=1.-smoothstep(.056,.443,lum);
      float grey=dot(c,vec3(.2126,.7152,.0722));
      c=mix(c,vec3(grey),.043+.122*atmos.x+.052*atmos.y);
      c*=mix(vec3(1.,1.005,1.028),vec3(.88,.996,1.073),atmos.y);
      c*=mix(vec3(1.),vec3(1.041,.991,.948),weather*(1.-atmos.x));
      c+=shade*vec3(.002,.003,.004);
    }
-   // Soft radial vignette (anchors heroic framing without crushing UI corners)
-   float vig=1.0-gradeVignette*smoothstep(0.18,0.78,r2);
-   c*=vig;
-
+   // Contrast Adaptive Sharpening (CAS) in linear space prior to tone mapping
+   if(sharpenAmt>0.01){
+     vec3 nL=texture2D(src,v+vec2(-pixel.x,0.)).rgb;
+     vec3 nR=texture2D(src,v+vec2(pixel.x,0.)).rgb;
+     vec3 nU=texture2D(src,v+vec2(0.,pixel.y)).rgb;
+     vec3 nD=texture2D(src,v+vec2(0.,-pixel.y)).rgb;
+     vec3 minN=min(min(nL,nR),min(nU,nD));
+     vec3 maxN=max(max(nL,nR),max(nU,nD));
+     vec3 amp=clamp(min(minN,2.-maxN)/max(maxN,vec3(.001)),0.,1.);
+     vec3 avg=(nL+nR+nU+nD)*0.25;
+     c=max(vec3(0.),c+(c-avg)*amp*sharpenAmt*0.58);
+   }
    gl_FragColor=vec4(max(c,.0),1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
-   // Reuse the full-screen colour pass for boost speed lines.
    if(speedLines>.005){
+     vec2 q=v-.5;
      float fade=smoothstep(.46,.74,length(q));
      if(fade>0.){
        float a=fract(atan(q.x*pixel.y/pixel.x,q.y)*5.729578);
@@ -238,47 +406,62 @@ export function optics(renderer){
    }
    gl_FragColor.rgb+=.0105*(fract(412.219*sin(dot(gl_FragCoord.xy,vec2(71.3,124.1))))-.5);
  }`})
- let w=0,h=0
- let clouds=2
- let gradePreset='cinematic'
- let volumetricPref=true
- function configure(v){
+ let w=0,h=0,maskDiv=2
+ let clouds=2,cloudFrame=0,lastCloudTime=-1
+ const lastCloudPos=new T.Vector3(1e6,0,0),lastCloudQuat=new T.Quaternion()
+ const frameInfo={calls:0,triangles:0,points:0,lines:0,frame:0}
+ function configure(v,{isDesktop=false}={}){
   const u=lens.uniforms
-  u.bloomOn.value=v.bloom;u.contactOn.value=v.occlusion
-  volumetricPref=v.volumetric!==false
-  u.volumetricOn.value=volumetricPref&&!isSoftwareGl
-  gradePreset=v.grading||'cinematic'
-  clouds=v.clouds;u.cloudsOn.value=clouds>0
-  const samples=isSoftwareGl?0:Math.min(renderer.capabilities.maxSamples,v.aa)
+  u.bloomOn.value=!!v.bloom
+  u.contactOn.value=!!v.occlusion
+  clouds=v.clouds??2;u.cloudsOn.value=clouds>0
+  maskDiv=isDesktop?2:2.5
+  const rt=computeRayTraceParams(v.rayTracing??0,{isSoftwareGl,isDesktop})
+  u.rtEnabled.value=rt.enabled
+  u.rtSsrSteps.value=rt.ssrSteps
+  u.rtRefineSteps.value=rt.refineSteps
+  u.rtGiRays.value=rt.giRays
+  u.rtStrength.value=rt.strength
+  u.rtGiStrength.value=rt.giStrength
+  u.rtMaxDist.value=rt.maxDist
+  u.sharpenAmt.value=isSoftwareGl?0:Math.max(0,Math.min(1,Number(v.sharpen)||0))
+  const maxAa=isSoftwareGl?0:Math.min(renderer.capabilities.maxSamples||4,8)
+  const samples=Math.max(0,Math.min(maxAa,Number(v.aa)||0))
   if(main.samples!==samples){
    main.dispose()
    main.samples=samples
   }
+  w=0;h=0
  }
  function pass(mat,target){
   quad.material=mat;renderer.setRenderTarget(target);renderer.render(full,eye)
  }
- function render(scene,camera,strength=0,sway=0,weather=-1,time=0,arctic=false){
+ function render(scene,camera,strength=0,sway=0,weather=-1,time=0){
   const next=renderer.domElement
   if(w!==next.width||h!==next.height){
    w=next.width;h=next.height
    main.setSize(w,h)
+   reflectMask.setSize(Math.max(1,Math.ceil(w/maskDiv)),Math.max(1,Math.ceil(h/maskDiv)))
    glow.setSize(Math.max(1,Math.ceil(w/4)),Math.max(1,Math.ceil(h/4)))
    ping.setSize(glow.width,glow.height)
-   glowWide.setSize(Math.max(1,Math.ceil(w/8)),Math.max(1,Math.ceil(h/8)))
-   pingWide.setSize(glowWide.width,glowWide.height)
-   streak.setSize(glowWide.width,glowWide.height)
    texel.set(1/w,1/h)
+   lastCloudTime=-1
   }
   const u=lens.uniforms
   u.speedLines.value=scene.userData.speedLines||0
+  u.projMat.value.copy(camera.projectionMatrix)
+  u.projInv.value.copy(camera.projectionMatrixInverse)
   renderer.setRenderTarget(main);renderer.render(scene,camera)
-  const info={...renderer.info.render}
-  u.adapt.value=scene.userData.sunAdapt||0
-  u.weather.value=weather
-  u.arctic.value=arctic?1:0
-  let storm=0,rain=0
-  if(weather>=0){
+  const ri=renderer.info.render
+  frameInfo.calls=ri.calls;frameInfo.triangles=ri.triangles;frameInfo.points=ri.points;frameInfo.lines=ri.lines;frameInfo.frame=ri.frame
+  const inGarage=!!scene.userData.inGarage
+  if(u.rtEnabled.value&&!isSoftwareGl&&!inGarage){
+    const movedMask=camera.position.distanceToSquared(lastCloudPos)>1.5||Math.abs(camera.quaternion.dot(lastCloudQuat))<0.9998
+    if(movedMask||((cloudFrame&1)===0))renderReflectMask(scene,camera)
+  }
+  u.adapt.value=inGarage?0:(scene.userData.sunAdapt||0)
+  u.weather.value=inGarage?-1:weather
+  if(weather>=0&&!inGarage){
     const climate=scene.userData.climate
     air.setup(camera,time,weather,w,h,climate,clouds)
     u.rays.value.copy(air.mat.uniforms.rays.value)
@@ -286,48 +469,25 @@ export function optics(renderer){
     u.sunDir.value.copy(climate.sunDir.value)
     u.origin.value.copy(camera.position)
     u.hazeColor.value.copy(scene.fog.color)
-    storm=climate.storm.value;rain=climate.rain.value
-    u.atmos.value.set(storm,rain,climate.mist.value)
-    if(clouds)pass(air.mat,air.target)
-    // Project sun direction to screen UV for volumetric crepuscular rays
-    camera.getWorldDirection(_camFwd)
-    const forwardDot=_camFwd.dot(climate.sunDir.value)
-    if(forwardDot>0.05){
-      _sunWorld.copy(camera.position).addScaledVector(climate.sunDir.value,1000)
-      _sunProj.copy(_sunWorld).project(camera)
-      const su=_sunProj.x*0.5+0.5,sv=_sunProj.y*0.5+0.5
-      u.sunUv.value.set(su,sv)
-      const inScreen=Math.max(0,1-Math.max(Math.abs(su-0.5)-0.45,Math.abs(sv-0.5)-0.45)*1.4)
-      u.sunVis.value=Math.min(1,forwardDot*1.45)*inScreen
-    }else{
-      u.sunVis.value=0
+    u.atmos.value.set(climate.storm.value,climate.rain.value,climate.mist.value)
+    if(clouds){
+      const moved=camera.position.distanceToSquared(lastCloudPos)>4.0||Math.abs(camera.quaternion.dot(lastCloudQuat))<0.9996
+      const shouldUpdate=lastCloudTime<0||moved||(++cloudFrame&1)===0||(time-lastCloudTime)>0.18
+      if(shouldUpdate){
+        lastCloudTime=time
+        lastCloudPos.copy(camera.position)
+        lastCloudQuat.copy(camera.quaternion)
+        pass(air.mat,air.target)
+      }
     }
-  }else{
-    u.sunVis.value=0
   }
-  // Apply adaptive Color Grading preset modulated by Dusk, Arctic, Storm & Rain
-  const gp=computeColorGradeParams(gradePreset,{dusk:Math.max(0,weather),arctic,storm,rain})
-  u.gradeLift.value.set(gp.lift[0],gp.lift[1],gp.lift[2])
-  u.gradeGamma.value.set(gp.gamma[0],gp.gamma[1],gp.gamma[2])
-  u.gradeGain.value.set(gp.gain[0],gp.gain[1],gp.gain[2])
-  u.gradeContrast.value=gp.contrast
-  u.gradeSat.value=gp.saturation
-  u.gradeVib.value=gp.vibrance
-  u.gradeVignette.value=gp.vignette
-  u.gradeAber.value=gp.aberration
-  // Dual-tier HDR emissive bloom + horizontal anamorphic streak flare
   if(u.bloomOn.value){
     pass(bright,glow)
     copy.set(1/glow.width,0);blur.uniforms.src.value=glow.texture;pass(blur,ping)
     copy.set(0,1/glow.height);blur.uniforms.src.value=ping.texture;pass(blur,glow)
-    // Wide outer atmospheric halo (downsampled blur pass)
-    copy.set(1.6/glowWide.width,0);blur.uniforms.src.value=glow.texture;pass(blur,pingWide)
-    copy.set(0,1.6/glowWide.height);blur.uniforms.src.value=pingWide.texture;pass(blur,glowWide)
-    // Subtle anamorphic streak flare on ultra-hot peaks
-    copy.set(1/streak.width,0);streakMat.uniforms.src.value=glowWide.texture;pass(streakMat,streak)
   }
   pass(lens,null)
-  return info
+  return frameInfo
  }
  function warmClouds(scene,camera){
   if(!clouds)return
@@ -342,7 +502,7 @@ export function optics(renderer){
   const priorMat=quad.material
   try{
     renderer.setRenderTarget(glow)
-    for(const mat of [bright,blur,streakMat,lens,air.mat]){
+    for(const mat of [bright,blur,lens,air.mat]){
       quad.material=mat
       renderer.compile(full,eye)
     }

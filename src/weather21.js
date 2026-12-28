@@ -236,7 +236,7 @@ export function seasonalLight(scene,sun,rim,hemi,sunDir,dusk){
       .lerp(atmosphere.setHex(late?0x967f85:0x8b9faf),soft)
       .lerp(atmosphere.setHex(0x657d91),water*.93)
       .lerp(atmosphere.setHex(late?0xc8ada4:0xb4bec4),fog*.91)
-    scene.fog.density=(late?.00122:.00112)+.00031*cloud+.00082*water+.00172*fog
+    scene.fog.density=(late?.00062:.00054)+.00020*cloud+.00058*water+.00145*fog
     direction.set(-.44,late?.22:.885,late?-.8:.62).normalize()
     wind.value.set(-2.9,-1.14)
     if(sunDir.distanceToSquared(direction)>1.e-9){sunDir.copy(direction);return true}

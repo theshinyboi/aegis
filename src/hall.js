@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {streetKit} from './people21.js'
 import {assemblyDuration} from './assembly.js'
+import {isNanotechSuitUp,NANOTECH_DURATION} from './nanotech-suitup.js'
 import {TONY_OUTFITS,resolveTonyOutfit,cycleTonyOutfit,loadTonyOutfitId,saveTonyOutfitId} from './stark-outfits.js'
 import {createTonyNewOutfitModel} from './tony-new-outfit-model.js'
 
@@ -898,7 +899,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
 
   // Four browsable 12-bay wings cover all 37 armors cleanly (12 + 12 + 12 + 1).
   const wingTitles=[
-    'Wing I · Classic AEGIS (01–12)',
+    'Wing I · Classic Jericho (01–12)',
     'Wing II · Tactical & Flight (13–24)',
     'Wing III · Stark & Model 51 (25–36)',
     'Wing IV · Endgame Kit (37)'
@@ -1318,7 +1319,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
       consoleUi.hidden=false
     }else if(nearBay&&nearBay.suitIdx>=0){
       const s=suits[nearBay.suitIdx]
-      prompt.textContent=`[E] Suit up in ${s.title} (${s.spec}) · [P] Pose · [L] Lights · [Tab] Wing · [C] Tony Outfit`+(wearingSuit?' · [X] Step out':'')
+      prompt.textContent=`[G] Suit up in ${s.title} (${s.spec}) · [P] Pose · [L] Lights · [Tab] Wing · [C] Tony Outfit`+(wearingSuit?' · [X] Step out':'')
       consoleUi.hidden=true
     }else{
       prompt.textContent=(wearingSuit?`${suits[selectedSuit].title} active`:`Tony Stark (${tony.outfit.name})`)+
@@ -1372,7 +1373,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
   function onKeyDown(e){
     if(!active)return
     const k=e.code
-    if(['Escape','KeyE','KeyX','Tab','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(k))e.preventDefault()
+    if(['Escape','KeyG','KeyX','Tab','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(k))e.preventDefault()
     e.stopImmediatePropagation()
     keys.add(k)
     if(e.repeat)return
@@ -1382,7 +1383,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     if(k==='KeyL'){cycleLightingMood();return}
     if(k==='KeyC'){if(e.ctrlKey)e.preventDefault();cycleOutfit(e.ctrlKey?-1:1);return}
     if((k==='KeyX'||e.key==='<'||(k==='IntlBackslash'&&!e.shiftKey&&e.key!=='>'))&&wearingSuit){stepOutOfArmor();return}
-    if((k==='KeyE'||k==='Enter')&&nearBay&&nearBay.suitIdx>=0){
+    if((k==='KeyG'||k==='Enter')&&nearBay&&nearBay.suitIdx>=0){
       triggerSuitUp(nearBay.suitIdx)
       return
     }
@@ -1470,15 +1471,17 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
 
     let assemblyTime=-1
     if(suitUpTimer>0){
+      const isNano=isNanotechSuitUp(suits[selectedSuit])
+      const dur=isNano?NANOTECH_DURATION:assemblyDuration
       suitUpTimer=max(0,suitUpTimer-dt)
       const u=1-suitUpTimer/1.05
-      assemblyTime=suitUpTimer>0?u*assemblyDuration:-1
-      gantryRingA.visible=gantryRingB.visible=suitUpTimer>0
+      assemblyTime=suitUpTimer>0?u*dur:-1
+      gantryRingA.visible=gantryRingB.visible=!isNano&&suitUpTimer>0
       gantryRingA.position.y=.18+u*1.85
       gantryRingB.position.y=1.95-u*1.7
       gantryRingA.scale.setScalar(.85+.3*sin(u*PI))
       gantryRingB.scale.setScalar(1.1-.25*sin(u*PI))
-      const step=Math.floor(u*5)
+      const step=Math.floor(u*(isNano?9:5))
       if(step>latchStep){latchStep=step;sound?.latch?.(step%4)}
       if(!hero?.root)armoredFallback.scale.setScalar(.92+.08*T.MathUtils.smoothstep(u,0,.55))
     }

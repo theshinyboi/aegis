@@ -13,11 +13,21 @@ import {fitTitan} from './titan19.js';
 import {armor25} from './armor25.js';
 import {createRivalsEndgameModel} from './rivals-endgame-model.js';
 import {getModel51Skin} from './model51.js';
+import {
+  createNanotechSuitUp,
+  isNanotechSuitUp,
+  NANO_SWEEP_VERTEX_DECL,
+  NANO_SWEEP_VERTEX_BODY,
+  NANO_SWEEP_FRAG_DECL,
+  NANO_SWEEP_FRAG_BODY
+} from './nanotech-suitup.js';
 
 function armorMaterial() {
   const detail={value:0},finishMap={value:null};
   const current={value:new THREE.Vector3()};
   const shade={value:0}, studio={value:0}, forward={value:0}, nozzle={value:0}, camo={value:0};
+  const nanoSweep={value:new THREE.Vector4(0,10,-10,0)};
+  const nanoTint={value:new THREE.Color(0x5cecff)};
   const colors = finishes[0].map(c => new THREE.Color(c));
   const finish = [
     [.68,.12,0],[.34,.81,0],[.219,.815,0],[.22,.88,0],
@@ -35,11 +45,13 @@ function armorMaterial() {
     shader.uniforms.forwardLean=forward;
     shader.uniforms.flightGlow=nozzle;
     shader.uniforms.stealthCloak=camo;
+    shader.uniforms.nanoSweep=nanoSweep;
+    shader.uniforms.nanoTint=nanoTint;
     shader.uniforms.suitCurrent=current;
     shader.uniforms.driveTint={value:colors[7]};
     shader.uniforms.plateColors = {value:colors};
     shader.uniforms.plateFinish = {value:finish};
-    shader.vertexShader = `
+    shader.vertexShader = NANO_SWEEP_VERTEX_DECL + `
       attribute float plateIndex, zone;
       uniform vec3 plateColors[12];
       uniform vec3 plateFinish[12];
@@ -53,8 +65,8 @@ function armorMaterial() {
       vZone = zone;
       vTrim = step(8.5,plateIndex)+1.-step(.5,abs(plateIndex-3.));
       vGold = 1.0-step(.5,abs(plateIndex-10.0));
-    `);
-    shader.fragmentShader = 'uniform vec3 suitCurrent,driveTint; uniform sampler2D finishMap; uniform float titanDetail, cover, studio, forwardLean, flightGlow, stealthCloak; varying vec3 vPlate, vFinish, vCastPos; varying float vGold, vZone, vTrim;\n' + shader.fragmentShader
+    `).replace('#include <worldpos_vertex>', NANO_SWEEP_VERTEX_BODY);
+    shader.fragmentShader = NANO_SWEEP_FRAG_DECL + 'uniform vec3 suitCurrent,driveTint; uniform sampler2D finishMap; uniform float titanDetail, cover, studio, forwardLean, flightGlow, stealthCloak; varying vec3 vPlate, vFinish, vCastPos; varying float vGold, vZone, vTrim;\n' + shader.fragmentShader
       .replace('#include <color_fragment>', 'diffuseColor.rgb *= vPlate;')
       .replace('#include <roughnessmap_fragment>', `
         // Attenuate the tiny abrasion pattern with distance to avoid sparkle.
@@ -257,13 +269,13 @@ function armorMaterial() {
       }
       if(stealthCloak>.001){
         float ign=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-        if(ign<stealthCloak*.78)discard;
-        outgoingLight=mix(outgoingLight,vec3(.16,.72,.98)*(rim*1.4+.18),stealthCloak*.65);
+        if(ign<stealthCloak*.93)discard;
+        outgoingLight=mix(outgoingLight*(1.-stealthCloak*.65),vec3(.16,.72,.98)*(rim*1.35+.12),stealthCloak*.82);
       }
-      #include <opaque_fragment>
+      ${NANO_SWEEP_FRAG_BODY}
     `);
   };
-  return {material, current, shade, studio, forward, nozzle, camo, detail, finishMap, energy(value) {
+  return {material, current, shade, studio, forward, nozzle, camo, nanoSweep, nanoTint, detail, finishMap, energy(value) {
     finish[7].z=1.9*value;finish[8].z=3.3*value;
   }, set(i) {colors.forEach((color,k) => color.setHex(finishes[i][k]));},
   setPalette(pal) {if(Array.isArray(pal))colors.forEach((color,k) => {if(pal[k]!=null)color.setHex(pal[k]);});},
@@ -278,6 +290,68 @@ function armorMaterial() {
     finish[7].z=1.9*flicker*(1-wear*.22);
     finish[8].z=3.3*flicker*(1-wear*.18);
   }};
+}
+
+const stealthHookedMaterials = new WeakSet();
+
+export function hookMaterialStealthCloak(mat, camoUniform, armorMat = null) {
+  if (!mat || mat === armorMat || stealthHookedMaterials.has(mat)) return false;
+  const supported = !!(
+    mat.isMeshStandardMaterial ||
+    mat.isMeshPhysicalMaterial ||
+    mat.isMeshPhongMaterial ||
+    mat.isMeshLambertMaterial ||
+    mat.isMeshBasicMaterial
+  );
+  if (!supported) return false;
+  stealthHookedMaterials.add(mat);
+  const hasRim = !!(mat.isMeshStandardMaterial || mat.isMeshPhysicalMaterial);
+  const prevCompile = typeof mat.onBeforeCompile === 'function' ? mat.onBeforeCompile : null;
+  const prevCacheKey = typeof mat.customProgramCacheKey === 'function' ? mat.customProgramCacheKey : null;
+  mat.customProgramCacheKey = () => `${prevCacheKey ? prevCacheKey.call(mat) : mat.type}:stealthCloak`;
+  mat.onBeforeCompile = (shader, renderer) => {
+    if (prevCompile) prevCompile.call(mat, shader, renderer);
+    shader.uniforms.stealthCloak = camoUniform;
+    if (!shader.fragmentShader.includes('uniform float stealthCloak')) {
+      shader.fragmentShader = 'uniform float stealthCloak;\n' + shader.fragmentShader;
+    }
+    const cloakBlock = hasRim
+      ? `if(stealthCloak>.001){
+          float _ign=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+          if(_ign<stealthCloak*.93)discard;
+          float _cRim=1.-clamp(abs(dot(normalize(normal),normalize(vViewPosition))),0.,1.);
+          outgoingLight=mix(outgoingLight*(1.-stealthCloak*.65),vec3(.16,.72,.98)*(_cRim*1.35+.12),stealthCloak*.82);
+        }
+        #include <opaque_fragment>`
+      : `if(stealthCloak>.001){
+          float _ign=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+          if(_ign<stealthCloak*.93)discard;
+          outgoingLight=mix(outgoingLight*(1.-stealthCloak*.65),vec3(.16,.72,.98)*.22,stealthCloak*.82);
+        }
+        #include <opaque_fragment>`;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', cloakBlock);
+  };
+  mat.userData = { ...(mat.userData || {}), stealthCloakHooked: true };
+  mat.needsUpdate = true;
+  return true;
+}
+
+export function syncRigStealthCloak(rootObj, camoUniform, armorMat, cloakAmount) {
+  if (!rootObj) return 0;
+  let hookedCount = 0;
+  const hideShadow = cloakAmount > 0.25;
+  rootObj.traverse(obj => {
+    if (!obj.isMesh) return;
+    if (obj.userData._baseCastShadow === undefined) {
+      obj.userData._baseCastShadow = obj.castShadow;
+    }
+    obj.castShadow = hideShadow ? false : obj.userData._baseCastShadow;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const m of mats) {
+      if (hookMaterialStealthCloak(m, camoUniform, armorMat)) hookedCount++;
+    }
+  });
+  return hookedCount;
 }
 
 const node = (parent,x=0,y=0,z=0) => {
@@ -1717,10 +1791,14 @@ export function createHero(scene) {
   const rig={root,pivot,spine,head,hip,limbs,palms,feet,shoulders,chest,plateMaterial:armor.material};
   const titan=fitTitan(rig,shutters,sections,armor,armor25());
   const assembly=titan?.assembly??makeAssembly(sections,armor);
+  const nanotechSuitUp=createNanotechSuitUp(rig,armor);
+  // Share armor's live shader uniforms directly so Mark 50 / 85 / 51 materialization matches 1:1
+  armor.nanoSweep.value=nanotechSuitUp.sweepUniform.value;
+  armor.nanoTint.value=nanotechSuitUp.tintUniform.value;
   const wardrobe=suitRig(rig);
   const motion=makeMotion(rig);
   const rivalsEndgame=createRivalsEndgameModel(rig);
-  let suit=-1,latch=0,auxiliary,baseArmorHidden=false,model51Skin='classic';
+  let suit=-1,latch=0,auxiliary,baseArmorHidden=false,model51Skin='classic',lastStealthCloak=0;
   const applyModel51SkinColors=()=>{
     if(suit===35)armor.setPalette(getModel51Skin(model51Skin).palette);
   };
@@ -1748,10 +1826,13 @@ export function createHero(scene) {
     if(suit===value){applyModel51SkinColors();return;}
     suit=value;
     armor.camo.value=0;
+    lastStealthCloak=0;
     assembly.close();
+    nanotechSuitUp.close();
     armor.set(suit);
     applyModel51SkinColors();
     wardrobe.set(suit);
+    syncRigStealthCloak(rig.pivot,armor.camo,armor.material,0);
     rivalsEndgame.setActive(!!suits[suit]?.rivalsEndgameModel);
     syncBaseArmorVisibility(rivalsEndgame.isActiveAndReady());
     if(suit===20)auxiliary??=fitAuxiliaryJets(limbs);
@@ -1768,7 +1849,8 @@ export function createHero(scene) {
     }
     const q=state.cover||0;
     armor.studio.value=state.showcase&&suit===0?1:0;
-    armor.camo.value=state.showcase||state.statue?0:Math.max(0,Math.min(1,state.stealthCamo||0));
+    const cloak=state.showcase||state.statue?0:Math.max(0,Math.min(1,state.stealthCamo||0));
+    armor.camo.value=cloak;
     armor.shade.value=q*(.84+.16*Math.cos(root.position.z*1.396));
     motion.pose(dt,state,suit);
     const feedback=motion.feedback;
@@ -1793,9 +1875,20 @@ export function createHero(scene) {
       hatch.visible=!glbLive&&latch>.02;
     }
     wardrobe.pose(state,dt);
+    if(cloak>0.001||lastStealthCloak>0.001){
+      syncRigStealthCloak(rig.pivot,armor.camo,armor.material,cloak);
+      lastStealthCloak=cloak;
+    }
     motion.exhaust(state,suit);
     if(suit===20)for(const fire of auxiliary)fire(state);
-    assembly.update(state.assembly);
+    if(isNanotechSuitUp(suits[suit])){
+      assembly.close();
+      const pal=suit===35?getModel51Skin(model51Skin).palette:finishes[suit];
+      nanotechSuitUp.update(state.assembly,suits[suit],pal,state.time||0,useRivalsGlb?rivalsEndgame.wrapper:null);
+    }else{
+      nanotechSuitUp.close();
+      assembly.update(state.assembly);
+    }
     if(useRivalsGlb){
       const rendered=rivalsEndgame.update(dt,state);
       syncBaseArmorVisibility(rendered);
@@ -1806,7 +1899,7 @@ export function createHero(scene) {
   const jetTaps=new Set();
   root.traverse(o=>{const t=o.material?.uniforms?.taps;if(t)jetTaps.add(t)});
   function quality(name){
-    const steps=({low:4,medium:5,high:7,ultra:9})[name]||9;
+    const steps=({low:4,medium:5,high:7,ultra:9})[name]||7;
     for(const t of jetTaps)t.value=steps;
   }
   const baseFinishCache=new THREE.Color()
@@ -1828,7 +1921,7 @@ export function createHero(scene) {
   function setBattleDamage(wear=0,flicker=1){
     if(armor.setDamage)armor.setDamage(wear,flicker)
   }
-  return {...rig,update,setSuit,setModel51Skin,quality,assembly,rivalsEndgame,material:armor.material,applyLivery,setBattleDamage,
+  return {...rig,update,setSuit,setModel51Skin,quality,assembly,nanotechSuitUp,rivalsEndgame,material:armor.material,applyLivery,setBattleDamage,
     armorMaterial(i){const a=armorMaterial();a.set(i);return a.material},
     get stridePhase(){return motion.phase},
   };

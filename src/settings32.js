@@ -1,13 +1,16 @@
 import {padGuide32} from './gamepad32.js'
+import {createConfigStore} from './engine-platform.js'
 const key='aegis.settings.32'
-const levels=['low','medium','high','ultra']
+const configStore=createConfigStore(key)
+const levels=['low','medium','high','ultra','rt4k']
 const presetValues={
- low:   [60,0,0,0,0,false,false,false,'cinematic'],
- medium:[75,1,0,1,1,false,true,true,'cinematic'],
- high:  [90,2,2,1,2,true,true,true,'cinematic'],
- ultra: [100,3,4,2,2,true,true,true,'cinematic']
+ low:   [60,0,0,0,0,0,1,0,false,false],
+ medium:[75,1,0,1,1,0,4,0.1,false,true],
+ high:  [90,2,2,1,1,0,8,0.15,true,true],
+ ultra: [100,4,4,2,2,2,16,0.3,true,true],
+ rt4k:  [2160,5,8,2,2,3,16,0.4,true,true]
 }
-const fields=['resolution','shadows','aa','reflections','clouds','occlusion','bloom','volumetric','grading']
+const fields=['resolution','shadows','aa','reflections','clouds','rayTracing','anisotropy','sharpen','occlusion','bloom']
 function defaults(preset){
  return {preset,...Object.fromEntries(fields.map((n,i)=>[n,presetValues[preset][i]]))}
 }
@@ -27,7 +30,7 @@ export function computeBenchmarkStats(frameMsList){
 }
 
 const fresh=()=>({
- video:{...defaults('ultra'),adaptive:true,meter:false,autoRepairCity:true},
+ video:{...defaults('high'),adaptive:true,meter:false,autoRepairCity:true},
  audio:{master:1,ambience:1,flight:1,effects:1,ui:1,muted:false,adaptiveMusic:true},
  controls:{sensitivity:1,deadzone:.16,invertY:false,enabled:true,quadControls:true}
 })
@@ -35,18 +38,19 @@ const by=id=>document.getElementById(id)
 const audioRows=[['master','Master volume','All in-game audio'],['ambience','Ambience','Wind, water and rides'],['flight','Flight','Turbines, boost and tricks'],['effects','Effects','Attacks, debris and impacts'],['ui','Interface','Menus and suit assembly']]
 const cap=s=>s[0].toUpperCase()+s.slice(1)
 const selectOptions={
- resolution:[[100,'100%'],[90,'90%'],[75,'75%'],[60,'60%'],[50,'50%']],
- shadows:[[3,'Ultra'],[2,'High'],[1,'Low'],[0,'Off']],
- aa:[[4,'4× MSAA'],[2,'2× MSAA'],[0,'Off']],
+ resolution:[[2160,'4K (3840×2160)'],[150,'150% (Super)'],[125,'125% (High)'],[100,'100%'],[90,'90%'],[75,'75%'],[60,'60%'],[50,'50%']],
+ rayTracing:[[3,'Ultra (SSR+RTGI)'],[2,'High (SSR+GI)'],[1,'Medium (SSR)'],[0,'Off']],
+ shadows:[[5,'8K (Desktop)'],[4,'4K (Extreme)'],[3,'2K (Ultra)'],[2,'1.5K (High)'],[1,'1K (Low)'],[0,'Off']],
+ aa:[[8,'8× MSAA'],[4,'4× MSAA'],[2,'2× MSAA'],[0,'Off']],
+ anisotropy:[[16,'16×'],[8,'8×'],[4,'4×'],[1,'1×']],
  reflections:[[2,'Full'],[1,'Reduced'],[0,'Sky only']],
- clouds:[[2,'Full'],[1,'Reduced'],[0,'Off']],
- grading:[['cinematic','Cinematic'],['teal_orange','Teal & Gold'],['vivid','Heroic Vivid'],['neutral','Balanced']]
+ clouds:[[2,'Full'],[1,'Reduced'],[0,'Off']]
 }
 export function readOptions(){
  const s=fresh()
- if(globalThis.matchMedia?.('(pointer:coarse)').matches)Object.assign(s.video,defaults('medium'))
+ if(globalThis.matchMedia?.('(pointer:coarse)').matches){Object.assign(s.video,defaults('medium'));s.video.adaptive=true}
  try{
-  const d=JSON.parse(localStorage.getItem(key))
+  const d=configStore.read()
   if(!d)return s
   for(const group in s)for(const id in s[group]){
     const v=d[group]?.[id]
@@ -55,6 +59,7 @@ export function readOptions(){
     if(Object.hasOwn(selectOptions,id)&&!selectOptions[id].some(([n])=>v===n))continue
     if(typeof v==='number'&&!Number.isFinite(v))continue
     if(group==='audio'&&typeof v==='number'&&(v<0||v>1))continue
+    if(id==='sharpen'&&(v<0||v>1))continue
     if(id==='deadzone'&&(v<.04||v>.35)||id==='sensitivity'&&(v<.3||v>2.5))continue
     s[group][id]=v
   }
@@ -82,14 +87,15 @@ export function makeOptions({model,sound,graphics,muted,meter,before,onBenchmark
   </div>
   <section id="s-video" role="tabpanel" aria-labelledby="s-tab-video">
     <div class="s-kicker">Quality preset <span id="s-size"></span></div>
-    <div class="s-presets">${levels.map((p,i)=>'<button data-preset="'+p+'"><i style="--level:'+(i+1)+'"></i>'+cap(p)+'</button>').join('')}</div>
+    <div class="s-presets">${levels.map((p,i)=>'<button data-preset="'+p+'"><i style="--level:'+(i+1)+'"></i>'+(p==='rt4k'?'RT 4K':cap(p))+'</button>').join('')}</div>
     <div class="s-pairs">
-     ${select('resolution','Render scale')}${select('shadows','Shadows')}
-     ${select('aa','Anti-aliasing')}${select('reflections','Reflections')}
-     ${select('clouds','Cloud detail')}${select('grading','Color grading')}
-     ${check('occlusion','Contact shadows')}${check('bloom','Bloom')}
-     ${check('volumetric','Volumetric light')}${check('meter','FPS counter')}
+     ${select('resolution','Resolution')}${select('rayTracing','Ray tracing')}
+     ${select('shadows','Shadows')}${select('aa','Anti-aliasing')}
+     ${select('anisotropy','Texture filtering')}${select('reflections','Reflections')}
+     ${select('clouds','Cloud detail')}${check('occlusion','Contact shadows')}
+     ${check('bloom','Bloom')}${check('meter','FPS counter')}
     </div>
+    ${range('sharpen','Image sharpening (CAS)','Edge-aware sharpness for 4K & supersampling',0,100,5)}
     ${check('adaptive','Adaptive resolution','Lower render scale during sustained frame drops.')}
     ${check('autoRepairCity','Auto-Repair City (Damage Control)','Deploy yellow welding drones to rebuild destroyed billboards & landmarks.')}
     <div class="s-kicker">Benchmark & Profile Transfer <span id="s-bench-result"></span></div>
@@ -117,8 +123,8 @@ export function makeOptions({model,sound,graphics,muted,meter,before,onBenchmark
   <div class="s-bottom"><button id="s-reset">${ico('restore')}Reset tab</button><small id="s-save">Saved on this device</small><button id="s-done">Done</button></div>
  </div>`
  function persist(){
-  try{localStorage.setItem(key,JSON.stringify(model));by('s-save').textContent='Saved on this device'}
-  catch{by('s-save').textContent='Session only'}
+  const ok=configStore.write(model)
+  by('s-save').textContent=ok?(configStore.isDesktop?'Saved to disk':'Saved on this device'):'Session only'
  }
  function applyVideo(){
   graphics(video())

@@ -33,9 +33,10 @@ test('Mark 86 is registered at index 36 with Marvel Rivals gameplay kit, ~400 km
   assert.equal(kit.highAltitude, true)
   assert.ok(kit.boost >= 100 && kit.boost <= MAX_FLIGHT_SPEED, 'Mark 86 boost stays grounded around ~400 km/h')
   assert.equal(buildSkillList(kit, { hulkbuster: false, inPatrol: true }).length, 0, 'Skill Wheel must be excluded for Mark 86')
-  // Every other armor (including Model 51) MUST keep the Skill Wheel enabled
+  assert.equal(buildSkillList(suits[35], { hulkbuster: false, inPatrol: true }).length, 0, 'Skill Wheel must be excluded for Model 51')
+  // Every other armor MUST keep the Skill Wheel enabled
   for (let i = 0; i < suits.length; i++) {
-    if (i === 36) continue
+    if (i === 35 || i === 36) continue
     assert.ok(!suits[i].rivalsEndgameModel, `${suits[i].title} must not use the Endgame GLB bottom bar`)
     assert.ok(buildSkillList(suits[i], { hulkbuster: false, inPatrol: true }).length > 0, `${suits[i].title} must use the Skill Wheel`)
   }

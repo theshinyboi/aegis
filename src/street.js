@@ -27,10 +27,11 @@ export async function makeRain(scene,city){
       float distToCam=length(cameraPosition-streetCoord);
       vec2 blocks=mod(vec2(streetCoord.x,abs(streetCoord.z)-92.)+52.,104.)-52.;
       float isRoad=1.-step(9.,min(abs(blocks.x),abs(blocks.y)));
-      float coat=mix(.13,1.,isRoad)*(1.-smoothstep(.0,.13,abs(streetCoord.y)));
-      float patchiness=sin(streetCoord.x*.94+sin(streetCoord.z*1.8))*.4+sin(streetCoord.z*1.26+sin(streetCoord.x*1.41))*.32+sin(dot(streetCoord.xz,vec2(.34,.52)))*.32;
-      float pools=smoothstep(.04,.48,patchiness+(stain-stain2)*5.+.43*(grain-.42));
-      float blend=coat*mix(.18,.86,wetness)*(.18+.82*pools)*(1.-.47*smoothstep(.16,.33,diffuseColor.g));
+      float coat=isRoad*(1.-smoothstep(.0,.13,abs(streetCoord.y)));
+      float patchiness=sin(streetCoord.x*.31+sin(streetCoord.z*.48))*.34+sin(streetCoord.z*.38+sin(streetCoord.x*.44))*.28+sin(dot(streetCoord.xz,vec2(.14,.22)))*.24;
+      float pools=smoothstep(.04,.66,patchiness+(stain-stain2)*1.65+.22*(grain-.48));
+      float wetMask=smoothstep(.04,.22,wetness);
+      float blend=coat*wetMask*mix(.0,.78,wetness)*pools*(1.-.42*smoothstep(.16,.33,diffuseColor.g));
       // Bevels, worn thermoplastic, sealed joints and wheel polishing all
       // follow the street grid and fade out before they become subpixel.
       vec2 curb=abs(blocks);
@@ -47,11 +48,11 @@ export async function makeRain(scene,city){
       float paint=smoothstep(.19,.42,diffuseColor.g);
       float erosion=smoothstep(.49,.73,roughRock*.52+grain*.48);
       diffuseColor.rgb*=1.+detail*(pavementMask*(.095-.53*(1.-smoothstep(.008,.04,groove))+.18*(1.-smoothstep(.01,.062,abs(groove-.05))))-
-         tires*(.18*abrasion+.38*(1.-binder))-.41*paint*erosion);
-      diffuseColor.rgb+=detail*isRoad*vec3(.023,.021,.017)*smoothstep(.55,.78,grain);
+         tires*(.12*abrasion+.24*(1.-binder))-.28*paint*erosion);
+      diffuseColor.rgb+=detail*isRoad*vec3(.018,.017,.014)*smoothstep(.55,.78,grain);
       vec3 diffuseStreet=diffuseColor.rgb;
-      diffuseColor.rgb*=max(.34,grain*2.15+.27)*(stain2*.46+.78);
-      diffuseColor.rgb*=vec3(1.,.956,.904)*(1.-blend*.59-.12*wetness);
+      diffuseColor.rgb*=mix(.82,1.12,grain)*mix(.92,1.06,stain2);
+      diffuseColor.rgb*=vec3(1.,.98,.95)*(1.-blend*.38-.09*wetness);
      `)
      .replace('#include <opaque_fragment>',`
       vec4 rpos=mirrorMatrix*vec4(streetCoord,1.);
@@ -72,7 +73,7 @@ export async function makeRain(scene,city){
       factor*=clamp(1.05-roughRock*.24,.6,1.);
       outgoingLight=mix(outgoingLight,glance*vec3(.92,.93,.97),factor);
       vec3 reflectedDir=reflect(-axis,normalize(vec3(slopes.x*.48,1.,slopes.y*.48)));
-      outgoingLight+=diffuseStreet*pow(max(0.,dot(sunDir,reflectedDir)),42.)*(.24+.38*wetness)*(1.-rain);
+      outgoingLight+=diffuseStreet*pow(max(0.,dot(sunDir,reflectedDir)),42.)*(.38*wetMask*wetness*pools*isRoad)*(1.-rain);
       #include <opaque_fragment>`)
    }
  }
@@ -85,7 +86,7 @@ export async function makeRain(scene,city){
    forward.copy(camera.getWorldDirection(forward));forward.y*=-1
    vertical.set(0,1,0).applyQuaternion(camera.quaternion);vertical.y*=-1
    mirror.up.copy(vertical);mirror.lookAt(forward.add(mirror.position))
-   mirror.fov=Math.min(camera.fov+7,120);mirror.aspect=camera.aspect;mirror.near=.08;mirror.far=4100
+   mirror.fov=Math.min(camera.fov+7,120);mirror.aspect=camera.aspect;mirror.near=.2;mirror.far=9200
    mirror.updateProjectionMatrix();mirror.updateMatrixWorld()
    // Reflect around the asphalt. Using the reflected camera's oblique near
    // plane clips the submerged half-space in hardware and shares shader

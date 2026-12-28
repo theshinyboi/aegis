@@ -85,6 +85,33 @@ function roadTexture(random, bridge = false) {
         for (let k = 0; k < 4; k++) rect(side * (8.1 + k * .2) - .12, stop, .24, s - 2*stop, '#12182c2a')
       }
       if (bridge) return
+      // Subtle center-lane oil drip darkening & longitudinal tar-sealed cracks
+      for (const lane of [-6, -2, 2, 6]) {
+        rect(lane - .38, stop + 2, .76, s - 2 * stop - 4, '#0c0f1414')
+      }
+      for (let c = 0; c < 6; c++) {
+        let cx = -7.2 + random() * 14.4, cy = 15 + random() * (s - 30)
+        ctx.strokeStyle = '#1b1d2290'
+        ctx.lineWidth = .09 + random() * .07
+        ctx.beginPath()
+        ctx.moveTo(cx, cy)
+        for (let k = 0; k < 5; k++) {
+          cx += (random() - .5) * 1.6
+          cy += 1.2 + random() * 2.4
+          ctx.lineTo(cx, cy)
+        }
+        ctx.stroke()
+      }
+      // Bolted iron manhole covers along curb lanes
+      for (const my of [28, 56, 76]) {
+        const mx = (my === 56 ? -2.2 : 2.1)
+        ctx.fillStyle = '#25272c'
+        ctx.beginPath(); ctx.arc(mx, my, .48, 0, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = '#3c3f45'
+        ctx.beginPath(); ctx.arc(mx, my, .39, 0, Math.PI * 2); ctx.fill()
+        ctx.strokeStyle = '#181a1f'; ctx.lineWidth = .04
+        ctx.beginPath(); ctx.arc(mx, my, .28, 0, Math.PI * 2); ctx.stroke()
+      }
       for (const y of [10.2, s - 13.8]) {
         for (let x = -7.8; x < 8; x += 1.05) rect(x, y, .58, 3.6, '#d4d3c9')
       }
@@ -115,17 +142,24 @@ function roadTexture(random, bridge = false) {
         ctx.translate(s, 0)
         ctx.rotate(Math.PI * .5)
       }
-      rect(9,9,86,86,'#9a9996')
-      rect(9.22,9.22,85.56,85.56,'#797b7c')
+      // Flagstone concrete sidewalk block with expansion bevels, tonal variation, and curb grime
+      rect(9,9,86,86,'#8d8c88')
+      rect(9.22,9.22,85.56,85.56,'#6f7173')
       for (let x = 0; x < 38; x++) for (let y = 0; y < 38; y++) {
-        const g = 145 + Math.floor(random() * 16)
-        rect(9.26+x*2.25,9.26+y*2.25,2.215,2.215,'rgb('+ (g+3)+','+ (g+2)+','+g+')')
+        const g = 142 + Math.floor(random() * 20)
+        const px = 9.26 + x * 2.25, py = 9.26 + y * 2.25
+        rect(px, py, 2.2, 2.2, 'rgb(' + (g + 4) + ',' + (g + 2) + ',' + (g - 1) + ')')
+        // Crisp light top-left bevel & subtle shadow joint
+        rect(px, py, 2.2, .08, 'rgba(255,252,244,.16)')
+        rect(px, py + 2.12, 2.2, .08, 'rgba(30,28,26,.16)')
       }
       for (let i = 0; i < 4; i++) {
         rect(9.8, 9.8, 3.5, .6, '#c09a5c')
-        for (let k = 0; k < 28; k++) {
+        // Gutter dirt & tire scuff shading along concrete curb edge
+        rect(8.6, 9, .9, 86, 'rgba(22,20,18,.18)')
+        for (let k = 0; k < 36; k++) {
           const x = 1 + random()*6, y = 19 + random()*65
-          rect(x, y, .2 + random()*1.3, .2+random()*2.5, '#12152419')
+          rect(x, y, .2 + random()*1.3, .2+random()*2.5, '#1215241e')
         }
         ctx.translate(s, 0)
         ctx.rotate(Math.PI * .5)
@@ -253,7 +287,8 @@ export function createCity(scene) {
   const matrix = new THREE.Matrix4(), quat = new THREE.Quaternion(), euler = new THREE.Euler()
   const pos = new THREE.Vector3(), size = new THREE.Vector3(), up = new THREE.Vector3(0,1,0)
   const color = new THREE.Color()
-  const pavement = new THREE.MeshLambertMaterial({map:roadTexture(random)})
+  const pavement = new THREE.MeshLambertMaterial({name:'City asphalt concrete',map:roadTexture(random)})
+  pavement.userData.reflectivity=0
   for (const side of [-1,1]) {
     const landGeo = new THREE.PlaneGeometry(1664,side<0?1144:728).rotateX(-Math.PI/2)
     const land = new THREE.Mesh(landGeo, pavement)
@@ -544,16 +579,106 @@ export function createCity(scene) {
     }
   }
 
+  // Detailed procedural textures for the waterfront granite promenade & riverfront lane
+  // so no flat untextured grey strip interrupts the road or crosswalks.
+  const promTex = texture(512, (ctx, n) => {
+    ctx.fillStyle = '#9b9a94'
+    ctx.fillRect(0, 0, n, n)
+    const cells = 8, step = n / cells
+    for (let y = 0; y < cells; y++) {
+      for (let x = 0; x < cells; x++) {
+        const g = 148 + Math.floor((random() - 0.5) * 20)
+        ctx.fillStyle = `rgb(${g + 3},${g + 1},${g - 3})`
+        ctx.fillRect(x * step + 2, y * step + 2, step - 4, step - 4)
+        // Subtle bevel highlight & joint shadow
+        ctx.fillStyle = 'rgba(255,252,244,0.18)'
+        ctx.fillRect(x * step + 2, y * step + 2, step - 4, 2)
+        ctx.fillStyle = 'rgba(34,32,28,0.22)'
+        ctx.fillRect(x * step + 2, (y + 1) * step - 4, step - 4, 2)
+      }
+    }
+    const px = ctx.getImageData(0, 0, n, n)
+    for (let i = 0; i < px.data.length; i += 4) {
+      const f = (random() - 0.5) * 18
+      px.data[i] += f; px.data[i + 1] += f; px.data[i + 2] += f
+    }
+    ctx.putImageData(px, 0, 0)
+  })
+  promTex.wrapS = promTex.wrapT = THREE.RepeatWrapping
+  promTex.repeat.set(92, 1.2)
+  const promMat = new THREE.MeshLambertMaterial({name: 'Waterfront granite promenade', map: promTex})
+  promMat.userData.reflectivity = 0
+
+  const riverLaneTex = texture(512, (ctx, n) => {
+    ctx.fillStyle = '#3f4348'
+    ctx.fillRect(0, 0, n, n)
+    // Longitudinal subtle tire-wear bands matching main asphalt tone
+    for (const wy of [0.22, 0.38, 0.62, 0.78]) {
+      ctx.fillStyle = 'rgba(14,17,22,0.16)'
+      ctx.fillRect(0, n * wy - 14, n, 28)
+    }
+    // Crisp concrete gutter edge facing promenade & subtle double edge lines
+    ctx.fillStyle = 'rgba(24,26,30,0.28)'
+    ctx.fillRect(0, 0, n, 24)
+    ctx.fillStyle = '#c8c6bc'
+    ctx.fillRect(0, 32, n, 10)
+    // Dashed centerline along the riverside lane
+    ctx.fillStyle = '#d8d7cf'
+    for (let dx = 24; dx < n; dx += 128) {
+      ctx.fillRect(dx, n * 0.5 - 5, 62, 10)
+    }
+    // Matching southern edge white line next to main street
+    ctx.fillStyle = '#c8c6bc'
+    ctx.fillRect(0, n - 30, n, 10)
+    // Subtle tar cracks & aggregate grain
+    const px = ctx.getImageData(0, 0, n, n)
+    for (let i = 0; i < px.data.length; i += 4) {
+      const f = (random() - 0.5) * 20
+      px.data[i] += f; px.data[i + 1] += f; px.data[i + 2] += f
+    }
+    ctx.putImageData(px, 0, 0)
+  })
+  riverLaneTex.wrapS = riverLaneTex.wrapT = THREE.RepeatWrapping
+  riverLaneTex.repeat.set(52, 1)
+  const riverLaneMat = new THREE.MeshLambertMaterial({
+    name: 'Waterfront asphalt lane',
+    map: riverLaneTex,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1
+  })
+  riverLaneMat.userData.reflectivity = 0
+
+  const promGeo = new THREE.PlaneGeometry(1664, 11.2).rotateX(-Math.PI / 2)
+  const riverLaneGeo = new THREE.PlaneGeometry(1664, 9.0).rotateX(-Math.PI / 2)
+  const curbMat = new THREE.MeshLambertMaterial({color: 0xa8a59c})
+  curbMat.userData.reflectivity = 0
+
   // The river cuts all the way across the island. A promenade runs along
   // each bank. The three crossings share the same structural failure model.
   for (const s of [-1,1]) {
-    put(box,null,0,-3,s*82,1664,5.98,20,0x8d8d8a)
+    // Structural seawall deck sits slightly beneath the textured surface layers (-0.06 top)
+    put(box,null,0,-3.03,s*82,1664,5.94,20,0x7d7d78)
+    // Textured granite promenade slab (z = 72..83.2) flush at y = 0.008 (zero z-fight)
+    const promMesh = new THREE.Mesh(promGeo, promMat)
+    promMesh.position.set(0, 0.008, s * 77.6)
+    promMesh.receiveShadow = true
+    group.add(promMesh)
+    // Raised bevelled granite curb separating promenade from riverfront lane
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(1664, 0.14, 0.42), curbMat)
+    curb.position.set(0, 0.06, s * 83.05)
+    curb.receiveShadow = true
+    group.add(curb)
+    // Textured asphalt riverfront lane (z = 83..92) flush at y = 0.002 seamlessly meeting city pavement
+    const laneMesh = new THREE.Mesh(riverLaneGeo, riverLaneMat)
+    laneMesh.position.set(0, 0.002, s * 87.5)
+    laneMesh.receiveShadow = true
+    group.add(laneMesh)
     // Clear space underneath the pavement for craters. Close only the
     // seaward edges, so holes under an avenue have visible depth.
     put(box,null,0,-11.2,s<0?-664:456,1664,1.2,s<0?1144:728,0x544a42)
     put(box,null,0,-2.5,s<0?-1235.82:819.82,1664,4.96,.36,0x777270)
     for(const edge of [-1,1])put(box,null,831.82*edge,-2.5,s<0?-664:456,.36,4.96,s<0?1144:728,0x777270)
-    put(box,null,0,-.04,s*87.5,1664,.08,9,0x44474c)
     put(box,null,0,-.4,s*72.2,1664,.92,.47,0xbaa585)
     put(box,null,0,-4.7,s*72,1664,1,.4,0x454542)
     for(let x=-820;x<830;x+=8) {
@@ -561,7 +686,11 @@ export function createCity(scene) {
       put(box,null,x+.05,.5,s*72,.12,1.1,.12,0x46464a)
       put(box,null,x,1.05,s*72,8,.1,.11,0x40464c)
       if (Math.abs(x-Math.round(x/416)*416)<16) continue
-      if ((x+820)%24===0) tree(x,s*79,5+random()*4)
+      if ((x+820)%24===0) {
+        // Dark cast-iron soil pit collar grounding each promenade tree
+        put(box,null,x,.02,s*79,1.8,.035,1.8,0x2e3136)
+        tree(x,s*79,5+random()*4)
+      }
       if ((x+820)%48===0) lamp(x+8,s*76,0,-s,false)
       if ((x+820)%32===0) {
         const b=object(x,.48,s*75,2.4,1,.7,'bench')
@@ -678,8 +807,10 @@ export function createCity(scene) {
   // The hero avenue gets shaped sheet metal, lenses, rubber trims, wheel
   // arches, cast rims and painted markings. Other blocks use lower-detail
   // versions in the same orientation, sharing the same traffic simulation.
-  const enamel=new THREE.MeshStandardMaterial({roughness:.27,metalness:.27})
-  const glass=new THREE.MeshStandardMaterial({roughness:.11,metalness:.23,envMapIntensity:1.55})
+  const enamel=new THREE.MeshStandardMaterial({name:'Car enamel paint',roughness:.27,metalness:.27})
+  enamel.userData.reflectivity=.55
+  const glass=new THREE.MeshStandardMaterial({name:'Car window glass',roughness:.11,metalness:.23,envMapIntensity:1.55})
+  glass.userData.reflectivity=.9
   // The sky environment has no nearby geometry. Add a low-contrast, view
   // dependent city silhouette to the automotive glass without a cubemap pass.
   const streetProbe=texture(768,(c,n)=>{

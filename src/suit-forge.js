@@ -189,19 +189,19 @@ export function createSuitForge({sound,notify,onUpdate,onChange}={}){
     }).join('')
 
     const slotTabs=data.slots.map((s,i)=>`
-      <button data-slot="${i}" type="button" style="padding:6px 10px;border-radius:6px;border:1px solid ${i===data.activeSlot?'#e60012':'rgba(255,255,255,.18)'};background:${i===data.activeSlot?'rgba(230,0,18,.28)':'rgba(255,255,255,.04)'};color:${i===data.activeSlot?'#fff':'#b4c2d0'};font-size:11px;font-weight:700;cursor:pointer;">
+      <button data-slot="${i}" type="button" style="padding:6px 10px;border-radius:2px;border:1px solid ${i===data.activeSlot?'#38ecff':'rgba(92,240,255,.28)'};background:${i===data.activeSlot?'rgba(56,236,255,.26)':'rgba(6,32,62,.45)'};color:${i===data.activeSlot?'#ecfbff':'#9fdbf0'};font-size:11px;font-weight:700;cursor:pointer;font-family:'JetBrains Mono',ui-monospace,monospace;">
         ${i+1}. ${s.name}
       </button>
     `).join('')
 
     el.innerHTML=`
-      <div style="width:min(1040px,96vw);max-height:92vh;overflow:auto;background:linear-gradient(155deg,rgba(12,12,16,.97),rgba(20,16,22,.97));border:2px solid #e60012;border-radius:6px;padding:18px 20px;color:#f5f7fa;font-family:Type,'JetBrains Mono',monospace;box-shadow:10px 10px 0 rgba(0,0,0,.85);">
+      <div style="width:min(1040px,96vw);max-height:92vh;overflow:auto;background:linear-gradient(155deg,rgba(7,36,70,.95),rgba(3,16,36,.97));border:1.5px solid #38ecff;border-left:6px solid #38ecff;border-radius:2px;padding:18px 20px;color:#ecfbff;font-family:'JetBrains Mono',Type,ui-monospace,monospace;box-shadow:inset 0 1px 0 rgba(215,252,255,.42),0 0 42px rgba(0,165,255,.32),10px 10px 0 rgba(1,14,32,.85);">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap;">
           <div>
-            <div style="font-size:10px;letter-spacing:.2em;color:#ff4252;text-transform:uppercase;">STARK INDUSTRIES · SUIT FORGE</div>
-            <h2 style="margin:2px 0 0;font-size:19px;">3×3 CIRCUIT MATRIX &amp; LOADOUT SLOTS</h2>
+            <div style="font-size:10px;letter-spacing:.2em;color:#38ecff;text-transform:uppercase;">STARK INDUSTRIES · SUIT FORGE</div>
+            <h2 style="margin:2px 0 0;font-size:19px;text-shadow:0 0 14px rgba(56,236,255,.55);">3×3 CIRCUIT MATRIX &amp; LOADOUT SLOTS</h2>
           </div>
-          <button id="forgeCloseBtn" type="button" style="padding:7px 14px;border-radius:4px;border:2px solid #fff;background:#e60012;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">Close [ESC]</button>
+          <button id="forgeCloseBtn" type="button" style="padding:7px 14px;border-radius:2px;border:1.5px solid #8bf8ff;background:rgba(56,236,255,.22);color:#ecfbff;font-size:11px;font-weight:800;cursor:pointer;font-family:'JetBrains Mono',ui-monospace,monospace;">Close [ESC]</button>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">${slotTabs}</div>
         <div style="display:grid;grid-template-columns:258px minmax(0,1fr) 206px;gap:14px;align-items:start;">
@@ -242,8 +242,8 @@ export function createSuitForge({sound,notify,onUpdate,onChange}={}){
             </div>
           </div>
 
-          <div style="background:rgba(8,8,12,.84);border:1px solid rgba(255,255,255,.22);border-radius:6px;padding:10px;">
-            <div style="font-size:10px;letter-spacing:.16em;color:#ff4252;margin-bottom:6px;text-transform:uppercase;">Live Modifiers</div>
+          <div style="background:rgba(4,20,42,.84);border:1px solid rgba(92,240,255,.32);border-radius:2px;padding:10px;">
+            <div style="font-size:10px;letter-spacing:.16em;color:#38ecff;margin-bottom:6px;text-transform:uppercase;">Live Modifiers</div>
             <div style="display:grid;gap:5px;font-size:11px;font-variant-numeric:tabular-nums;">
               <div>Flight Thrust: <strong style="color:#5cecff;">${Math.round(modifiers.flightMult*100)}%</strong></div>
               <div>Weapon Output: <strong style="color:#ffcf54;">${Math.round(modifiers.damageMult*100)}%</strong></div>

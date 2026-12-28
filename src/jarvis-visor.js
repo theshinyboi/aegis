@@ -207,7 +207,7 @@ export function createJarvisVisor({camera,sound,notify}={}){
     if(telemetryEl.textContent!==telem)telemetryEl.textContent=telem
 
     if(viewMode==='third'){
-      const suitTitle=(kit?.title||'AEGIS').toUpperCase()
+      const suitTitle=(kit?.title||'JERICHO').toUpperCase()
       const hpPct=Math.max(0,Math.round(hp))
       const pwrPct=Math.max(0,Math.round(power*100))
       const leftText=`${suitTitle}\nHULL INTEGRITY ${hpPct}%\nARC OUTPUT ${pwrPct}%\nALTITUDE ${alt} M`

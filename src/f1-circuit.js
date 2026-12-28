@@ -112,7 +112,7 @@ function makeSponsorBarrierTexture(repeatX=1){
   g.fillStyle='#f0c152'
   g.fillText('NORTHSTAR',186,34)
   g.fillStyle='#7ae8ff'
-  g.fillText('AEGIS',388,34)
+  g.fillText('JERICHO',388,34)
   const tex=new T.CanvasTexture(c)
   tex.colorSpace=T.SRGBColorSpace
   tex.wrapS=tex.wrapT=T.RepeatWrapping
@@ -858,7 +858,7 @@ export function makeF1Circuit(scene){
   root.add(timingTower)
 
   const br1Tex=makeBannerTexture('STARK INDUSTRIES','CLEAN ARC ENERGY  ·  ZERO EMISSIONS','#0f1828','#f0c154')
-  const br2Tex=makeBannerTexture('AEGIS GRAND PRIX','COASTAL SPEEDWAY  ·  DRS ZONE','#18121e','#d8242b')
+  const br2Tex=makeBannerTexture('JERICHO GRAND PRIX','COASTAL SPEEDWAY  ·  DRS ZONE','#18121e','#0088ee')
   const bridgeBanner1=new T.MeshStandardMaterial({
     color:br1Tex?0xffffff:0x0f1828,...texOpt(br1Tex),roughness:.36
   })

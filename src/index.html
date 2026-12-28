@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AEGIS</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet"><style>/*STYLE*/</style></head>
+<title>Jericho</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>/*STYLE*/</style></head>
 <body data-mode="boot">
 <canvas id="game"></canvas>
 <output id="meter19" hidden aria-live="off"></output>
@@ -36,7 +36,7 @@
 <main id="menu" data-menu-group="missions">
  <div class="p5-stage" aria-hidden="true"><div class="p5-slash-red"></div><div class="p5-slash-white"></div><div class="p5-slash-ink"></div><div class="p5-halftone"></div></div>
  <header>
-  <div class="brand"><svg aria-hidden="true"><use href="#i-wing"/></svg><span>AEGIS</span></div>
+  <div class="brand"><svg aria-hidden="true"><use href="#i-wing"/></svg><span>JERICHO</span></div>
   <div class="tools">
    <button id="settingsOpen" title="Settings [,]" aria-label="Settings" aria-haspopup="dialog" aria-controls="settings32"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.6 2.8 1.8 1 2.7-.85 2 3.5-2.1 2v3.1l2.1 2-2 3.5-2.7-.85-1.8 1L14 22h-4l-.6-2.8-1.8-1-2.7.85-2-3.5 2.1-2v-3.1l-2.1-2 2-3.5 2.7.85 1.8-1Z"/><circle cx="12" cy="12" r="3.3"/></svg></button>
    <button id="pauseSettings" class="paused" title="Settings [,]" aria-label="Settings" aria-haspopup="dialog" aria-controls="settings32"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.6 2.8 1.8 1 2.7-.85 2 3.5-2.1 2v3.1l2.1 2-2 3.5-2.7-.85-1.8 1L14 22h-4l-.6-2.8-1.8-1-2.7.85-2-3.5 2.1-2v-3.1l-2.1-2 2-3.5 2.7.85 1.8-1Z"/><circle cx="12" cy="12" r="3.3"/></svg></button>
@@ -53,7 +53,7 @@
   </div>
  </header>
  <section class="intro">
-  <h1 aria-label="AEGIS"><!--WORDMARK--></h1>
+  <h1 aria-label="Jericho"><!--WORDMARK--></h1>
   <dl class="stats">
    <div><dt>Top speed</dt><dd><b id="boostStat"></b> km/h</dd></div>
    <div><dt>Impact</dt><dd><b id="forceStat"></b> ×</dd></div>
@@ -215,14 +215,15 @@
    <div class="rv-slot" data-rv="overdrive"><small>E</small><strong>OVERDRIVE</strong><span id="rvOvd">READY</span></div>
    <div class="rv-slot rv-ult" data-rv="ult"><small>Q</small><strong>MAX PULSE</strong><span id="rvUlt">100%</span></div>
   </div>
-  <div id="model51Bar" hidden data-m51-mode="assault" aria-label="Model 51 Chronovium combat bar">
-   <div class="m51-slot m51-mode-pill" data-m51="mode"><small>R · MORPH</small><strong id="m51ModeName">ASSAULT</strong><span id="m51Energy">100%</span></div>
-   <div class="m51-slot" data-m51="lmb"><small>LMB</small><strong id="m51LmbName">TRI-PULSE</strong><span id="m51LmbState">READY</span></div>
-   <div class="m51-slot" data-m51="rmb"><small>RMB</small><strong id="m51RmbName">HEX-BEAM</strong><span id="m51RmbState">25.0M</span></div>
-   <div class="m51-slot" data-m51="drones"><small>2</small><strong>HEX-DRONES</strong><span id="m51Drones">READY</span></div>
-   <div class="m51-slot" data-m51="missiles"><small>F</small><strong>HEX-SWARM</strong><span id="m51Msl">READY</span></div>
-   <div class="m51-slot" data-m51="overdrive"><small>E</small><strong>OVERDRIVE</strong><span id="m51Ovd">READY</span></div>
-   <div class="m51-slot m51-ult" data-m51="ult"><small>Q</small><strong>SINGULARITY</strong><span id="m51Ult">100%</span></div>
+  <div id="model51Bar" hidden data-m51-mode="assault" aria-label="Model 51 Chronovium skill tab">
+   <button type="button" class="m51-slot m51-mode-pill" data-m51="mode" tabindex="-1"><small>R · MORPH</small><strong id="m51ModeName">ASSAULT</strong><span id="m51Energy">100%</span></button>
+   <button type="button" class="m51-slot" data-m51="lmb" tabindex="-1"><small>LMB</small><strong id="m51LmbName">TRI-PULSE</strong><span id="m51LmbState">READY</span></button>
+   <button type="button" class="m51-slot" data-m51="rmb" tabindex="-1"><small>RMB</small><strong id="m51RmbName">HEX-BEAM</strong><span id="m51RmbState">25.0M</span></button>
+   <button type="button" class="m51-slot" data-m51="drones" tabindex="-1"><small>2</small><strong>HEX-DRONES</strong><span id="m51Drones">READY</span></button>
+   <button type="button" class="m51-slot" data-m51="missiles" tabindex="-1"><small>F</small><strong>HEX-SWARM</strong><span id="m51Msl">READY</span></button>
+   <button type="button" class="m51-slot" data-m51="katana" tabindex="-1"><small>Y</small><strong>KATANA</strong><span id="m51Katana">READY</span></button>
+   <button type="button" class="m51-slot" data-m51="overdrive" tabindex="-1"><small>E</small><strong>OVERDRIVE</strong><span id="m51Ovd">READY</span></button>
+   <button type="button" class="m51-slot m51-ult" data-m51="ult" tabindex="-1"><small>Q</small><strong>SINGULARITY</strong><span id="m51Ult">100%</span></button>
   </div>
   <div id="status" role="status"></div>
  </div>

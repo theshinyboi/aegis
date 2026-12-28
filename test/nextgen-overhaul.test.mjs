@@ -374,7 +374,7 @@ test('Plaza Lobby is a complete building; Skill Wheel adapts to all update keybi
   const rv=buildSkillList({rivals:true},{hulkbuster:false,inPatrol:false})
   const hbSkills=buildSkillList({},{hulkbuster:true,inPatrol:false})
   assert.ok(std.length>=8&&nano.length>std.length)
-  assert.ok(m51.some(s=>s.id==='m51_missiles')&&m51.some(s=>s.id==='m51_overdrive')&&m51.some(s=>s.id==='m51_ult'))
+  assert.equal(m51.length,0,'Model 51 excludes Skill Wheel and uses on-screen skill tab only')
   assert.ok(rv.some(s=>s.id==='rv_missiles')&&rv.some(s=>s.id==='rv_ult'))
   assert.ok(hbSkills.some(s=>s.id==='hb_clap')&&hbSkills.some(s=>s.id==='hb_ram'))
   for(const id of ['forge']){

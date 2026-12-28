@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {quantizeGeometry} from './engine-opt.js'
 
 // Procedural GPU-Instanced Environment & Atmosphere Dressing.
 // Uses seeded deterministic PRNG, paired InstancedMeshes (zero draw-call bloat),
@@ -175,15 +176,22 @@ export function buildProceduralInstancing({
   const dummy=new T.Object3D()
   const color=new T.Color()
   const animated=[]
+  let quantizedBytesSaved=0
+  const qGeo=g=>{
+    const r=quantizeGeometry(g,{quantizePosition:true,quantizeNormal:true,quantizeUv:true})
+    quantizedBytesSaved+=r.savedBytes||0
+    return g
+  }
+  let arcticForestLod0=[]
 
   // ----- ARCTIC INSTANCED PROPS -----
   const arcticData=generateArcticPlacements({heightFn:arcticTerrainHeight})
   if(arcticMapGroup){
     // 1. Multi-tier alpine pine trees (trunk + lower bough + upper bough = 3 crisp instanced draws)
     const tn=arcticData.trees.length
-    const trunkGeo=new T.CylinderGeometry(.24,.42,4.4,6);trunkGeo.translate(0,2.2,0)
-    const boughGeoA=new T.ConeGeometry(2.6,5.8,7);boughGeoA.translate(0,5.2,0)
-    const boughGeoB=new T.ConeGeometry(1.9,4.8,7);boughGeoB.translate(0,8.2,0)
+    const trunkGeo=qGeo(new T.CylinderGeometry(.24,.42,4.4,6).translate(0,2.2,0))
+    const boughGeoA=qGeo(new T.ConeGeometry(2.6,5.8,7).translate(0,5.2,0))
+    const boughGeoB=qGeo(new T.ConeGeometry(1.9,4.8,7).translate(0,8.2,0))
     const trunkMat=new T.MeshStandardMaterial({color:0x4b382a,roughness:.92,metalness:.04})
     const pineMat=new T.MeshStandardMaterial({color:0x2b5a4d,roughness:.84,metalness:.02})
     const snowCapMat=new T.MeshStandardMaterial({color:0xddeef8,roughness:.78,metalness:.04})
@@ -215,10 +223,11 @@ export function buildProceduralInstancing({
       im.receiveShadow=true
       arcticMapGroup.add(im)
     }
+    arcticForestLod0=[trunks,boughsA,boughsB]
 
     // 2. Basalt & snow-dusted boulders
     const bn=arcticData.boulders.length
-    const rockGeo=new T.DodecahedronGeometry(1.4,0)
+    const rockGeo=qGeo(new T.DodecahedronGeometry(1.4,0))
     const rockMat=materials.rock||new T.MeshStandardMaterial({color:0x607284,roughness:.88,metalness:.10})
     const rocks=new T.InstancedMesh(rockGeo,rockMat,bn)
     rocks.name='Arctic Instanced Boulders'
@@ -240,7 +249,7 @@ export function buildProceduralInstancing({
 
     // 3. Glacial ice crystal clusters
     const cn=arcticData.crystals.length
-    const crysGeo=new T.OctahedronGeometry(1.1,0);crysGeo.scale(0.65,2.4,0.65);crysGeo.translate(0,1.6,0)
+    const crysGeo=qGeo(new T.OctahedronGeometry(1.1,0).scale(0.65,2.4,0.65).translate(0,1.6,0))
     const crysMat=materials.ice||new T.MeshPhysicalMaterial({color:0x92dcff,metalness:.18,roughness:.12,clearcoat:.9,emissive:0x1b5a8a,emissiveIntensity:.35})
     const crystals=new T.InstancedMesh(crysGeo,crysMat,cn)
     crystals.name='Arctic Instanced Ice Crystals'
@@ -261,8 +270,8 @@ export function buildProceduralInstancing({
 
     // 4. Hangar apron illuminated beacon pylons
     const pn=arcticData.pylons.length
-    const postGeo=new T.CylinderGeometry(.14,.18,1.35,6);postGeo.translate(0,.675,0)
-    const capGeo=new T.BoxGeometry(.26,.22,.26);capGeo.translate(0,1.42,0)
+    const postGeo=qGeo(new T.CylinderGeometry(.14,.18,1.35,6).translate(0,.675,0))
+    const capGeo=qGeo(new T.BoxGeometry(.26,.22,.26).translate(0,1.42,0))
     const postMat=new T.MeshStandardMaterial({color:0x2b3644,metalness:.8,roughness:.35})
     const capMat=new T.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:2.6})
     const posts=new T.InstancedMesh(postGeo,postMat,pn)
@@ -291,8 +300,8 @@ export function buildProceduralInstancing({
   if(cityGroup){
     // 1. Floating navigation buoys around Stark Island
     const bn=cityData.buoys.length
-    const bGeo=new T.CylinderGeometry(.55,.85,1.2,8);bGeo.translate(0,.4,0)
-    const lGeo=new T.SphereGeometry(.32,8,6);lGeo.translate(0,1.55,0)
+    const bGeo=qGeo(new T.CylinderGeometry(.55,.85,1.2,8).translate(0,.4,0))
+    const lGeo=qGeo(new T.SphereGeometry(.32,8,6).translate(0,1.55,0))
     const bMat=new T.MeshStandardMaterial({color:0x2b3642,metalness:.75,roughness:.36})
     const lMat=new T.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:3.0})
     buoyBase=new T.InstancedMesh(bGeo,bMat,bn)
@@ -315,7 +324,7 @@ export function buildProceduralInstancing({
 
     // 2. Solar collector panels on Stark Plaza
     const sn=cityData.solar.length
-    const panelGeo=new T.BoxGeometry(2.8,.12,1.9);panelGeo.rotateX(-0.34);panelGeo.translate(0,.7,0)
+    const panelGeo=qGeo(new T.BoxGeometry(2.8,.12,1.9).rotateX(-0.34).translate(0,.7,0))
     const panelMat=new T.MeshPhysicalMaterial({color:0x102845,metalness:.82,roughness:.16,clearcoat:.9,clearcoatRoughness:.08})
     const panels=new T.InstancedMesh(panelGeo,panelMat,sn)
     panels.name='Instanced Solar Arrays'
@@ -332,7 +341,7 @@ export function buildProceduralInstancing({
     // 3. Stark Plaza perimeter architectural bollards / stanchions
     const stn=cityData.stanchions.length
     if(stn>0){
-      const sGeo=new T.CylinderGeometry(.12,.16,1.05,8);sGeo.translate(0,.525,0)
+      const sGeo=qGeo(new T.CylinderGeometry(.12,.16,1.05,8).translate(0,.525,0))
       const sMat=new T.MeshStandardMaterial({color:0x607288,metalness:.88,roughness:.24})
       const stanchions=new T.InstancedMesh(sGeo,sMat,stn)
       stanchions.name='Stark Plaza Instanced Stanchions'
@@ -349,7 +358,7 @@ export function buildProceduralInstancing({
 
     // 4. Ambient drifting atmospheric motes around Stark Tower (zero-GC animation)
     const mn=cityData.motes.length
-    const mGeo=new T.OctahedronGeometry(.5,0)
+    const mGeo=qGeo(new T.OctahedronGeometry(.5,0))
     const mMat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.58,blending:T.AdditiveBlending,depthWrite:false})
     moteMesh=new T.InstancedMesh(mGeo,mMat,mn)
     moteMesh.name='Stark Tower Atmospheric Motes'
@@ -408,6 +417,8 @@ export function buildProceduralInstancing({
 
   return {
     update,
+    arcticForestLod0,
+    quantizedBytesSaved,
     stats:()=>({
       arcticTrees:arcticData.trees.length,
       arcticBoulders:arcticData.boulders.length,
@@ -417,7 +428,8 @@ export function buildProceduralInstancing({
       solar:cityData.solar.length,
       stanchions:cityData.stanchions.length,
       motes:cityData.motes.length,
-      instancedMeshes:animated.length
+      instancedMeshes:animated.length,
+      quantizedBytesSaved
     })
   }
 }

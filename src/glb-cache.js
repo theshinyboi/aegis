@@ -5,8 +5,8 @@ const CACHE_NAME = 'aegis-assets-v1'
 const bufferCache = new Map()
 
 /**
- * Fetches a lazy GLB binary with persistent CacheStorage backing so repeated
- * visits and hard refreshes avoid re-downloading large model files.
+ * Fetches a lazy GLB binary with persistent CacheStorage and in-memory caching
+ * so repeated visits, suit swaps, and hard refreshes avoid re-downloading large model files.
  */
 export function fetchGlbBuffer(url, label = 'GLB') {
   if (typeof fetch !== 'function') return Promise.resolve(null)
@@ -21,7 +21,9 @@ export function fetchGlbBuffer(url, label = 'GLB') {
     if (cache) {
       try {
         const hit = await cache.match(url)
-        if (hit && hit.ok) return await hit.arrayBuffer()
+        if (hit && hit.ok) {
+          return await hit.arrayBuffer()
+        }
       } catch {}
     }
     const res = await fetch(url, { credentials: 'same-origin' })
@@ -42,6 +44,11 @@ export function fetchGlbBuffer(url, label = 'GLB') {
 
   bufferCache.set(url, task)
   return task
+}
+
+export function preloadGlbBuffers(urls = []) {
+  if (typeof fetch !== 'function') return Promise.resolve([])
+  return Promise.allSettled(urls.filter(Boolean).map(u => fetchGlbBuffer(u, 'Preload GLB')))
 }
 
 /**
