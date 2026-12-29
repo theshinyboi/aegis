@@ -105,8 +105,10 @@ export function deck33(scene,carrier,hooks={}) {
     hooks.notify?.('Meridian secure · deck cleared',3)
   }
   function drop(a) {
+    const wasAlive=a.hp>0
     a.hp=a.charge=a.flash=0
     a.collapse=.001
+    if(wasAlive&&!a.crew)hooks.onKill?.('meridian',a)
   }
   function free(x,z) {
     return abs(x)<=48&&abs(z)<=45&&carrier.deckAt(x,z)
@@ -389,5 +391,14 @@ export function deck33(scene,carrier,hooks={}) {
     prepare(4)
     return people
   }
-  return {preflight,update,ray,damage,reset,get active(){return active},stats}
+  function targets() {
+    if(!active||carrier.falling||carrier.wrecked)return []
+    return foes.filter(a=>a.hp>0&&a.root.visible).map(a=>({
+      id:'meridian:'+a.id,
+      label:a.robot?'MERIDIAN BOT':'MERIDIAN RAIDER',
+      pos:carrier.world(a.p.clone().addScaledVector(T.Object3D.DEFAULT_UP,1.07*a.height)),
+      priority:.08
+    }))
+  }
+  return {preflight,update,ray,damage,reset,targets,get active(){return active},stats}
 }

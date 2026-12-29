@@ -79,27 +79,25 @@ function createAdAtlasTextures() {
       c.fillStyle = '#33080e'; c.font = '800 24px "Plus Jakarta Sans", sans-serif'; c.fillText('TKTS TICKETS AVAILABLE', w / 2, 448)
       c.textAlign = 'left'
     },
-    // 2: CHRONO LUXURY WATCHES · FIFTH AVENUE
+    // 2: COCA-COLA CLASSIC
     (c, w, h) => {
       const g = c.createLinearGradient(0, 0, w, h)
-      g.addColorStop(0, '#04261a'); g.addColorStop(1, '#0c4a35')
+      g.addColorStop(0, '#c40014'); g.addColorStop(0.55, '#e80a22'); g.addColorStop(1, '#99000d')
       c.fillStyle = g; c.fillRect(0, 0, w, h)
-      c.strokeStyle = '#d9b466'; c.lineWidth = 5; c.strokeRect(20, 20, w - 40, h - 40)
-      const wx = w * 0.72, wy = h * 0.52
-      c.fillStyle = '#d7b46a'; c.beginPath(); c.arc(wx, wy, 112, 0, Math.PI * 2); c.fill()
-      c.fillStyle = '#0b2d21'; c.beginPath(); c.arc(wx, wy, 94, 0, Math.PI * 2); c.fill()
-      c.strokeStyle = '#f5d98f'; c.lineWidth = 4
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2
-        c.beginPath(); c.moveTo(wx + Math.cos(a) * 74, wy + Math.sin(a) * 74)
-        c.lineTo(wx + Math.cos(a) * 88, wy + Math.sin(a) * 88); c.stroke()
+      // Dynamic white ribbon wave
+      c.strokeStyle = 'rgba(255,255,255,0.92)'; c.lineWidth = 22
+      c.beginPath(); c.moveTo(-20, h * 0.68); c.bezierCurveTo(w * 0.28, h * 0.42, w * 0.68, h * 0.92, w + 20, h * 0.56); c.stroke()
+      c.strokeStyle = 'rgba(255,215,215,0.45)'; c.lineWidth = 8
+      c.beginPath(); c.moveTo(-20, h * 0.76); c.bezierCurveTo(w * 0.3, h * 0.52, w * 0.7, h * 0.98, w + 20, h * 0.64); c.stroke()
+      // Subtle effervescent bubbles
+      for (const [bx, by, br] of [[92, 110, 14], [430, 130, 18], [405, 92, 8], [130, 390, 11], [380, 405, 15]]) {
+        c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.arc(bx, by, br, 0, Math.PI * 2); c.fill()
       }
-      c.beginPath(); c.moveTo(wx, wy); c.lineTo(wx + 32, wy - 48); c.moveTo(wx, wy); c.lineTo(wx - 44, wy - 14); c.stroke()
-      c.fillStyle = '#f5d78c'; c.font = '700 38px Georgia, serif'; c.fillText('GENÈVE', 42, 146)
-      c.fillStyle = '#ffffff'; c.font = '800 44px Georgia, serif'; c.fillText('AETERNUM', 42, 204)
-      c.fillStyle = '#bde5d4'; c.font = '600 22px "Plus Jakarta Sans", sans-serif'; c.fillText('FIFTH AVENUE FLAGSHIP', 42, 300)
-      c.fillText('PERPETUAL CALIBRE 89', 42, 336)
-      c.fillStyle = '#e7c375'; c.font = '700 20px "JetBrains Mono", monospace'; c.fillText('725 FIFTH AVE · MANHATTAN', 42, 434)
+      c.textAlign = 'center'
+      c.fillStyle = '#ffffff'; c.font = 'italic 700 84px Georgia, serif'; c.fillText('Coca-Cola', w / 2, 232)
+      c.fillStyle = 'rgba(255,244,244,0.92)'; c.font = '700 22px "Plus Jakarta Sans", sans-serif'
+      c.fillText('REAL MAGIC · NEW YORK', w / 2, 434)
+      c.textAlign = 'left'
     },
     // 3: METRO DAILY BREAKING NEWS TICKER
     (c, w, h) => {
@@ -115,61 +113,72 @@ function createAdAtlasTextures() {
       c.fillStyle = '#202d44'; c.fillRect(0, 426, w, 86)
       c.fillStyle = '#5ee3ff'; c.font = '700 26px "JetBrains Mono", monospace'; c.fillText('DOW ▲ +1.84%   TEMP 64°F   NYC 24/7', 34, 478)
     },
-    // 4: STUDIO PRO AUDIO · SONIC 3D
+    // 4: ZARA EDITORIAL FASHION
+    (c, w, h) => {
+      c.fillStyle = '#f4f0e9'; c.fillRect(0, 0, w, h)
+      c.fillStyle = '#141414'; c.fillRect(28, 28, w - 56, h - 56)
+      c.fillStyle = '#ebe5dc'; c.fillRect(36, 36, w - 72, h - 72)
+      c.fillStyle = '#1a1a1a'
+      c.fillRect(58, 290, 396, 146)
+      c.textAlign = 'center'
+      c.fillStyle = '#111111'; c.font = '700 132px Georgia, serif'; c.fillText('ZARA', w / 2, 224)
+      c.fillStyle = '#f4f0e9'; c.font = '600 24px "Plus Jakarta Sans", sans-serif'; c.fillText('AUTUMN / WINTER · SOHO', w / 2, 354)
+      c.fillStyle = '#bfb8ad'; c.font = '500 18px "JetBrains Mono", monospace'; c.fillText('500 BROADWAY · FLAGSHIP', w / 2, 396)
+      c.textAlign = 'left'
+    },
+    // 5: NIKE KINETIC
     (c, w, h) => {
       const g = c.createLinearGradient(0, 0, w, h)
-      g.addColorStop(0, '#090b10'); g.addColorStop(1, '#1b1736')
+      g.addColorStop(0, '#0a0b0e'); g.addColorStop(0.62, '#181c24'); g.addColorStop(1, '#ff5318')
       c.fillStyle = g; c.fillRect(0, 0, w, h)
-      for (let i = 0; i < 24; i++) {
-        const bx = 36 + i * 19, bh = 38 + Math.abs(Math.sin(i * 0.52)) * 130
-        c.fillStyle = i % 2 ? '#59d7ff' : '#8b6cff'
-        c.fillRect(bx, h - 76 - bh, 12, bh)
-      }
-      c.fillStyle = '#ffffff'; c.font = '900 54px "Plus Jakarta Sans", sans-serif'; c.fillText('SONIC STUDIO', 34, 118)
-      c.fillStyle = '#5ee3ff'; c.font = '700 30px "Plus Jakarta Sans", sans-serif'; c.fillText('SPATIAL ACOUSTICS PRO', 34, 166)
-      c.fillStyle = '#cbd6f0'; c.font = '600 24px "Plus Jakarta Sans", sans-serif'; c.fillText('HEAR EVERY CITY FREQUENCY', 34, 232)
+      c.fillStyle = '#ff6824'
+      c.beginPath(); c.moveTo(300, 0); c.lineTo(512, 0); c.lineTo(512, 512); c.lineTo(185, 512); c.closePath(); c.fill()
+      // Iconic stylized swoosh arc
+      c.fillStyle = '#ffffff'
+      c.beginPath()
+      c.moveTo(92, 336)
+      c.quadraticCurveTo(132, 412, 268, 356)
+      c.lineTo(446, 286)
+      c.quadraticCurveTo(222, 344, 152, 326)
+      c.quadraticCurveTo(118, 316, 134, 288)
+      c.closePath()
+      c.fill()
+      c.fillStyle = '#ffffff'; c.font = '900 72px "Oswald", sans-serif'; c.fillText('NIKE', 42, 118)
+      c.fillStyle = '#ffe5d6'; c.font = '800 44px "Oswald", sans-serif'; c.fillText('JUST DO IT.', 42, 198)
+      c.fillStyle = '#111419'; c.fillRect(42, 416, 232, 48)
+      c.fillStyle = '#ffffff'; c.font = '800 20px "Plus Jakarta Sans", sans-serif'; c.fillText('AIR MAX · NYC 2026', 62, 448)
     },
-    // 5: APEX ATHLETICS NYC MARATHON
+    // 6: APPLE TITANIUM MONOLITH
+    (c, w, h) => {
+      const g = c.createLinearGradient(0, 0, 0, h)
+      g.addColorStop(0, '#0b0c10'); g.addColorStop(0.5, '#191d24'); g.addColorStop(1, '#090a0d')
+      c.fillStyle = g; c.fillRect(0, 0, w, h)
+      const glow = c.createRadialGradient(w * 0.5, h * 0.62, 18, w * 0.5, h * 0.62, 190)
+      glow.addColorStop(0, 'rgba(155,190,230,0.28)'); glow.addColorStop(1, 'rgba(0,0,0,0)')
+      c.fillStyle = glow; c.fillRect(0, 0, w, h)
+      // Minimalist titanium device frame
+      c.fillStyle = '#383d46'; fillRoundedRect(c, 192, 232, 128, 224, 22); c.fill()
+      c.fillStyle = '#101318'; fillRoundedRect(c, 200, 240, 112, 208, 16); c.fill()
+      c.fillStyle = '#525b68'; c.beginPath(); c.arc(228, 268, 12, 0, Math.PI * 2); c.arc(228, 298, 12, 0, Math.PI * 2); c.arc(254, 283, 12, 0, Math.PI * 2); c.fill()
+      c.textAlign = 'center'
+      c.fillStyle = '#f5f7fa'; c.font = '700 62px "Plus Jakarta Sans", sans-serif'; c.fillText('iPhone Pro', w / 2, 118)
+      c.fillStyle = '#aeb6c4'; c.font = '500 28px "Plus Jakarta Sans", sans-serif'; c.fillText('Forged in Titanium.', w / 2, 168)
+      c.fillStyle = '#6e7785'; c.font = '600 18px "JetBrains Mono", monospace'; c.fillText('APPLE · FIFTH AVENUE', w / 2, 484)
+      c.textAlign = 'left'
+    },
+    // 7: SAMSUNG GALAXY ULTRA
     (c, w, h) => {
       const g = c.createLinearGradient(0, 0, w, h)
-      g.addColorStop(0, '#161b24'); g.addColorStop(0.6, '#273042'); g.addColorStop(1, '#e85325')
+      g.addColorStop(0, '#041236'); g.addColorStop(0.55, '#0c3082'); g.addColorStop(1, '#1868db')
       c.fillStyle = g; c.fillRect(0, 0, w, h)
-      c.fillStyle = '#ff6a2b'
-      c.beginPath(); c.moveTo(310, 0); c.lineTo(512, 0); c.lineTo(512, 512); c.lineTo(190, 512); c.closePath(); c.fill()
-      c.fillStyle = '#ffffff'; c.font = '900 58px "Oswald", sans-serif'; c.fillText('OUTRUN', 34, 134)
-      c.fillText('THE SKYLINE', 34, 198)
-      c.fillStyle = '#ffe3cf'; c.font = '700 26px "Plus Jakarta Sans", sans-serif'; c.fillText('APEX CARBON RACER IV', 34, 268)
-      c.fillStyle = '#111622'; c.fillRect(34, 386, 224, 54)
-      c.fillStyle = '#ffffff'; c.font = '800 22px "Plus Jakarta Sans", sans-serif'; c.fillText('MANHATTAN RUN', 50, 421)
-    },
-    // 6: SOHO ESPRESSO & ROASTERY
-    (c, w, h) => {
-      c.fillStyle = '#f2e8d7'; c.fillRect(0, 0, w, h)
-      c.fillStyle = '#2d1c14'; c.fillRect(22, 22, w - 44, h - 44)
-      const gx = w * 0.72, gy = h * 0.56
-      c.fillStyle = '#f5ead6'; c.beginPath(); c.arc(gx, gy, 102, 0, Math.PI * 2); c.fill()
-      c.fillStyle = '#7c4526'; c.beginPath(); c.arc(gx, gy, 80, 0, Math.PI * 2); c.fill()
-      c.fillStyle = '#d49e6a'; c.beginPath(); c.arc(gx - 12, gy - 12, 42, 0, Math.PI * 2); c.fill()
-      c.fillStyle = '#f5e7cf'; c.font = '800 44px Georgia, serif'; c.fillText('SOHO', 46, 136)
-      c.fillStyle = '#e5a96b'; c.font = '800 46px Georgia, serif'; c.fillText('ROASTERS', 46, 192)
-      c.fillStyle = '#d8c2a6'; c.font = '600 22px "Plus Jakarta Sans", sans-serif'; c.fillText('SINGLE ORIGIN ESPRESSO', 46, 266)
-      c.fillText('OPEN 6AM – MIDNIGHT', 46, 302)
-      c.fillStyle = '#f5d2a4'; c.font = '700 20px "JetBrains Mono", monospace'; c.fillText('SPRING ST · NEW YORK', 46, 434)
-    },
-    // 7: PIXEL ARCADE / TIMES SQUARE EXPO
-    (c, w, h) => {
-      const g = c.createLinearGradient(0, 0, w, h)
-      g.addColorStop(0, '#0b1840'); g.addColorStop(1, '#1253a4')
-      c.fillStyle = g; c.fillRect(0, 0, w, h)
-      c.fillStyle = '#ff3864'; fillRoundedRect(c, 36, 40, w - 72, 92, 16); c.fill()
-      c.fillStyle = '#ffffff'; c.font = '900 44px "Plus Jakarta Sans", sans-serif'; c.fillText('TIMES SQUARE', 64, 101)
-      c.fillStyle = '#4ff0ff'; c.font = '800 50px "Plus Jakarta Sans", sans-serif'; c.fillText('ARCADE EXPO', 36, 226)
-      c.fillStyle = '#ffe066'; c.font = '700 28px "Plus Jakarta Sans", sans-serif'; c.fillText('42ND ST & BROADWAY', 36, 286)
-      for (let i = 0; i < 6; i++) {
-        c.fillStyle = ['#4ff0ff', '#ffe066', '#ff5983', '#6effa0', '#4ff0ff', '#ffe066'][i]
-        c.fillRect(36 + i * 74, 344, 56, 56)
-      }
-      c.fillStyle = '#d8ebff'; c.font = '700 22px "JetBrains Mono", monospace'; c.fillText('VR · SIMULATORS · LIVE TOURNAMENT', 36, 456)
+      c.strokeStyle = 'rgba(110,220,255,0.34)'; c.lineWidth = 4
+      c.beginPath(); c.arc(w * 0.78, h * 0.56, 155, 0, Math.PI * 2); c.stroke()
+      c.beginPath(); c.arc(w * 0.78, h * 0.56, 108, 0, Math.PI * 2); c.stroke()
+      c.fillStyle = '#ffffff'; c.font = '900 48px "Plus Jakarta Sans", sans-serif'; c.fillText('SAMSUNG', 38, 114)
+      c.fillStyle = '#7be6ff'; c.font = '800 56px "Plus Jakarta Sans", sans-serif'; c.fillText('Galaxy', 38, 224)
+      c.fillStyle = '#ffffff'; c.font = '700 44px "Plus Jakarta Sans", sans-serif'; c.fillText('S26 ULTRA', 38, 282)
+      c.fillStyle = '#c8e4ff'; c.font = '600 22px "Plus Jakarta Sans", sans-serif'; c.fillText('TIMES SQUARE SHOWCASE', 38, 392)
+      c.fillStyle = '#5ee3ff'; c.fillRect(38, 418, 210, 8)
     }
   ]
 
@@ -294,7 +303,7 @@ export function planWallBillboards(towers = [], opts = {}) {
       const maxShift = Math.max(0, (face.wallW - targetW) * 0.5 - 2.2)
       const shift = (rng() - 0.5) * 2 * Math.min(maxShift, 3.5)
       const tx = -face.nz, tz = face.nx
-      const flushOut = 0.16
+      const flushOut = 0.44
 
       placements.push({
         buildingId: t.id ?? 0,
@@ -347,7 +356,10 @@ export function createTimesSquare(scene, { lots = [], towers = [], group: parent
     emissiveMap: adEmissiveMap,
     emissiveIntensity: 1.05,
     roughness: 0.34,
-    metalness: 0.08
+    metalness: 0.08,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4
   })
 
   // 1. Exterior Wall-Mounted Real NYC Ad Billboards across Manhattan skyscrapers
@@ -359,8 +371,17 @@ export function createTimesSquare(scene, { lots = [], towers = [], group: parent
   if (wallBills.length) {
     const faceArrays = { pos: [], norm: [], uv: [], idx: [] }
     const frameGeo = new THREE.BoxGeometry(1, 1, 1)
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0x1a212b, metalness: 0.72, roughness: 0.34 })
-    const frameMesh = new THREE.InstancedMesh(frameGeo, frameMat, wallBills.length)
+    const frameMat = new THREE.MeshStandardMaterial({
+      color: 0x1a212b,
+      metalness: 0.72,
+      roughness: 0.34,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2
+    })
+    // 4 hollow perimeter bezel bars + 1 recessed rear backplate per billboard so ZERO frame geometry overlaps the ad plane
+    const frameMesh = new THREE.InstancedMesh(frameGeo, frameMat, wallBills.length * 5)
+    frameMesh.name = 'NYC Wall Ad Billboard Frames'
     const hoodGeo = new THREE.BoxGeometry(1, 1, 1)
     const hoodMat = new THREE.MeshBasicMaterial({ color: 0xffe9be })
     const hoodMesh = new THREE.InstancedMesh(hoodGeo, hoodMat, wallBills.length)
@@ -370,25 +391,62 @@ export function createTimesSquare(scene, { lots = [], towers = [], group: parent
     const euler = new THREE.Euler()
     const vPos = new THREE.Vector3()
     const vScale = new THREE.Vector3()
+    const bezelW = 0.32
+    const bezelDepth = 0.28
+    const backDepth = 0.08
+    let fi = 0
 
     wallBills.forEach((b, i) => {
       const col = b.panel % 4, row = Math.floor(b.panel / 4)
       const u0 = col * 0.25 + 0.004, u1 = (col + 1) * 0.25 - 0.004
-      // Canvas image Y top=0 flips in WebGL UV (v=1 top, v=0 bottom)
+      // Canvas image Y top=0 flips in WebGL UV (v=1 top, v=0 bottom).
+      // Mount ad plane at b + n*0.08 (0.52m off wall), leaving a 0.20m clear gap in front of the recessed backplate
+      // (ends at b - n*0.12) and clearing building mullions/cornices (<= 0.24m).
       const v1 = 1 - row * 0.5 - 0.006, v0 = 1 - (row + 1) * 0.5 + 0.006
-      addPlaneQuad(faceArrays, b.x + b.nx * 0.09, b.y, b.z + b.nz * 0.09, b.yaw, b.width, b.height, u0, v0, u1, v1)
+      addPlaneQuad(faceArrays, b.x + b.nx * 0.08, b.y, b.z + b.nz * 0.08, b.yaw, b.width, b.height, u0, v0, u1, v1)
 
       quat.setFromEuler(euler.set(0, b.yaw, 0))
-      vPos.set(b.x - b.nx * 0.02, b.y, b.z - b.nz * 0.02)
-      vScale.set(b.width + 0.6, b.height + 0.6, 0.22)
-      mat4.compose(vPos, quat, vScale)
-      frameMesh.setMatrixAt(i, mat4)
+      const tx = Math.cos(b.yaw), tz = -Math.sin(b.yaw)
+      const bzX = b.x - b.nx * 0.02, bzZ = b.z - b.nz * 0.02
 
-      vPos.set(b.x + b.nx * 0.24, b.y + b.height * 0.5 + 0.22, b.z + b.nz * 0.24)
+      // Top bezel bar
+      vPos.set(bzX, b.y + b.height * 0.5 + bezelW * 0.5, bzZ)
+      vScale.set(b.width + bezelW * 2, bezelW, bezelDepth)
+      mat4.compose(vPos, quat, vScale)
+      frameMesh.setMatrixAt(fi++, mat4)
+
+      // Bottom bezel bar
+      vPos.set(bzX, b.y - b.height * 0.5 - bezelW * 0.5, bzZ)
+      vScale.set(b.width + bezelW * 2, bezelW, bezelDepth)
+      mat4.compose(vPos, quat, vScale)
+      frameMesh.setMatrixAt(fi++, mat4)
+
+      // Left bezel bar
+      vPos.set(bzX - tx * (b.width * 0.5 + bezelW * 0.5), b.y, bzZ - tz * (b.width * 0.5 + bezelW * 0.5))
+      vScale.set(bezelW, b.height, bezelDepth)
+      mat4.compose(vPos, quat, vScale)
+      frameMesh.setMatrixAt(fi++, mat4)
+
+      // Right bezel bar
+      vPos.set(bzX + tx * (b.width * 0.5 + bezelW * 0.5), b.y, bzZ + tz * (b.width * 0.5 + bezelW * 0.5))
+      vScale.set(bezelW, b.height, bezelDepth)
+      mat4.compose(vPos, quat, vScale)
+      frameMesh.setMatrixAt(fi++, mat4)
+
+      // Recessed rear backplate (spans b - n*0.20 .. b - n*0.12, safely behind ad at b + n*0.08)
+      vPos.set(b.x - b.nx * 0.16, b.y, b.z - b.nz * 0.16)
+      vScale.set(b.width + 0.04, b.height + 0.04, backDepth)
+      mat4.compose(vPos, quat, vScale)
+      frameMesh.setMatrixAt(fi++, mat4)
+
+      // Overhead marquee light hood strictly above top bezel bar
+      vPos.set(b.x + b.nx * 0.16, b.y + b.height * 0.5 + bezelW + 0.08, b.z + b.nz * 0.16)
       vScale.set(b.width * 0.88, 0.14, 0.42)
       mat4.compose(vPos, quat, vScale)
       hoodMesh.setMatrixAt(i, mat4)
     })
+    frameMesh.instanceMatrix.needsUpdate = true
+    hoodMesh.instanceMatrix.needsUpdate = true
 
     const billGeo = new THREE.BufferGeometry()
     billGeo.setAttribute('position', new THREE.Float32BufferAttribute(faceArrays.pos, 3))
@@ -492,7 +550,14 @@ export function createTimesSquare(scene, { lots = [], towers = [], group: parent
   tsRoot.add(tktsSign)
 
   // One Times Square Megascreen Tower (south sector z = +16 local)
-  const darkTowerMat = new THREE.MeshStandardMaterial({ color: 0x161c26, metalness: 0.72, roughness: 0.28 })
+  const darkTowerMat = new THREE.MeshStandardMaterial({
+    color: 0x161c26,
+    metalness: 0.72,
+    roughness: 0.28,
+    polygonOffset: true,
+    polygonOffsetFactor: 2,
+    polygonOffsetUnits: 2
+  })
   const steelMat = new THREE.MeshStandardMaterial({ color: 0x455264, metalness: 0.85, roughness: 0.24 })
   const otsH = 74
   const otsBody = new THREE.Mesh(new THREE.BoxGeometry(15.6, otsH, 14.2), darkTowerMat)
@@ -513,10 +578,10 @@ export function createTimesSquare(scene, { lots = [], towers = [], group: parent
   for (let si = 0; si < screenSpecs.length; si++) {
     const sp = screenSpecs[si]
     const faceDefs = [
-      { x: 0, z: 16 - 7.18, yaw: Math.PI, w: 14.2, p: (sp.panel + 0) % 8 },
-      { x: 0, z: 16 + 7.18, yaw: 0, w: 14.2, p: (sp.panel + 2) % 8 },
-      { x: 7.88, z: 16, yaw: Math.PI * 0.5, w: 12.8, p: (sp.panel + 4) % 8 },
-      { x: -7.88, z: 16, yaw: -Math.PI * 0.5, w: 12.8, p: (sp.panel + 6) % 8 }
+      { x: 0, z: 16 - 7.42, yaw: Math.PI, w: 14.2, p: (sp.panel + 0) % 8 },
+      { x: 0, z: 16 + 7.42, yaw: 0, w: 14.2, p: (sp.panel + 2) % 8 },
+      { x: 8.12, z: 16, yaw: Math.PI * 0.5, w: 12.8, p: (sp.panel + 4) % 8 },
+      { x: -8.12, z: 16, yaw: -Math.PI * 0.5, w: 12.8, p: (sp.panel + 6) % 8 }
     ]
     for (const fd of faceDefs) {
       const col = fd.p % 4, row = Math.floor(fd.p / 4)
@@ -586,7 +651,7 @@ export function createTimesSquare(scene, { lots = [], towers = [], group: parent
 
     // Large theater LED banners overlooking the square
     const yaw = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5
-    const faceX = wx - side * 7.08
+    const faceX = wx - side * 7.32
     for (let k = 0; k < 2; k++) {
       const p = side < 0 ? (k === 0 ? 1 : 5) : (k === 0 ? 7 : 2)
       const col = p % 4, row = Math.floor(p / 4)

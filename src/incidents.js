@@ -1,5 +1,6 @@
 import {patrolKit} from './people21.js'
 import * as T from 'three'
+import {computeKnockbackImpulse,computeThrowVelocity,stepRagdollPhysics} from './combat-physics.js'
 
 const V=T.Vector3, UP=new V(0,1,0), DOWN=new V(0,-1,0)
 const {PI,sin,cos,max,min,abs,exp}=Math
@@ -154,6 +155,46 @@ function fighter(role,index){
  body.name='Patrol · '+role
  body.add(hips);body.bind(new T.Skeleton(bones))
  body.frustumCulled=false;body.receiveShadow=true
+ // Extra articulated armor & weapon attachments attached directly to skeleton bones
+ // so even patrolKit-skinned actors gain crisp silhouettes, tactical barrels, visors & jump packs.
+ const darkArmor=new T.MeshStandardMaterial({color:charcoal,roughness:.36,metalness:.68})
+ const trimArmor=new T.MeshStandardMaterial({color:trim,roughness:.28,metalness:.74})
+ const glowMat=new T.MeshBasicMaterial({color:lamps,toneMapped:false})
+ if(arms[1]?.fist){
+  // Forearm tactical plasma carbine / emitter barrel
+  const gun=new T.Mesh(new T.BoxGeometry(.075,.085,.34),darkArmor)
+  gun.position.set(0,-.08,.16);arms[1].elbow.add(gun)
+  const muzzle=new T.Mesh(new T.CylinderGeometry(.024,.032,.08,8).rotateX(PI*.5),glowMat)
+  muzzle.position.set(0,-.08,.34);arms[1].elbow.add(muzzle)
+ }
+ if(elite||leader){
+  // Articulated shoulder pauldrons & twin dorsal thruster vents
+  for(const {s,arm} of arms){
+   const pad=new T.Mesh(new T.BoxGeometry(.16,.13,.19),trimArmor)
+   pad.position.set(s*.085,.03,0);pad.rotation.z=-s*.28;arm.add(pad)
+   const strip=new T.Mesh(new T.BoxGeometry(.03,.09,.15),glowMat)
+   strip.position.set(s*.155,.04,0);strip.rotation.z=-s*.28;arm.add(strip)
+  }
+  const pack=new T.Mesh(new T.BoxGeometry(.30,.34,.14),darkArmor)
+  pack.position.set(0,.28,-.19);chest.add(pack)
+  const reactor=new T.Mesh(new T.CylinderGeometry(.065,.065,.035,12).rotateX(PI*.5),glowMat)
+  reactor.position.set(0,.30,.185);chest.add(reactor)
+  if(leader){
+   // Warden heavy crest fin & back twin rail pods
+   const crest=new T.Mesh(new T.BoxGeometry(.04,.16,.24),trimArmor)
+   crest.position.set(0,.21,-.02);head.add(crest)
+   for(const s of [-1,1]){
+    const pod=new T.Mesh(new T.BoxGeometry(.11,.22,.22),darkArmor)
+    pod.position.set(s*.21,.46,-.17);chest.add(pod)
+    const tip=new T.Mesh(new T.SphereGeometry(.032,8,6),glowMat)
+    tip.position.set(s*.21,.46,-.05);chest.add(tip)
+   }
+  }
+ }else{
+  // Raider tactical glowing visor bar & hip belt pouches
+  const visor=new T.Mesh(new T.BoxGeometry(.18,.032,.04),glowMat)
+  visor.position.set(0,.12,.145);head.add(visor)
+ }
  const root=new T.Group()
  root.add(body);root.scale.setScalar(scale)
  return {root,body,hips,chest,head,arms,legs,scale,elite,leader,jet}
@@ -279,7 +320,13 @@ function animate(e,t,dt){
  const isSwing=e.swing
  const hammer=e.kind==='smash'
  const turn=hammer?-.17*wind:.93*wind*isSwing-.74*strike*isSwing
- root.position.copy(e.p);root.rotation.y=e.face
+ root.position.copy(e.p)
+ if(e.ragdoll){
+  root.rotation.order='YXZ'
+  root.rotation.set(e.ragdoll.rx,e.ragdoll.ry,e.ragdoll.rz)
+ }else{
+  root.rotation.set(0,e.face,0)
+ }
  root.scale.setScalar(scale*(dead?1-smooth((age-2.6)/.63):1))
  const hopOffset=jet?.055*sin(t*3.7+seed):0
  const base=.878-.086*run+.032*run*cos(gait*2)-.123*wind-.094*strike-.092*stagger+.012*wave-.158*plant
@@ -495,7 +542,7 @@ function interfaceLayer(){
 
 // Short-lived encounters run within the existing street map. Combat actors
 // occupy a separate pool so a patrol can be restarted without rebuilding the city.
-export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alarm}){
+export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alarm,onKill}){
  const group=new T.Group()
  group.name='Patrol';group.visible=false;scene.add(group)
  const hud=interfaceLayer(), enemies=[],pool=[],pulses=[]
@@ -592,7 +639,7 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
   const e=Object.assign(a,{p,vel:new V(),kick:new V(),aim:new V(),face:Math.atan2(hero.x-p.x,hero.z-p.z),
    maxHP,hp:maxHP,pitch:0,h:rig.scale*1.12,flank:index%2===0?1:-1,swing:index%2===0?-1:1,kind:'hook',
    seed:Math.random()*PI*2,air:rig.jet,flash:0,run:0,stride:2,gait:index*1.23,cool:.84+.411*index,poise:0,
-   response:null,fallYaw:0,landing:null,wallAge:1,
+   response:null,fallYaw:0,landing:null,wallAge:1,ragdoll:null,grabbed:false,thrown:false,burstLeft:0,burstGap:0,
    ranged:1.75+index*.394,againstHero:true,contact:false,blocked:0,floor:floor(p),hop:0,think:0,ignore:index%2===0})
   enemies.push(e)
   set(e,'watch',.16+.135*index)
@@ -746,6 +793,15 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
   }
   return hit
  }
+ function startRagdoll(e,vx,vy,vz,spinScale=1){
+  e.ragdoll={
+   x:e.p.x,y:e.p.y,z:e.p.z,vx,vy,vz,
+   rx:e.rig.root.rotation.x||0,ry:e.face,rz:e.rig.root.rotation.z||0,
+   wx:(Math.random()>.5?1:-1)*(5.5+Math.random()*5.5)*spinScale,
+   wy:(Math.random()-.5)*6.5*spinScale,
+   wz:(Math.random()-.5)*7.5*spinScale
+  }
+ }
  function damage(e,amount,dir,type='pulse',point=null){
   if(!active||countdown>0||!e||!e.used||e.hp<=0||!Number.isFinite(amount)||amount<0)return 0
   const dealt=min(e.hp,amount)
@@ -754,28 +810,88 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
   shove.y=0
   if(shove.lengthSq()<.01)shove.copy(ahead(e.face)).negate()
   shove.normalize()
-  const parry=type==='parry',lift=type==='uppercut'
-  const heavy=['kick','slam','shock','salvo','fracture','chest','ram','throw'].includes(type)
+  const parry=type==='parry',lift=type==='uppercut',thrown=type==='throw'
+  const heavy=['kick','spinKick','jetRam','helmSmash','repulsorPalm','slam','shock','salvo','fracture','chest','ram','throw','laser'].includes(type)
   const flinch=e.poise<=0||lift||parry||heavy||!e.hp
+  const kb=computeKnockbackImpulse({amount:dealt,isPlayer:false,heavy,thrown,resistance:e.rig.leader?1.45:e.rig.elite?1.18:1})
   if(flinch){
    e.poise=e.rig.elite?47:20
-   e.kick.copy(shove).multiplyScalar((!e.hp?11:heavy?12.4:parry?4.7:lift?3.8:2.4)/(e.rig.elite?1.31:1))
-   e.kick.y=lift?10:!e.hp?6.33:heavy?4.2:1.04
-   e.vel.multiplyScalar(.21)
+   e.kick.copy(shove).multiplyScalar(kb.horiz)
+   e.kick.y=lift?max(10,kb.lift):!e.hp?max(6.8,kb.lift):kb.lift
+   e.vel.multiplyScalar(.18)
    e.cool=.6
-   if(e.hp>0)set(e,'stun',parry?1.29:lift?.79:heavy?.567:e.rig.elite?.217:.32)
-   else{
-    kills++;set(e,'fall',3.3);e.tag?.hide()
+   if(e.hp>0){
+    if(kb.ragdoll&&(heavy||thrown||lift)){
+     startRagdoll(e,e.kick.x,e.kick.y,e.kick.z,thrown?1.4:1.0)
+     set(e,'stun',max(.72,kb.stagger))
+    }else{
+     set(e,'stun',parry?1.29:lift?.79:heavy?.567:e.rig.elite?.217:.32)
+    }
+   }else{
+    kills++;e.grabbed=false;e.thrown=false
+    startRagdoll(e,e.kick.x*1.15,max(6.5,e.kick.y*1.05),e.kick.z*1.15,1.35)
+    set(e,'fall',3.3);e.tag?.hide()
     const yaw=Math.atan2(-shove.x,-shove.z)-e.face
     e.fallYaw=Math.atan2(sin(yaw),cos(yaw))
-    fx.hit(offset(e.p,e.h),UP,e.rig.elite?.48:.29)
+    fx.hit(offset(e.p,e.h),UP,e.rig.elite?.58:.38)
     sound.impact?.()
+    onKill?.(e.rig.leader?'warden':e.rig.elite?'heavy':'patrol',e)
    }
    e.marker.visible=false
   }
   if(dealt>0)takeImpact(e,shove,type,point,dealt,flinch)
   if(e.hp>0)fx.flash(offset(e.p,e.h),0xffbd5e,1.135,.19)
   return dealt
+ }
+ function grabEnemy(origin,heading,maxDist=9.0){
+  if(!active||countdown>0)return null
+  let best=null,bestDist=maxDist
+  for(const e of enemies){
+   if(e.hp<=0||!e.used||e.grabbed)continue
+   const d=offset(e.p,e.h).sub(origin),len=d.length()
+   if(len>bestDist)continue
+   const minDot=len<=3.6?-.35:.05
+   if(len>1.2&&heading&&d.clone().divideScalar(len).dot(heading)<minDot)continue
+   best=e;bestDist=len
+  }
+  if(!best)return null
+  best.grabbed=true;best.thrown=false;best.throwGrace=0;best.ragdoll=null;best.burstLeft=0
+  set(best,'stun',6.0)
+  best.marker.visible=false
+  best.rig.root.position.copy(best.p)
+  fx.flash(offset(best.p,best.h),0x6eeeff,1.5,.16)
+  return best
+ }
+ function holdEnemy(e,worldPos){
+  if(!e||!e.used||e.hp<=0)return false
+  e.grabbed=true
+  e.p.copy(worldPos)
+  const g=floor(e.p)+.25
+  if(e.p.y<g)e.p.y=g
+  e.floor=floor(e.p)
+  e.vel.setScalar(0);e.kick.setScalar(0)
+  e.rig.root.position.copy(e.p)
+  e.rig.root.rotation.set(0.35,e.face,0)
+  return true
+ }
+ function throwEnemy(e,dir,power=38){
+  if(!e||!e.used)return false
+  e.grabbed=false;e.thrown=true;e.throwGrace=.12
+  e.floor=floor(e.p)
+  if(e.p.y<e.floor+.45)e.p.y=e.floor+.45
+  const v=computeThrowVelocity(dir,power)
+  e.vel.set(v.x,v.y,v.z)
+  e.kick.set(0,0,0)
+  startRagdoll(e,v.x,v.y,v.z,1.55)
+  set(e,'stun',2.0)
+  fx.wave(offset(e.p,e.h),2.8)
+  sound.combat?.('throw')
+  return true
+ }
+ function releaseEnemy(e){
+  if(!e||!e.used)return
+  e.grabbed=false;e.thrown=false;e.throwGrace=0
+  if(e.hp>0)set(e,'stun',0.5)
  }
  function area(center,r,amount,dir,type='shock'){
   if(!active||countdown>0||r<=0)return 0
@@ -848,6 +964,44 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
   e.age+=dt;e.cool-=dt;e.ranged-=dt;e.flash-=dt;e.hop-=dt
   const rig=e.rig
   const dead=e.state==='fall',retreat=e.state==='escape'
+  if(e.grabbed){animate(e,clock,dt);return}
+  if(e.ragdoll){
+   const r=e.ragdoll
+   if(e.throwGrace>0)e.throwGrace=max(0,e.throwGrace-dt)
+   const res=stepRagdollPhysics(r,dt,e.floor+.04)
+   const rSpeed=Math.hypot(r.vx,r.vy,r.vz)
+   const rDir=rSpeed>.05?new V(r.vx,r.vy,r.vz).divideScalar(rSpeed):UP
+   const wall=e.thrown&&e.throwGrace<=0?trace(offset(e.p,.9),rDir,max(.6,Math.hypot(r.vx,r.vz)*dt*1.5),.4):null
+   e.p.set(r.x,r.y,r.z)
+   e.floor=floor(e.p)
+   if(r.y<e.floor+.04){r.y=e.floor+.04;e.p.y=r.y}
+   let bowled=null
+   if(e.thrown&&e.throwGrace<=0){
+    for(const other of enemies){
+     if(other===e||!other.used||other.hp<=0||other.grabbed)continue
+     if(offset(other.p,other.h).distanceToSquared(offset(e.p,e.h))<2.56){bowled=other;break}
+    }
+   }
+   if(e.thrown&&e.throwGrace<=0&&(res.bounced||wall||bowled)){
+    const impactAt=wall?.point||offset(e.p,.5)
+    e.thrown=false
+    fx.wave(impactAt,4.0);fx.hit(impactAt,wall?.normal||UP,.78);sound.impact?.()
+    const flatDir=new V(r.vx,0,r.vz)
+    if(flatDir.lengthSq()>1e-4)flatDir.normalize()
+    area(impactAt,4.6,52,flatDir,'shock')
+    damage(e,64,flatDir,'throw',impactAt)
+    r.vx*=.42;r.vz*=.42
+   }else if(res.bounced&&res.impactSpeed>5){
+    fx.flash(e.p,0xd8e0ea,.55,.1)
+   }
+   if(e.hp>0&&e.state==='stun'&&e.age>=e.duration-.12){
+    e.ragdoll=null;e.rig.root.rotation.set(0,e.face,0)
+   }
+   animate(e,clock,dt)
+   const hgt=e.p.y-e.floor
+   e.shade.visible=hgt<6;e.shade.position.set(e.p.x,e.floor+.042,e.p.z)
+   return
+  }
   const p=e.p,desired=new V()
   if((dead||retreat)&&e.age>e.duration){recycle(e);return}
   if(!dead&&!retreat){
@@ -933,9 +1087,18 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
     if(e.age>=e.duration){e.cool=1.42;set(e,'recover',rig.elite?.95:.63)}
    }else if(e.state==='charge'){
     if(e.age>=e.duration){
-     shot(e);e.ranged=rig.jet?2.48:3.34;set(e,'cast',.44)
+     shot(e)
+     // Elites & Wardens fire a rhythmic triple-pulse burst volley for richer combat cadence
+     if(e.rig.leader||e.rig.elite){e.burstLeft=e.rig.leader?2:1;e.burstGap=.18}
+     e.ranged=e.rig.jet?2.35:3.15;set(e,'cast',e.burstLeft?.62:.44)
     }
-   }else if(e.state==='stun'||e.state==='recover'||e.state==='cast'){
+   }else if(e.state==='cast'){
+    if(e.burstLeft>0){
+     e.burstGap-=dt
+     if(e.burstGap<=0){e.burstGap=.18;e.burstLeft--;shot(e)}
+    }
+    if(e.age>=e.duration)set(e,'pursue')
+   }else if(e.state==='stun'||e.state==='recover'){
     if(e.age>=e.duration)set(e,'pursue')
    }
    // Gentle mutual separation keeps all fighters in reach without stacking.
@@ -1014,5 +1177,5 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
   return {active,wave,kills,clears,alive:live.length,title,countdown,event,relayHP,
    enemies:live.map(e=>({type:e.role,pos:e.p.toArray(),hp:e.hp,state:e.state}))}
  }
- return {get active(){return active},start,clear,update,ray,target,intercept,damage,area,stats}
+ return {get active(){return active},start,clear,update,ray,target,intercept,damage,area,grabEnemy,holdEnemy,throwEnemy,releaseEnemy,stats}
 }

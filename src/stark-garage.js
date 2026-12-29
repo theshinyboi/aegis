@@ -773,15 +773,22 @@ export function createStarkGarage(scene) {
   duct.position.set(-halfW + 3.6, 7.6, 0); root.add(duct)
 
   // WEST WALL: Circular black ventilation louvers, fluorescent shop lights, storage racks & welding gear
-  for (const vz of [-6.2, 6.2]) {
+  const cosSlope = Math.cos(slopeTilt)
+  const sinSlope = Math.sin(slopeTilt)
+  const westPoint = (dx, y, z) => {
+    const dy = y - ceilingH * 0.5
+    return [-halfW + 1.15 + dx * cosSlope + dy * sinSlope, ceilingH * 0.5 - dx * sinSlope + dy * cosSlope, z]
+  }
+  for (const vz of [-3.1, 3.1]) {
+    const ventGroup = new T.Group()
+    ventGroup.position.set(...westPoint(0.56, 5.8, vz))
+    ventGroup.rotation.z = -slopeTilt
     const rim = new T.Mesh(new T.TorusGeometry(1.18, 0.1, 8, 22), mats.chrome)
     rim.rotation.y = Math.PI / 2
-    rim.rotation.z = slopeTilt
-    rim.position.set(-halfW + 2.38, 5.8, vz)
     const louver = new T.Mesh(new T.CylinderGeometry(1.12, 1.12, 0.18, 20), mats.darkSteel)
-    louver.rotation.z = Math.PI / 2 - slopeTilt
-    louver.position.set(-halfW + 2.4, 5.8, vz)
-    root.add(rim, louver)
+    louver.rotation.z = Math.PI / 2
+    ventGroup.add(rim, louver)
+    root.add(ventGroup)
   }
   const shopLight = new T.Mesh(new T.BoxGeometry(0.32, 0.16, 17), mats.lampWhite)
   shopLight.position.set(-halfW + 3.8, 3.65, 0); root.add(shopLight)
@@ -814,35 +821,60 @@ export function createStarkGarage(scene) {
   pCaseB.position.set(-11.4, 0.6, 1.4); pCaseB.rotation.y = 0.14; root.add(pCaseB)
   const latch = new T.Mesh(new T.BoxGeometry(0.12, 0.1, 0.72), mats.hazardYellow)
   latch.position.set(-11.4, 0.6, 1.4); root.add(latch)
-  // Wall-mounted red tool pegboard with chrome wrench bars
+  // Wall-mounted red tool pegboard with flush chrome wrench bars
+  const pegGroup = new T.Group()
+  pegGroup.position.set(...westPoint(0.56, 2.35, -3.1))
+  pegGroup.rotation.z = -slopeTilt
   const pegboard = new T.Mesh(new T.BoxGeometry(0.12, 1.85, 3.2), mats.toolboxRed)
-  pegboard.position.set(-halfW + 3.02, 2.35, -5.2); pegboard.rotation.z = -slopeTilt; root.add(pegboard)
-  for (let ty = 1.85; ty <= 2.75; ty += 0.3) {
-    const bar = new T.Mesh(new T.BoxGeometry(0.16, 0.05, 2.65), mats.chrome)
-    bar.position.set(-halfW + 3.08, ty, -5.2); root.add(bar)
+  pegGroup.add(pegboard)
+  for (const ty of [-0.5, -0.2, 0.1, 0.4]) {
+    const bar = new T.Mesh(new T.BoxGeometry(0.08, 0.05, 2.65), mats.chrome)
+    bar.position.set(0.09, ty, 0); pegGroup.add(bar)
   }
+  root.add(pegGroup)
 
-  // EAST WALL: Bright angled coastal daylight clerestory windows + red rolling tool chest + 3 detailed supercars
-  for (const wz of [-4.4, 5.4]) {
-    const backdrop = new T.Mesh(new T.PlaneGeometry(8.6, 3.5), mats.coastal)
-    backdrop.position.set(halfW - 1.72, 4.95, wz)
+  // EAST WALL: Flush angled coastal daylight clerestory windows centered cleanly between steel ribs (-6.2, 0, +6.2, +12.4)
+  const eastPoint = (dx, y, z) => {
+    const dy = y - ceilingH * 0.5
+    return [halfW - 1.15 + dx * cosSlope - dy * sinSlope, ceilingH * 0.5 + dx * sinSlope + dy * cosSlope, z]
+  }
+  const winW = 5.3
+  const winH = 3.35
+  const frameT = 0.18
+  for (const wz of [-3.1, 3.1]) {
+    const winGroup = new T.Group()
+    winGroup.position.set(...eastPoint(-0.56, 5.1, wz))
+    winGroup.rotation.z = slopeTilt
+
+    // Dark recessed steel perimeter surround (hollow 4-bar frame so coastal sky stays unobstructed)
+    const topBar = new T.Mesh(new T.BoxGeometry(0.26, frameT, winW + frameT * 2), mats.darkSteel)
+    topBar.position.set(-0.08, winH * 0.5 + frameT * 0.5, 0)
+    const botBar = new T.Mesh(new T.BoxGeometry(0.26, frameT, winW + frameT * 2), mats.darkSteel)
+    botBar.position.set(-0.08, -winH * 0.5 - frameT * 0.5, 0)
+    const leftBar = new T.Mesh(new T.BoxGeometry(0.26, winH, frameT), mats.darkSteel)
+    leftBar.position.set(-0.08, 0, -winW * 0.5 - frameT * 0.5)
+    const rightBar = new T.Mesh(new T.BoxGeometry(0.26, winH, frameT), mats.darkSteel)
+    rightBar.position.set(-0.08, 0, winW * 0.5 + frameT * 0.5)
+    winGroup.add(topBar, botBar, leftBar, rightBar)
+
+    // Coastal daylight sky & harbor backdrop flush inside the window frame
+    const backdrop = new T.Mesh(new T.PlaneGeometry(winW, winH), mats.coastal)
+    backdrop.position.set(-0.01, 0, 0)
     backdrop.rotation.y = -Math.PI / 2
-    backdrop.rotation.z = slopeTilt
-    root.add(backdrop)
-    const frame = new T.Mesh(new T.BoxGeometry(0.28, 3.75, 8.95), mats.darkSteel)
-    frame.position.set(halfW - 1.98, 4.95, wz)
-    frame.rotation.z = slopeTilt
-    for (const mz of [-2.85, 0, 2.85]) {
-      const m = new T.Mesh(new T.BoxGeometry(0.34, 3.65, 0.16), mats.darkSteel)
-      m.position.set(halfW - 2.02, 4.95, wz + mz)
-      m.rotation.z = slopeTilt
-      root.add(m)
+    winGroup.add(backdrop)
+
+    // Vertical structural mullions + translucent glass pane cleanly forward of backdrop
+    for (const mz of [-winW / 6, winW / 6]) {
+      const m = new T.Mesh(new T.BoxGeometry(0.16, winH, 0.12), mats.darkSteel)
+      m.position.set(-0.1, 0, mz)
+      winGroup.add(m)
     }
-    const glass = new T.Mesh(new T.PlaneGeometry(8.5, 3.4), mats.glassPane)
-    glass.position.set(halfW - 1.92, 4.95, wz)
+    const glass = new T.Mesh(new T.PlaneGeometry(winW, winH), mats.glassPane)
+    glass.position.set(-0.16, 0, 0)
     glass.rotation.y = -Math.PI / 2
-    glass.rotation.z = slopeTilt
-    root.add(glass, frame)
+    winGroup.add(glass)
+
+    root.add(winGroup)
   }
   const chest = new T.Mesh(new T.BoxGeometry(1.18, 1.32, 2.5), mats.toolboxRed)
   chest.position.set(halfW - 4.0, 0.66, -7.8); root.add(chest)

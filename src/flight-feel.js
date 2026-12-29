@@ -70,9 +70,32 @@ export function computeAirbrakeRate(speed=0,autoAirbraking=false){
   return 1.22-highFrac*.64
 }
 
+/**
+ * Pure aerodynamic boosted turn drag (0..1).
+ * Activates ONLY during sharp horizontal left/right turns while boosting so
+ * straight flight, climbs, dives, and gentle steering curves keep full speed.
+ */
+export function computeBoostTurnDrag({
+  burning=false,
+  speed=0,
+  turnInput=0,
+  bank=0,
+  turn=0,
+  turnRate=0
+}={}){
+  if(!burning)return 0
+  const speedWeight=smoothstep(speed,32,85)
+  if(speedWeight<=0)return 0
+  // Quick taps and gentle lane shifts stay at 0; only committed sharp left/right turns engage drag.
+  const steerSharp=Math.abs(turnInput)>=.85?smoothstep(Math.abs(bank),.36,.58):0
+  const yawSharp=smoothstep(Math.max(Math.abs(turn),Math.abs(turnRate)),.62,1.12)
+  return clamp(Math.max(steerSharp,yawSharp)*speedWeight,0,1)
+}
+
 export function stepFlightVelocity(vel,dest,{
   dt=1/60,burning=false,throttle=4.1,boostCap=108,pitch=0,boostLift=0,climb=0,heading,
-  airbraking=false,autoAirbraking=false,gliding=false,powerMult=1,diveEnergy=0,maxSpeed=MAX_FLIGHT_SPEED
+  airbraking=false,autoAirbraking=false,gliding=false,powerMult=1,diveEnergy=0,maxSpeed=MAX_FLIGHT_SPEED,
+  bank=0,turn=0,turnInput=0
 }={}){
   const cap=clamp(maxSpeed,0,THRUSTER_MAX_FLIGHT_SPEED)
   const clampedBoost=Math.min(boostCap,cap)
@@ -127,9 +150,13 @@ export function stepFlightVelocity(vel,dest,{
     curDir.lerp(tgtDir,dirBlend)
     if(curDir.lengthSq()>1e-6)curDir.normalize()
 
-    const turningLoad=clamp((1-align)*.5,0,1)
-    const cornerSpeed=tgtSpeed*(1-.09*turningLoad)
-    const accelRate=(burning?(tgtSpeed>curSpeed?throttle*1.36:throttle*.88):6.4)*clamp(powerMult,.8,1.35)
+    const turnBrake=computeBoostTurnDrag({burning,speed:curSpeed,turnInput,bank,turn})
+    // Only sharp left/right boosted turns shed airspeed (~34% max into hairpins).
+    // Gentle curves, climbs, and dives keep full momentum with zero unexpected drag.
+    const cornerDrop=burning?.34:0
+    const cornerSpeed=tgtSpeed*(1-cornerDrop*turnBrake)
+    const slowing=cornerSpeed<curSpeed
+    const accelRate=(burning?(slowing?throttle*1.8+2.4*turnBrake:throttle*1.36):6.4)*clamp(powerMult,.8,1.35)
     const nextSpeed=Math.min(cap,curSpeed+(cornerSpeed-curSpeed)*(1-Math.exp(-dt*accelRate)))
 
     vel.copy(curDir).multiplyScalar(nextSpeed)
@@ -170,13 +197,14 @@ export function computeWallGraze(vel,normal){
  * Drives left & right dorsal shutters asymmetrically during turns, diving, and airbraking.
  */
 export function computeAeroFlapAngles({
-  speed=0,bank=0,airbraking=false,diving=false,pitch=0,burning=false
+  speed=0,bank=0,airbraking=false,diving=false,pitch=0,burning=false,turnBrake=0
 }={}){
   const speedWeight=smoothstep(speed,12,75)
-  const flare=airbraking?1:(diving?.72:burning?.16:.08)*speedWeight
+  const tb=clamp(turnBrake,0,1)
+  const flare=airbraking?1:Math.max(tb*.58,(diving?.72:burning?.16:.08)*speedWeight)
   const pitchTrim=clamp(-pitch*.28,-.15,.35)*speedWeight
-  const left=clamp(flare+pitchTrim+Math.max(0,-bank)*.68*speedWeight,0,1.25)
-  const right=clamp(flare+pitchTrim+Math.max(0,bank)*.68*speedWeight,0,1.25)
+  const left=clamp(flare+pitchTrim+Math.max(0,-bank)*(.68+.34*tb)*speedWeight,0,1.25)
+  const right=clamp(flare+pitchTrim+Math.max(0,bank)*(.68+.34*tb)*speedWeight,0,1.25)
   return {left,right,flare}
 }
 

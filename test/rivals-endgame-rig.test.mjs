@@ -20,7 +20,7 @@ import { MAX_FLIGHT_SPEED, stepFlightVelocity } from '../src/flight-feel.js'
 import { createWorkshopNpcs } from '../src/workshop-npcs.js'
 import { findSegmentHostileHit, createRivalsSystem } from '../src/rivals.js'
 
-test('Mark 86 is registered at index 36 with Marvel Rivals gameplay kit, ~400 km/h cap, and Skill Wheel excluded', () => {
+test('Mark 86 is registered at index 36 with Marvel Rivals gameplay kit, <=700 km/h cap, and Skill Wheel excluded', () => {
   assert.equal(suits.length, 37)
   assert.equal(finishes.length, 37)
   assert.ok(!suits.some(s => s.title === 'Mark 42'), 'Mark 42 must be removed')
@@ -31,7 +31,7 @@ test('Mark 86 is registered at index 36 with Marvel Rivals gameplay kit, ~400 km
   assert.equal(kit.rivalsOnly, true)
   assert.equal(kit.rivalsEndgameModel, true)
   assert.equal(kit.highAltitude, true)
-  assert.ok(kit.boost >= 100 && kit.boost <= MAX_FLIGHT_SPEED, 'Mark 86 boost stays grounded around ~400 km/h')
+  assert.ok(kit.boost >= 100 && kit.boost <= MAX_FLIGHT_SPEED, 'Mark 86 boost stays at or below 700 km/h')
   assert.equal(buildSkillList(kit, { hulkbuster: false, inPatrol: true }).length, 0, 'Skill Wheel must be excluded for Mark 86')
   assert.equal(buildSkillList(suits[35], { hulkbuster: false, inPatrol: true }).length, 0, 'Skill Wheel must be excluded for Model 51')
   // Every other armor MUST keep the Skill Wheel enabled
@@ -42,19 +42,19 @@ test('Mark 86 is registered at index 36 with Marvel Rivals gameplay kit, ~400 km
   }
 })
 
-test('Flight velocity physics never exceed ~400 km/h ceiling even during power-dive slingshot', () => {
-  const vel = new Vector3(0, -140, -140)
-  const dest = new Vector3(0, -50, -135)
+test('Flight velocity physics never exceed 700 km/h ceiling even during power-dive slingshot', () => {
+  const vel = new Vector3(0, -180, -180)
+  const dest = new Vector3(0, -80, -185)
   const out = stepFlightVelocity(vel, dest, {
     dt: 0.1,
     burning: true,
-    boostCap: 111,
+    boostCap: 194,
     pitch: -0.6,
     heading: new Vector3(0, -0.5, -0.866),
     diveEnergy: 1.0,
     maxSpeed: MAX_FLIGHT_SPEED
   })
-  assert.ok(out.length() <= MAX_FLIGHT_SPEED + 1e-4, 'flight speed must stay capped at ~400 km/h')
+  assert.ok(out.length() <= MAX_FLIGHT_SPEED + 1e-4, 'flight speed must stay capped at 700 km/h')
 })
 
 test('Sky workshop props (Pepper, piano, holo table) are removed', () => {

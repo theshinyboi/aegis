@@ -812,114 +812,120 @@ export function buildStarkTower({phX=52,phY=188,hangarY=146,phZ=0,statue=null}={
   // =========================================================================
   // 4. ENLARGED FACETED GLASS SHAFT + ENCLOSED LAUNCH HANGAR FLOOR (y = 16 -> 188)
   // =========================================================================
-  // Tier 1 (y = 16.2 -> 86): Chamfered 44m x 40m sapphire curtain-wall shaft
-  const tier1Geo=makeChamferedTowerGeometry(44,69.8,40,5.2,1/16,1/24)
+  // Tier 1 (y = 16.2 -> 86): Chamfered 50m x 46m sapphire curtain-wall shaft
+  const tier1Geo=makeChamferedTowerGeometry(50,69.8,46,5.8,1/16,1/24)
   const tier1=new T.Mesh(tier1Geo,glassCurtainMat)
   tier1.position.set(0,16.2,-1.0)
   tier1.castShadow=true;tier1.receiveShadow=true
   tier1.name='Stark Tower Shaft Tier 1'
   tower.add(tier1)
-  structParts.push({minX:phX-22,maxX:phX+22,minY:16.2,maxY:86,minZ:phZ-21,maxZ:phZ+19})
+  structParts.push({minX:phX-25,maxX:phX+25,minY:16.2,maxY:86,minZ:phZ-24,maxZ:phZ+22})
 
   // Recessed Mechanical Louver Floor Band at y = 86 -> 91
-  const mech1Geo=makeChamferedTowerGeometry(41,5.2,37,4.8,1/14,1/4)
+  const mech1Geo=makeChamferedTowerGeometry(47,5.2,43,5.2,1/14,1/4)
   const mech1=new T.Mesh(mech1Geo,louverMat)
   mech1.position.set(0,86,-1.2)
   tower.add(mech1)
-  const collar1Geo=makeChamferedTowerGeometry(44.4,.95,40.4,5.2,1/16,1/4)
+  const collar1Geo=makeChamferedTowerGeometry(50.4,.95,46.4,5.8,1/16,1/4)
   const collar1=new T.Mesh(collar1Geo,titaniumLightMat)
   collar1.position.set(0,85.5,-1.0)
   tower.add(collar1)
 
-  // Tier 2 (y = 91 -> 145.4): Chamfered 40m x 36m mid-shaft leading cleanly into Launch Hangar
-  const tier2Geo=makeChamferedTowerGeometry(40,54.4,36,4.6,1/16,1/24)
+  // Tier 2 (y = 91 -> 145.4): Chamfered 46m x 42m mid-shaft leading cleanly into Launch Hangar
+  const tier2Geo=makeChamferedTowerGeometry(46,54.4,42,5.2,1/16,1/24)
   const tier2=new T.Mesh(tier2Geo,glassCurtainMat)
   tier2.position.set(0,91,-1.4)
   tier2.castShadow=true;tier2.receiveShadow=true
   tier2.name='Stark Tower Shaft Tier 2'
   tower.add(tier2)
-  structParts.push({minX:phX-20,maxX:phX+20,minY:91,maxY:145.4,minZ:phZ-19.4,maxZ:phZ+16.6})
+  structParts.push({minX:phX-23,maxX:phX+23,minY:91,maxY:145.4,minZ:phZ-22.4,maxZ:phZ+19.6})
 
   // =========================================================================
   // 4B. ENCLOSED STARK TOWER LAUNCH HANGAR FLOOR (y = 146 -> 162.4)
-  // Built cleanly inside the skyscraper profile with embedded runway launch pad
-  // & South Exit Portal Mouth flush on the exterior (NO full external bridge!)
+  // Widened to 50m x 52m housing the full B1 Garage-style Launch Pad Tunnel
+  // with ONLY the flush South Exit Portal visible externally.
   // =========================================================================
-  const hgFloorSlab=new T.Mesh(makeChamferedTowerGeometry(43.2,1.1,42.4,4.8,1/14,1/4),titaniumDarkMat)
-  hgFloorSlab.position.set(0,hangarY-1.1,0)
+  const hgFloorSlab=new T.Mesh(makeChamferedTowerGeometry(50.0,1.2,52.0,5.6,1/14,1/4),titaniumDarkMat)
+  hgFloorSlab.position.set(0,hangarY-1.2,0)
   hgFloorSlab.castShadow=true;hgFloorSlab.receiveShadow=true
   hgFloorSlab.name='Launch Hangar Structural Deck'
   tower.add(hgFloorSlab)
-  structParts.push({minX:phX-21.6,maxX:phX+21.6,minY:hangarY-1.1,maxY:hangarY,minZ:phZ-21.2,maxZ:phZ+21.2})
+  structParts.push({minX:phX-25.0,maxX:phX+25.0,minY:hangarY-1.2,maxY:hangarY,minZ:phZ-26.0,maxZ:phZ+26.0})
 
-  // Interior Hangar Floor Slabs flanking the recessed central launch runway
-  addBox(14.5,.14,39.6,-13.0,hangarY-.05,0,marbleDarkMat)
-  addBox(14.5,.14,39.6,13.0,hangarY-.05,0,marbleDarkMat)
-  addBox(11.4,.12,6.0,0,hangarY-.04,-17.2,marbleDarkMat)
+  // Interior Hangar Floor Slabs flanking the Launch Pad Tunnel
+  addBox(18.0,.14,49.0,-15.5,hangarY-.05,0,marbleDarkMat)
+  addBox(18.0,.14,49.0,15.5,hangarY-.05,0,marbleDarkMat)
+  addBox(13.0,.12,8.0,0,hangarY-.04,-21.2,marbleDarkMat)
 
   // Hangar Perimeter Curtain-Wall Enclosure & South Launch Portal Wings (open x in [-6.5, +6.5], y=146..156.5)
   const hgH=16.0
   const hgMidY=hangarY+hgH*.5
-  addBox(41.6,hgH,.75,0,hgMidY,-20.4,glassCurtainMat,{solid:true,name:'Hangar North Wall'})
-  addBox(.75,hgH,41.6,-20.6,hgMidY,0,glassCurtainMat,{solid:true,name:'Hangar West Wall'})
-  addBox(.75,hgH,41.6,20.6,hgMidY,0,glassCurtainMat,{solid:true,name:'Hangar East Wall'})
-  addBox(14.1,hgH,.85,-13.55,hgMidY,20.4,glassCurtainMat,{solid:true,name:'Hangar South West Wing'})
-  addBox(14.1,hgH,.85,13.55,hgMidY,20.4,glassCurtainMat,{solid:true,name:'Hangar South East Wing'})
+  addBox(48.4,hgH,.75,0,hgMidY,-25.2,glassCurtainMat,{solid:true,name:'Hangar North Wall'})
+  addBox(.75,hgH,50.8,-24.2,hgMidY,0,glassCurtainMat,{solid:true,name:'Hangar West Wall'})
+  addBox(.75,hgH,50.8,24.2,hgMidY,0,glassCurtainMat,{solid:true,name:'Hangar East Wall'})
+  addBox(17.8,hgH,.85,-15.4,hgMidY,25.2,glassCurtainMat,{solid:true,name:'Hangar South West Wing'})
+  addBox(17.8,hgH,.85,15.4,hgMidY,25.2,glassCurtainMat,{solid:true,name:'Hangar South East Wing'})
   // Solid South Upper Lintel above Launch Portal (leaves y=146..156.5 open!)
-  addBox(13.2,5.6,.95,0,hangarY+13.4,20.4,titaniumDarkMat,{solid:true,name:'Hangar South Portal Header'})
+  addBox(13.6,5.6,.95,0,hangarY+13.4,25.2,titaniumDarkMat,{solid:true,name:'Hangar South Portal Header'})
 
   // Hangar Structural Ceiling Plate (y = 161.6 -> 163.0) supporting Tier 3
-  const hgCeilSlab=new T.Mesh(makeChamferedTowerGeometry(43.2,1.4,42.4,4.8,1/14,1/4),titaniumLightMat)
+  const hgCeilSlab=new T.Mesh(makeChamferedTowerGeometry(50.0,1.4,52.0,5.6,1/14,1/4),titaniumLightMat)
   hgCeilSlab.position.set(0,hangarY+15.6,0)
   hgCeilSlab.castShadow=true;hgCeilSlab.receiveShadow=true
   tower.add(hgCeilSlab)
-  structParts.push({minX:phX-21.6,maxX:phX+21.6,minY:hangarY+15.6,maxY:hangarY+17.0,minZ:phZ-21.2,maxZ:phZ+21.2})
+  structParts.push({minX:phX-25.0,maxX:phX+25.0,minY:hangarY+15.6,maxY:hangarY+17.0,minZ:phZ-26.0,maxZ:phZ+26.0})
 
   // Flush Exterior South Launch Exit Portal Mouth (beveled titanium cowl & perimeter rim lights only)
-  addBox(14.8,.85,1.8,0,hangarY+10.85,20.9,titaniumLightMat,{name:'Launch Exit Portal Top Cowl'})
-  addBox(14.6,.42,1.6,0,hangarY-.12,21.0,titaniumDarkMat,{name:'Launch Exit Portal Sill'})
-  for(const sx of [-6.9,6.9]){
-    addBox(.85,11.2,1.8,sx,hangarY+5.4,20.9,titaniumLightMat)
-    addBox(.18,10.2,.24,sx-Math.sign(sx)*.48,hangarY+5.3,21.7,sx<0?cyanGlow:warmGlow)
+  addBox(15.2,.85,1.8,0,hangarY+10.85,25.7,titaniumLightMat,{name:'Launch Exit Portal Top Cowl'})
+  addBox(15.0,.42,1.6,0,hangarY-.12,25.8,titaniumDarkMat,{name:'Launch Exit Portal Sill'})
+  for(const sx of [-7.1,7.1]){
+    addBox(.85,11.2,1.8,sx,hangarY+5.4,25.7,titaniumLightMat)
+    addBox(.18,10.2,.24,sx-Math.sign(sx)*.48,hangarY+5.3,26.5,sx<0?cyanGlow:warmGlow)
   }
-  addBox(13.2,.22,.22,0,hangarY+10.35,21.75,cyanGlow)
-  addBox(12.2,.08,.35,0,hangarY+.10,21.65,warmGlow)
+  addBox(13.4,.22,.22,0,hangarY+10.35,26.55,cyanGlow)
+  addBox(12.4,.08,.35,0,hangarY+.10,26.45,warmGlow)
 
-  // Embedded Runway-Style Launch Pad inside the Hangar (z = -14.5 -> +21.5, top = hangarY + 0.17)
-  const hgPadLen=36.0,hgPadCenterZ=3.5
-  addBox(11.2,.26,hgPadLen,0,hangarY+.04,hgPadCenterZ,launchDeckMat,{name:'Hangar Embedded Launch Pad'})
+  // GARAGE-STYLE LAUNCH PAD TUNNEL inside the Launch Hangar (z = -18.5 -> +25.5, length 44m)
+  // Full enclosed steel rib-bay tunnel with diagonal truss braces, side beacons, brushed guide rails & chevrons
+  const hgPadLen=44.0,hgPadCenterZ=3.5
+  const hgPadStartZ=hgPadCenterZ-hgPadLen*.5
+  addBox(11.6,.42,hgPadLen+.6,0,hangarY-.04,hgPadCenterZ,launchDeckMat,{name:'Hangar Launch Pad Tunnel Deck'})
+  addBox(12.4,.56,hgPadLen+.6,0,hangarY+10.95,hgPadCenterZ,runwayRibMat,{name:'Hangar Launch Pad Tunnel Roof'})
+  for(const sx of [-5.88,5.88]){
+    addBox(.45,10.6,hgPadLen+.6,sx,hangarY+5.3,hgPadCenterZ,runwayRibMat)
+  }
   for(const sx of [-2.45,2.45]){
-    addBox(.26,.06,hgPadLen-1.0,sx,hangarY+.19,hgPadCenterZ,titaniumLightMat)
-    addBox(.16,.04,hgPadLen-1.2,sx*.52,hangarY+.19,hgPadCenterZ,sx<0?cyanGlow:warmGlow)
+    addBox(.24,.06,hgPadLen,sx,hangarY+.19,hgPadCenterZ,titaniumLightMat)
+    addBox(.18,.04,hgPadLen-.4,sx*.52,hangarY+.20,hgPadCenterZ,sx<0?cyanGlow:warmGlow)
   }
-  for(const sx of [-5.4,5.4]){
-    addBox(.45,.42,hgPadLen,sx,hangarY+.21,hgPadCenterZ,runwayRibMat)
-  }
-  // Directional illuminated chevrons along embedded launch pad pointing South (+Z)
-  for(let cz=-11;cz<=19;cz+=4.5){
-    addBox(2.2,.04,.32,0,hangarY+.19,cz,cz>=11?warmGlow:cyanGlow)
-  }
-  // Recessed interior runway truss arches & overhead bay lamps (inside Hangar only)
-  for(let rz=-12;rz<=18;rz+=6){
-    addBox(11.8,.48,.44,0,hangarY+11.2,rz,runwayRibMat)
-    addBox(3.4,.10,.28,0,hangarY+10.92,rz,rz%12===0?warmGlow:cyanGlow)
-    for(const sx of [-5.7,5.7]){
-      addBox(.44,11.2,.44,sx,hangarY+5.6,rz,titaniumDarkMat)
+  // Modular structural rib bays, diagonal truss braces, vertical cyan/amber beacons, and illuminated chevrons
+  const baySpacing=4.4
+  const bayCount=Math.round(hgPadLen/baySpacing)
+  for(let i=0;i<bayCount;i++){
+    const tz=hgPadStartZ+(i+.5)*baySpacing
+    addBox(11.6,.44,.34,0,hangarY+10.55,tz,titaniumDarkMat)
+    addBox(2.8,.09,.26,0,hangarY+10.28,tz,i%2===0?cyanGlow:warmGlow)
+    for(const sx of [-1,1]){
+      addBox(.42,10.4,.34,sx*5.48,hangarY+5.2,tz,titaniumDarkMat)
       const diag=new T.Mesh(new T.BoxGeometry(.22,5.6,.22),titaniumLightMat)
-      diag.position.set(sx-Math.sign(sx)*.45,hangarY+8.4,rz)
-      diag.rotation.z=Math.sign(sx)*.52
+      diag.position.set(sx*5.36,hangarY+5.4,tz+(i%2===0?.9:-.9))
+      diag.rotation.x=i%2===0?.55:-.55
       tower.add(diag)
-      addBox(.12,1.6,.22,sx-Math.sign(sx)*.24,hangarY+4.8,rz,sx<0?cyanGlow:warmGlow)
+      addBox(.09,1.8,.18,sx*5.22,hangarY+4.8,tz,sx<0?cyanGlow:warmGlow)
     }
+    addBox(2.1,.035,.28,0,hangarY+.20,tz,i>=bayCount-3?warmGlow:cyanGlow)
   }
+  // Subtle interior tunnel glow wall at entry side so players immediately spot the launch bay
+  addBox(12.2,.68,1.1,0,hangarY+10.6,hgPadStartZ,titaniumDarkMat)
+  addBox(11.6,.08,.75,0,hangarY+.18,hgPadStartZ+1.2,warmGlow)
 
-  // 4 Interior Hangar Suit Showcase Pedestals (armors face INWARD ±PI/2 toward central runway!)
+  // 4 Interior Hangar Suit Showcase Pedestals framing the wider Launch Pad Tunnel (armors face INWARD ±PI/2)
   const towerHangarPods=[]
   const hangarBayPositions=[
-    {x:-15.2,z:-2.5,ry:PI/2,suitIdx:0},
-    {x:-15.2,z:7.5,ry:PI/2,suitIdx:27},
-    {x:15.2,z:-2.5,ry:-PI/2,suitIdx:30},
-    {x:15.2,z:7.5,ry:-PI/2,suitIdx:35}
+    {x:-18.2,z:-3.5,ry:PI/2,suitIdx:0},
+    {x:-18.2,z:8.5,ry:PI/2,suitIdx:27},
+    {x:18.2,z:-3.5,ry:-PI/2,suitIdx:30},
+    {x:18.2,z:8.5,ry:-PI/2,suitIdx:35}
   ]
   for(const hb of hangarBayPositions){
     const plinth=new T.Mesh(new T.CylinderGeometry(1.45,1.65,.24,20),titaniumDarkMat)
@@ -951,25 +957,25 @@ export function buildStarkTower({phX=52,phY=188,hangarY=146,phZ=0,statue=null}={
   }
   if(typeof statue==='function')populateHangarArmors(statue)
 
-  // Tier 3 (y = 162.8 -> 187.4): Tapered upper 34m x 29m shaft supporting the Penthouse
-  const tier3Geo=makeChamferedTowerGeometry(34,24.6,29,4.2,1/16,1/22)
+  // Tier 3 (y = 162.8 -> 187.4): Tapered upper 40m x 35m shaft supporting the Penthouse
+  const tier3Geo=makeChamferedTowerGeometry(40,24.6,35,4.8,1/16,1/22)
   const tier3=new T.Mesh(tier3Geo,glassCurtainMat)
   tier3.position.set(0,162.8,-2.2)
   tier3.castShadow=true;tier3.receiveShadow=true
   tier3.name='Stark Tower Shaft Tier 3'
   tower.add(tier3)
-  structParts.push({minX:phX-17,maxX:phX+17,minY:162.8,maxY:187.4,minZ:phZ-16.7,maxZ:phZ+12.3})
+  structParts.push({minX:phX-20,maxX:phX+20,minY:162.8,maxY:187.4,minZ:phZ-19.7,maxZ:phZ+15.3})
 
   // Sculpted Brushed-Titanium Exterior Exoskeleton Spine Blades & Glowing Accent Channels
   for(const [fx,fy,fz,fw,fh,fd,rz] of [
-    [21.6,102,-6.5,3.4,170,10.2,.038],
-    [-21.2,102,-6.5,2.8,170,9.4,-.035],
-    [18.2,52,11.8,1.8,68,3.6,.018],
-    [-18.2,52,11.8,1.8,68,3.6,-.018],
-    [16.6,118,10.8,1.5,52,3.0,.016],
-    [-16.6,118,10.8,1.5,52,3.0,-.016],
-    [14.2,174,8.6,1.4,24,2.8,.015],
-    [-14.2,174,8.6,1.4,24,2.8,-.015]
+    [24.6,102,-6.5,3.8,170,11.0,.036],
+    [-24.2,102,-6.5,3.2,170,10.2,-.034],
+    [21.0,52,14.8,2.0,68,3.8,.018],
+    [-21.0,52,14.8,2.0,68,3.8,-.018],
+    [19.4,118,13.6,1.7,52,3.2,.016],
+    [-19.4,118,13.6,1.7,52,3.2,-.016],
+    [16.8,174,10.8,1.5,24,3.0,.015],
+    [-16.8,174,10.8,1.5,24,3.0,-.015]
   ]){
     const fin=new T.Mesh(new T.BoxGeometry(fw,fh,fd),titaniumLightMat)
     fin.position.set(fx,fy,fz);fin.rotation.z=rz
@@ -977,22 +983,22 @@ export function buildStarkTower({phX=52,phY=188,hangarY=146,phZ=0,statue=null}={
     tower.add(fin)
   }
   for(const sx of [-1,1]){
-    addBox(.30,68,.34,sx*17.2,52,18.8,cyanGlow)
-    addBox(.28,52,.34,sx*15.4,118,16.4,cyanGlow)
-    addBox(.28,24,.34,sx*12.6,174,12.2,cyanGlow)
+    addBox(.32,68,.36,sx*20.0,52,21.8,cyanGlow)
+    addBox(.30,52,.36,sx*18.2,118,19.4,cyanGlow)
+    addBox(.30,24,.36,sx*15.2,174,14.6,cyanGlow)
   }
 
   // =========================================================================
   // 5. STARK PENTHOUSE ATRIUM, CANTILEVERED BALCONY & CROWN (phY=188 -> 332m)
   // =========================================================================
-  const phSlabGeo=makeChamferedTowerGeometry(46.2,1.6,36.2,4.8,1/12,1/4)
+  const phSlabGeo=makeChamferedTowerGeometry(52.0,1.6,42.0,5.2,1/12,1/4)
   const phSlab=new T.Mesh(phSlabGeo,titaniumDarkMat)
   phSlab.position.set(0,phY-1.6,0)
   phSlab.castShadow=true;phSlab.receiveShadow=true
   tower.add(phSlab)
-  structParts.push({minX:phX-23.1,maxX:phX+23.1,minY:phY-1.6,maxY:phY,minZ:phZ-18.1,maxZ:phZ+18.1})
+  structParts.push({minX:phX-26.0,maxX:phX+26.0,minY:phY-1.6,maxY:phY,minZ:phZ-21.0,maxZ:phZ+21.0})
 
-  const phFloorGeo=makeChamferedTowerGeometry(44.6,.12,34.6,4.4,1/10,1/4)
+  const phFloorGeo=makeChamferedTowerGeometry(50.2,.12,40.2,4.8,1/10,1/4)
   const phFloor=new T.Mesh(phFloorGeo,marbleLightMat)
   phFloor.position.set(0,phY-.08,0)
   phFloor.receiveShadow=true

@@ -10,6 +10,7 @@ import {
   resolveLockedMeleeCameraFocus,
   resolveMeleeDashTarget
 } from './avengers-combat.js'
+import {computeKillHeal,computeKnockbackImpulse,isNanotechArmor} from './combat-physics.js'
 const V=T.Vector3,down=new V(0,-1,0),up=new V(0,1,0)
 const clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp,by=id=>document.getElementById(id)
 const duration={idle:1,pulse:.244,punch:MELEE_MOVE_SPECS.punch.dur,cross:MELEE_MOVE_SPECS.cross.dur,kick:.50,spinKick:MELEE_MOVE_SPECS.spinKick.dur,uppercut:MELEE_MOVE_SPECS.uppercut.dur,repulsorPalm:MELEE_MOVE_SPECS.repulsorPalm.dur,jetRam:MELEE_MOVE_SPECS.jetRam.dur,helmSmash:MELEE_MOVE_SPECS.helmSmash.dur,parry:.405,somersault:1.04,dodge:.46,backroll:.91,block:.35,hurt:.34,ko:1.04,
@@ -21,14 +22,18 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
  const evadeDir=new V(),tmpV=new V(),palmA=new V(),palmB=new V(),dashTargetVec=new V()
  let hp=100,elapsed=0,phase=0,action='idle',stance=0,dodgeSide=1,chain=0,chainLife=0,invuln=0,parry=0
  let age=0,attackDelivered=false,clears=0,target=null,focused=false,queued=false,bruised=0,comboBonus=0
- let carrying=false,launched=false,liftOrigin=new V(),cargoPos=new V(),cargoDir=new V(),spin=0,flight=0
+ let carrying=false,grabbedEnemy=null,launched=false,liftOrigin=new V(),cargoPos=new V(),cargoDir=new V(),spin=0,flight=0
  let kit,focusPoint=null,air=false,grace=0,cd={chest:0,salvo:0,flame:0,sweep:0,nanoblade:0,dodge:0},commands=0
  let kneeDrive=false,connected=false,flameMin=.29
  let intercept=null,windTime=0,airWind=0,airDrive=0,airReturn=0,airHits=0,jetFired=false
  let dashActive=false,dashSpeed=0,dashTimer=0,dashFlashCD=0
  const recoil=new V()
  const assist=(from,dir,len,cone)=>getLockedTarget?.(from,dir,len,cone)??(incidents.active?incidents.target(pos,dir,len,cone):externalTarget?.(from,dir,len,cone)??null)
- const incidents=makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alarm})
+ const incidents=makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alarm,onKill(kind){
+   const amt=computeKillHeal(kind)
+   const gained=heal(amt)
+   if(gained>0)notify(`Hostile down · +${Math.round(gained)} HP`,0.9)
+ }})
  const effects=specials({scene,hero,sound,fx,trace:aimTrace,hit,assist,patrol:()=>incidents.active||!!externalFight?.()})
  function aimTrace(o,d,len,r=0,terrain=true){
     const wall=trace(o,d,len,r,terrain)
@@ -67,6 +72,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
    windTime=airWind=airDrive=airReturn=0;recoil.setScalar(0)
  }
  function drop(){
+   if(grabbedEnemy){incidents.releaseEnemy?.(grabbedEnemy);grabbedEnemy=null}
    if(city.cargo)city.releaseCargo(new V(0,-2,0))
    carrying=launched=false
  }
@@ -108,8 +114,13 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
      sound.combat('hurt')
    }
    const loss=Math.max(1,Math.round(amount));hp=Math.max(0,hp-loss);bruised=4.8;invuln=.25
-   fx.flash(eye(),0xff5421,1.31,.16);kick(.105,.18)
-   if(dir)vel.addScaledVector(dir,Math.min(5,loss*.39))
+   fx.flash(eye(),0xff5421,1.31,.16);kick(.12,.22)
+   if(dir){
+     const kb=computeKnockbackImpulse({amount:loss,isPlayer:true,heavy:loss>=15,resistance:kit?.guard&&kit.guard<0.1?1.22:1})
+     vel.addScaledVector(dir,kb.horiz)
+     if(kb.lift>0)vel.y=Math.max(vel.y,kb.lift)
+     if(kb.ragdoll)invuln=Math.max(invuln,kb.stagger*.65)
+   }
    if(!hp){
      if(onArmorBreak?.()){
        hp=1;invuln=2.6;bruised=5.0
@@ -236,21 +247,48 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
        focused=!focused;notify(focused?'Target focus   /   On':'Target focus   /   Off',.88);return focused
     }
     if(k==='KeyE'&&carrying){
+      if(grabbedEnemy){
+        incidents.releaseEnemy?.(grabbedEnemy)
+        grabbedEnemy=null;carrying=false
+        change('idle')
+        notify('Enemy dropped',.85)
+        return true
+      }
       if(action==='carry'||(action==='lift'&&phase>.8)){change('airdrop');return true}
       return false
     }
     if(k==='KeyT'){
+      if(grabbedEnemy){
+        const pt=assist(eye(),heading,SKILL_TARGET_LOCK_RANGE,.75)
+        const dir=pt?pt.clone().sub(eye()).normalize():camera.getWorldDirection(tmpV).clone()
+        if(dir.lengthSq()<1e-6)dir.copy(heading)
+        else dir.normalize()
+        if(dir.y<-.25){dir.y=.08;dir.normalize()}
+        incidents.throwEnemy?.(grabbedEnemy,dir,38)
+        grabbedEnemy=null;carrying=false
+        change('throw');sound.combat('throw');kick(.09,.085)
+        notify('Enemy thrown!',.9)
+        return true
+      }
       if(action==='carry'||(action==='lift'&&phase>.51)){change('throw');sound.combat('throw');return true}
-      else if(!launched&&!carrying&&free()){
+      else if(!launched&&!carrying&&(free()||combo.includes(action)&&phase>.3)){
+        const grabReach=kit?.hulkbuster?10.5:9.0
+        const foe=incidents.active?incidents.grabEnemy?.(eye(),heading,grabReach):null
+        if(foe){
+          grabbedEnemy=foe;carrying=true
+          change('carry');sound.combat('lift')
+          notify('Enemy grabbed · [T] Throw  [E] Drop',1.4)
+          return true
+        }
         carrying=city.grab(eye(),heading,(o,d,l)=>{const h=trace(o,d,l,.05);return !h||h.distance>l-2.61})
-        if(!carrying){notify('Face a nearby car',1.2);return false}
+        if(!carrying){notify('Face a nearby enemy or car',1.2);return false}
         const c=city.cargo;liftOrigin.set(c.x,c.y,c.z);cargoPos.copy(liftOrigin);spin=0
         change('lift');sound.combat('lift');alarm(cargoPos,21);return true
       }
       return false
     }
     if(carrying)return false
-    if(k==='KeyL'&&cd.dodge<=0&&(free()||combo.includes(action)&&phase>.51||intercept&&phase<.32||action==='hurt')){
+    if((k==='KeyL'||k==='ControlLeft'||k==='ControlRight')&&cd.dodge<=0&&(free()||combo.includes(action)&&phase>.51||intercept&&phase<.32||action==='hurt')){
       if(grounded&&pressed('KeyS')){
         // Travel along the facing at push-off. Looking around mid-roll
         // does not change direction or steer through an obstacle.
@@ -343,7 +381,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
     for(const k in cd)cd[k]=Math.max(0,cd[k]-dt)
     if(!hp)return
     invuln-=dt;parry-=dt;chainLife-=dt;grace-=dt;bruised-=dt
-    if(bruised<=0)hp=Math.min(100,hp+dt*5.2)
+    if(bruised<=0&&isNanotechArmor(kit))hp=Math.min(100,hp+dt*5.2)
     if(chainLife<=0)chain=0
     if(kneeDrive&&connected&&phase>.614&&air&&rebound()){
       queued=false;chain=chainLife=0;change('somersault')
@@ -490,6 +528,14 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
    kick(carved?.115:.055,carved?.11:.045,carved?.035:0)
  }
  function carryFrame(dt,yaw){
+    if(grabbedEnemy){
+      if(!grabbedEnemy.used||grabbedEnemy.hp<=0){grabbedEnemy=null;carrying=false;if(action==='carry')change('idle');return}
+      const reach=kit?.hulkbuster?2.8:1.9
+      const holdPos=eye().addScaledVector(heading,reach)
+      holdPos.y+=kit?.hulkbuster?.15:-.35
+      incidents.holdEnemy?.(grabbedEnemy,holdPos)
+      return
+    }
     if(!city.cargo){carrying=launched=false;return}
     if(carrying){
        // Attach the chassis to the two palms after the skeletal pass. The
@@ -576,6 +622,6 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
    get state(){return {action,phase,kneeDrive,stance,dodgeSide,airWind,airDrive,airReturn}},get dead(){return hp<=0},get label(){return names[action]},
    get canFire(){return hp>0&&['idle','pulse','beam','launch'].includes(action)},
    get rangedFire(){return action==='beam'||moveSkills.includes(action)},
-   get busy(){return !free()||carrying||action==='block'},get holding(){return carrying},
-   stats:()=>({action,phase,hp,cd:{...cd},focused,commands,carrying,launched,kneeDrive,airHits,airWind,airDrive,airReturn,dashActive,...effects.stats(),patrol:incidents.stats()})}
+   get busy(){return !free()||carrying||action==='block'},get holding(){return carrying},get holdingEnemy(){return !!grabbedEnemy},
+   stats:()=>({action,phase,hp,cd:{...cd},focused,commands,carrying,grabbedEnemy:!!grabbedEnemy,launched,kneeDrive,airHits,airWind,airDrive,airReturn,dashActive,...effects.stats(),patrol:incidents.stats()})}
 }

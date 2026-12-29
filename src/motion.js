@@ -417,7 +417,7 @@ export function makeMotion(rig){
   }
   let aimRoll=0,travelYaw=0,palmAim=0
   for(const l of limbs)l.lock={on:false}
-  let phase=0,paceSpeed=0,prone=0,flying=0,boost=0,strafe=0,vertical=0,brake=0,airbrakeSmooth=0,lastFly=0
+  let phase=0,paceSpeed=0,prone=0,flying=0,boost=0,strafe=0,vertical=0,brake=0,airbrakeSmooth=0,turnBrakeSmooth=0,lastFly=0
   let run=0,side=0,ahead=1,drift=0,dive=0,launch=0,landing=0,accelerate=0
   let cutX=0,cutZ=0,stopping=0,plantCut=0,cut=0,priorSpeed=0,priorHeading=0
   let sprint=0,guard=0,bank=0,fall=0,heading=0,show=0,wasMenu=true
@@ -508,6 +508,7 @@ export function makeMotion(rig){
     vertical=damping(vertical,state.vertical||0,12)
     brake=damping(brake,(state.brake||0)*fly,13)
     airbrakeSmooth=damping(airbrakeSmooth,clamp(max(state.airbrake||0,state.brake||0),0,1)*fly,14)
+    turnBrakeSmooth=damping(turnBrakeSmooth,clamp(state.turnBrake||0,0,1)*fly,10)
     bank=damping(bank,state.bank||0,14)
     guard=damping(guard,(state.stance||0)*(1-.48*flying),11)
     const plant=clamp(state.kneel||0,0,1)*(1-show)*(1-fly)
@@ -651,7 +652,7 @@ export function makeMotion(rig){
     height=lerp(height,1.035+.356*(1-fly)*spreadArms+.038*sin(solar*12)-.067*sweepLoad,rotor)
     const motive=computeMotiveKinematics({
       time:t,speed,boost,prone,hover,bank,strafe,vertical,
-      airbrake:airbrakeSmooth,dive,ignition:state.ignition||0,turn,
+      airbrake:airbrakeSmooth,turnBrake:turnBrakeSmooth,dive,ignition:state.ignition||0,turn,
       grounded,walk,sprint,stopRun,plant,show,
       deploying:max(deploying,tuck,spiral,breach,squat)
     })
@@ -988,7 +989,7 @@ export function makeMotion(rig){
       // small lag prevents the brake panels jumping at boost transitions.
       const surface=prone*clamp(bank*s+.32*strafe*s,0,1)
       const motiveFlap=computeMotiveFlapTarget({
-        speed,bank,airbrake:airbrakeSmooth,dive,boost,
+        speed,bank,airbrake:airbrakeSmooth,turnBrake:turnBrakeSmooth,dive,boost,
         ignition:state.ignition||0,
         flapHint:s<0?(state.flapLeft||0):(state.flapRight||0),s
       })
@@ -1108,10 +1109,10 @@ export function makeMotion(rig){
         }
         knee.rotation.x=min(-.026,knee.rotation.x)
       }
-      const footRoll=.043*s-.115*strafe+.024*leanInto
+      const footRoll=.043*s-.115*strafe+.024*leanInto+.18*turnBrakeSmooth*bank
       // Open the outside jet a little more on the long and broad drives.
       const fanOut=(suit===17||suit===19||suit===20)?.14*follow:0
-      const handRoll=(.08+fanOut)*s-.09*strafe+.061*leanInto
+      const handRoll=(.08+fanOut)*s-.09*strafe+.061*leanInto+.26*turnBrakeSmooth*s
       if(trimSoles>.001)direct(l.boot,hip,l.thigh,l.knee,false,jetPitch,footRoll,.946*trimSoles)
       const handTrim=trimHands*(clips.name==='launch'?1:1-clips.weight)
       if(handTrim>.001&&l.shot<.2)direct(l.wrist,spine,l.arm,l.elbow,true,handPitch,handRoll,
@@ -1121,14 +1122,17 @@ export function makeMotion(rig){
       const u=state.action==='backroll'?state.phase:0
       const lift=.75*bell(u,.03,.109,.14,.196)+.54*bell(u,.747,.802,.842,.933)+.35*(state.skate||0)
       const springLight=.035*(state.runwayBound||0)*(1-flying)
-      l.footJet(t+s,springLight+lift+.81*(state.chargeLift||0)+thrust*(1-.59*dive)*wave*(1-.37*(state.launchChase||0)),jetGain,suit,axis,jetPitch,footRoll,flare,state.chargeLift ? .81+.19*state.chargeLift:state.ignition||0)
+      const bootTurnBoost=1+.28*turnBrakeSmooth
+      l.footJet(t+s,springLight+lift+.81*(state.chargeLift||0)+thrust*bootTurnBoost*(1-.59*dive)*wave*(1-.37*(state.launchChase||0)),jetGain,suit,axis,jetPitch+.16*turnBrakeSmooth,footRoll,flare,state.chargeLift ? .81+.19*state.chargeLift:state.ignition||0)
       const holding=(state.breach||0)>.28||['sweep','carry','lift','throw','kick','spinKick','repulsorPalm','jetRam','helmSmash','uppercut','cross','punch','block'].includes(state.action)
       const closing=bell(state.brakeAge??3,.226,.399,.81,1.231)*(state.arrest||0)
       const palmsFree=holding?0:state.action==='airdrop'?fade(state.phase,.58,.75):l===limbs[0]?1-pull:1
       const gate=clamp((state.ignition||0)+.88*(state.launchChase||0),0,1)
       const freeHand=clips.name==='launch'||clips.name==='tether'&&s===1?1:1-clips.weight
-      const palmPower=.068*(state.chargeLift||0)+.54*lift+.034*(state.windup||0)*(1-flying)+thrust*(1-l.shot)*(1-show)*wave*palmsFree*freeHand*(1-closing)*(1-.68*gate)
-      l.handJet(t+s*.23,palmPower,jetGain,suit,axis,handPitch,handRoll,0,0)
+      const outerBoost=s*bank<0?1.24:0.96
+      const turnStabilizerJet=turnBrakeSmooth*.92*outerBoost*(1-l.shot)*(1-show)*palmsFree
+      const palmPower=max(turnStabilizerJet,.068*(state.chargeLift||0)+.54*lift+.034*(state.windup||0)*(1-flying)+thrust*(1-l.shot)*(1-show)*wave*palmsFree*freeHand*(1-closing)*(1-.68*gate))
+      l.handJet(t+s*.23,palmPower,jetGain,suit,axis,handPitch+.22*turnBrakeSmooth,handRoll,0,0)
     }
   }
   return {pose,exhaust,feedback:clips,get phase(){return phase}}

@@ -131,7 +131,7 @@ export function createPrehensileSuit(scene,{
 
     if(!broken){
       const sy=sin(yaw),cy=cos(yaw)
-      sentryPos.set(pos.x+sy*1.35+cy*.55,pos.y,pos.z+cy*1.35-sy*.55)
+      sentryPos.set(pos.x+sy*.95+cy*1.45,pos.y,pos.z+cy*.95-sy*1.45)
       const floorHit=trace(sentryPos.clone().setY(sentryPos.y+1.4),down,4,.15,true)
       if(floorHit)sentryPos.y=floorHit.point.y+.02
       sentryYaw=yaw

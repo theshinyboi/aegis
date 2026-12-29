@@ -93,19 +93,19 @@ test('Enlarged Stark Tower encloses Launch Hangar with flush open South launch p
   assert.equal(WORLD_LANDMARKS.hangarY, 146)
 
   const built = buildStarkTower({phX: 52, phY: 188, hangarY: 146, phZ: 0})
-  // Verify South Hangar Launch Portal at (x=52, y=150, z=20.4) is NOT blocked by any solid AABB
+  // Verify South Hangar Launch Portal at (x=52, y=150, z=25.4) is NOT blocked by any solid AABB
   const blocked = built.structParts.some(b =>
     52 > b.minX && 52 < b.maxX &&
     150 > b.minY && 150 < b.maxY &&
-    20.4 > b.minZ && 20.4 < b.maxZ
+    25.4 > b.minZ && 25.4 < b.maxZ
   )
   assert.equal(blocked, false, 'Launch Hangar South Exit Portal must be passable')
 
-  // Verify no solid deck protrudes externally past z > 22.5 at hangar altitude
+  // Verify no solid deck protrudes externally past z > 27.5 at hangar altitude
   const externalBridge = built.structParts.some(b =>
-    b.minY >= 142 && b.maxY <= 165 && b.maxZ > 22.5
+    b.minY >= 142 && b.maxY <= 165 && b.maxZ > 27.5
   )
-  assert.equal(externalBridge, false, 'Launch Hangar must not protrude an external runway bridge outside the tower')
+  assert.equal(externalBridge, false, 'Launch Hangar must not protrude an external runway bridge outside the widened tower')
 
   // Ground & biome checks
   assert.equal(worldExpansionGroundAt(52, 5, 146.5, 'city'), 146.17)

@@ -1264,3 +1264,36 @@ body.inspecting[data-mode=home] .stats dd{color:var(--holo-cyan)}
 @media(max-aspect-ratio:86/100){
   #bottom .meters.holo-hud{width:clamp(192px,54vw,260px);padding:8px 11px 10px}
 }
+/* Hide standard gameplay HUD while JARVIS/FRIDAY holographic visor HUD (F2/F3) is active */
+body.visor-fpv #hud > *:not(#visorHud),
+body.visor-tp #hud > *:not(#visorHud),
+body.visor-fpv #powerBar,
+body.visor-tp #powerBar,
+body.visor-fpv #model51Bar,
+body.visor-tp #model51Bar,
+body.visor-fpv #rivalsBar,
+body.visor-tp #rivalsBar,
+body.visor-fpv #equippedSkillChip,
+body.visor-tp #equippedSkillChip,
+body.visor-fpv #bottom,
+body.visor-tp #bottom,
+body.visor-fpv #top,
+body.visor-tp #top,
+body.visor-fpv #biomeTag,
+body.visor-tp #biomeTag,
+body.visor-fpv #status,
+body.visor-tp #status,
+body.visor-fpv #hints,
+body.visor-tp #hints,
+body.visor-fpv #prompt,
+body.visor-tp #prompt{
+  opacity:0!important;
+  pointer-events:none!important;
+  visibility:hidden!important;
+}
+body.visor-fpv #visorHud,
+body.visor-tp #visorHud{
+  opacity:1!important;
+  visibility:visible!important;
+}
+

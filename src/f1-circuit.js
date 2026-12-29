@@ -5,6 +5,7 @@ import {
 } from './f1-logic.js'
 import {buildDetailedF1Car} from './f1-car-mesh.js'
 import {createF1CarState,projectPointToTrack,stepF1CarPhysics,triggerPitStop} from './f1-car-physics.js'
+import {separateFromOrientedCar} from './combat-physics.js'
 
 const V=T.Vector3,PI=Math.PI,clamp=T.MathUtils.clamp
 
@@ -1905,6 +1906,16 @@ export function makeF1Circuit(scene){
         }
         if(!any)break
       }
+    }
+    // 3. Solid Formula 1 cars (parked player car + moving AI racing cars)
+    if(!driving&&playerCarRig?.group){
+      const p=playerCarRig.group.position
+      if(separateFromOrientedCar(pos,vel,r,{x:p.x,y:p.y,z:p.z,heading:playerCarRig.group.rotation.y,length:5.6,width:2.2,height:1.45}))pushed=true
+    }
+    for(const ai of aiCarsRig){
+      if(!ai?.rig?.group)continue
+      const p=ai.rig.group.position
+      if(separateFromOrientedCar(pos,vel,r,{x:p.x,y:p.y,z:p.z,heading:ai.rig.group.rotation.y,length:5.6,width:2.2,height:1.45}))pushed=true
     }
     return pushed
   }

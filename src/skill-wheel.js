@@ -46,6 +46,7 @@ export function buildSkillList(kit,{hulkbuster=false,inPatrol=false}={}){
   }else{
     list.push(
       {id:'unibeam',  label:'Unibeam',        short:'BEAM', color:'#5cecff', desc:'Focused chest beam'},
+      {id:'wrist_laser',label:'Wrist Laser',  short:'LSR',  color:'#ff3b5c', desc:'High-heat forearm cutting beam'},
       {id:'salvo',    label:'Shoulder Salvo', short:'MSL',  color:'#ffcf54', desc:'Tracking missile barrage'},
       {id:'fire',     label:'Fire Jets',      short:'BURN', color:'#ff7432', desc:'Sustained thruster flame'},
       {id:'sweep',    label:'Solar Sweep',    short:'SWP',  color:'#ffaa32', desc:'Sweeping plasma arc'},
@@ -104,7 +105,7 @@ export function createSkillWheel({sound,onTrigger,onSelect,getSkills,getCooldown
   }
 
   const SKILL_ICON_IDS={
-    unibeam:'i-core',rv_unibeam:'i-core',displacer:'i-core',
+    unibeam:'i-core',wrist_laser:'i-core',rv_unibeam:'i-core',displacer:'i-core',
     salvo:'i-rockets',rv_missiles:'i-rockets',rockets:'i-rockets',
     fire:'i-fire',sweep:'i-sweep',
     shield:'i-field',rv_shield:'i-field',nanoShield:'i-field',

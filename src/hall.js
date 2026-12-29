@@ -1591,7 +1591,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
         b.figure.visible=!hideInBay
         if(!hideInBay){
           const baseRot=b.suitIdx===selectedSuit?sin(hallTime*1.5)*.18:0
-          b.figure.rotation.y=baseRot+(showcasePoseIdx===3?.24:0)
+          b.figure.rotation.y=PI+baseRot+(showcasePoseIdx===3?.24:0)
           b.figure.rotation.x=showcasePoseIdx===1?.22:showcasePoseIdx===2?-.14:0
           b.figure.position.y=showcasePoseIdx===2?.24+sin(hallTime*2.4)*.06:showcasePoseIdx===1?-.16:0
         }

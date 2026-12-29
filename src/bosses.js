@@ -259,6 +259,25 @@ function buildBossSkeleton(def,pal){
     bodyMesh.userData.enemyAsset='fleet33:'+fleetKind
     actor.add(hips,bodyMesh)
   }
+  // Extra armored crest, heavy shoulder pauldrons, and luminous thruster fins so every boss reads with hero-grade silhouette detail
+  const bossArmorMat=new T.MeshStandardMaterial({color:pal.primary,metalness:.86,roughness:.24})
+  const bossTrimMat=new T.MeshStandardMaterial({color:pal.trim,metalness:.88,roughness:.22})
+  const bossGlowMat=new T.MeshBasicMaterial({color:pal.glow,toneMapped:false})
+  if(def.id!=='iron_monger'){
+    for(const {s,arm} of arms){
+      const pauldron=new T.Mesh(new T.BoxGeometry(.24,.18,.26),bossArmorMat)
+      pauldron.position.set(s*.11,.05,0);pauldron.rotation.z=-s*.32;arm.add(pauldron)
+      const blade=new T.Mesh(new T.BoxGeometry(.045,.28,.16),bossTrimMat)
+      blade.position.set(s*.21,.12,-.03);blade.rotation.z=-s*.45;arm.add(blade)
+      const vent=new T.Mesh(new T.BoxGeometry(.04,.08,.18),bossGlowMat)
+      vent.position.set(s*.19,.04,0);vent.rotation.z=-s*.32;arm.add(vent)
+    }
+    const core=new T.Mesh(new T.CylinderGeometry(.095,.095,.05,14).rotateX(PI*.5),bossGlowMat)
+    core.position.set(0,.30,.21);chest.add(core)
+    const finL=new T.Mesh(new T.BoxGeometry(.08,.48,.22),bossTrimMat)
+    finL.position.set(-.22,.42,-.20);finL.rotation.set(-.28,0,.34);chest.add(finL)
+    const finR=finL.clone();finR.position.x=.22;finR.rotation.z=-.34;chest.add(finR)
+  }
   return {actor,bodyMesh,hips,chest,head,legs,arms}
 }
 
@@ -967,6 +986,15 @@ export function createBossSystem(scene,{
     }
     boss.hp=max(0,boss.hp-amount)
     boss.flash=.18
+    // Physical boss knockback recoil away from impact so heavy hits feel weighty
+    if(hitPos){
+      const kx=boss.pos.x-hitPos.x,kz=boss.pos.z-hitPos.z,kl=hypot(kx,kz)
+      if(kl>0.01){
+        const push=min(boss.staggerTimer>0?4.8:1.8,amount*0.045)
+        boss.pos.x+=(kx/kl)*push
+        boss.pos.z+=(kz/kl)*push
+      }
+    }
     if(boss.phase===1&&boss.hp>0&&boss.hp<=boss.maxHp*.5){
       boss.phase=2
       if(boss.def.id==='crimson_dynamo'||boss.def.id==='ultron'){
@@ -1334,16 +1362,36 @@ export function createBossSystem(scene,{
           notify?.(`${def.title}   /   Heavy attack incoming — Guard or Dodge!`,1.0)
         }
       }else{
+        // New boss attack variety: Dash Tackle burst (close-mid) & Sweeping Barrage Arc (Phase 2 / ranged)
+        const roll=Math.random()
+        if(dist3>16&&dist3<56&&roll<.26){
+          // High-velocity Dash Tackle lunge toward player with shock trail
+          const invD=1/max(1,dist)
+          boss.pos.x+=dx*invD*min(14,dist-6)
+          boss.pos.z+=dz*invD*min(14,dist-6)
+          boss.strikeTimer=.34
+          boss.attackCD=1.15
+          fx?.wave?.(boss.pos.clone().setY(boss.pos.y+1.6),7.5)
+          fx?.flash?.(boss.pos.clone().setY(boss.pos.y+1.8),def.color,2.4,.18)
+          sound?.combat?.('charge')
+          notify?.(`${def.title}   /   Jet-Dash Tackle!`,0.95)
+          if(hypot(playerPos.x-boss.pos.x,playerPos.z-boss.pos.z)<11){
+            attackDir.set(dx*invD,0.22,dz*invD).normalize()
+            hitPlayer?.(boss.phase===2?20:14,attackDir)
+          }
+          return
+        }
         boss.attackCD=def.id==='iron_monger'?.55:def.id==='ultron'||def.id==='madame_masque'?.68:def.id==='hammer_drones'?.75:1.1
-        boss.strikeTimer=.24
+        boss.strikeTimer=.28
         attackFrom.copy(boss.pos).setY(boss.pos.y+boss.height*.68)
         attackTo.copy(playerPos).setY(playerPos.y+1.05)
-        if(def.id==='hammer_drones'){
-          for(const sOff of [-2.4,0,2.4]){
+        if(def.id==='hammer_drones'||(boss.phase===2&&roll<.58)){
+          // Sweeping 3-shot barrage fan arc
+          for(const sOff of [-3.2,0,3.2]){
             const f=attackFrom.clone();f.x+=sOff
             fx?.shot?.(f,attackTo,true)
           }
-        }else if(def.id==='madame_masque'&&Math.random()<.28){
+        }else if(def.id==='madame_masque'&&roll<.28){
           const bAng=Math.random()*Math.PI*2
           boss.pos.x=playerPos.x+Math.cos(bAng)*26
           boss.pos.z=playerPos.z+Math.sin(bAng)*26

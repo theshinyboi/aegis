@@ -179,5 +179,92 @@ test('main.js wires stepAutoAirbrake, getEffectiveMaxFlightSpeed, and detectCork
   assert.match(mainSrc,/detectCorkscrewCombo\(/)
   assert.match(mainSrc,/getEffectiveMaxFlightSpeed\(/)
   assert.match(mainSrc,/handleAirStuntKey\(k,e\)/)
+  assert.match(mainSrc,/computeBoostTurnDrag\(/)
 })
+
+test('Boosted flight slows down ONLY on sharp left/right turns and plays splayed-arm stabilizer bank pose',async()=>{
+  const {computeBoostTurnDrag}=await import('../src/flight-feel.js')
+  const {computeMotiveKinematics,computeMotiveLimbPose,computeMotiveFlapTarget}=await import('../src/motive-motion.js')
+
+  assert.equal(computeBoostTurnDrag({burning:false,speed:110,turnInput:1,bank:-0.8}),0,'non-boosted flight should not trigger boosted turn brake')
+  assert.equal(computeBoostTurnDrag({burning:true,speed:110,turnInput:0,bank:0,turn:0}),0,'straight boosted flight should have zero turn drag')
+  assert.equal(computeBoostTurnDrag({burning:true,speed:110,turnInput:0,bank:0.35,turn:0.35}),0,'gentle curve/climb must NOT slow down boosted flight')
+  const sharpLeftRight=computeBoostTurnDrag({burning:true,speed:110,turnInput:1,bank:-0.58,turn:0})
+  assert(sharpLeftRight>0.85,`sharp left/right boosted turn must engage turn drag (got ${sharpLeftRight.toFixed(2)})`)
+
+  const straightVel=new Vector3(0,0,-108)
+  const gentleVel=new Vector3(0,0,-108)
+  const turnVel=new Vector3(0,0,-108)
+  const straightDest=new Vector3(0,0,-108)
+  const gentleDest=new Vector3(38,24,-98).setLength(108)
+  const turnDest=new Vector3(108,0,0)
+  for(let i=0;i<18;i++){
+    stepFlightVelocity(straightVel,straightDest,{dt:1/60,burning:true,throttle:4.2,boostCap:108,heading:new Vector3(0,0,-1),maxSpeed:MAX_FLIGHT_SPEED,bank:0,turn:0,turnInput:0})
+    stepFlightVelocity(gentleVel,gentleDest,{dt:1/60,burning:true,throttle:4.2,boostCap:108,heading:new Vector3(0.35,0.2,-0.9),maxSpeed:MAX_FLIGHT_SPEED,bank:-0.25,turn:-0.25,turnInput:0})
+    stepFlightVelocity(turnVel,turnDest,{dt:1/60,burning:true,throttle:4.2,boostCap:108,heading:new Vector3(1,0,0),maxSpeed:MAX_FLIGHT_SPEED,bank:-0.58,turn:0,turnInput:1})
+  }
+  assert(Math.abs(gentleVel.length()-straightVel.length())<0.5,`gentle climb/curve (${gentleVel.length().toFixed(1)} m/s) must keep full boosted speed vs straight (${straightVel.length().toFixed(1)} m/s)`)
+  assert(turnVel.length()<straightVel.length()-16,`sharp left/right boosted turn (${turnVel.length().toFixed(1)} m/s) must slow noticeably vs straight (${straightVel.length().toFixed(1)} m/s)`)
+
+  const afterCornerSpeed=turnVel.length()
+  for(let i=0;i<60;i++){
+    stepFlightVelocity(turnVel,turnDest,{dt:1/60,burning:true,throttle:4.2,boostCap:108,heading:new Vector3(1,0,0),maxSpeed:MAX_FLIGHT_SPEED,bank:0,turn:0,turnInput:0})
+  }
+  assert(turnVel.length()>afterCornerSpeed+10,'releasing sharp turn must accelerate smoothly back toward top speed')
+
+  const kStraight=computeMotiveKinematics({speed:100,boost:1,prone:1,hover:0,bank:0,turnBrake:0,grounded:0})
+  const kTurn=computeMotiveKinematics({speed:100,boost:1,prone:1,hover:0,bank:0.85,turnBrake:0.9,grounded:0})
+  assert(kTurn.pivotRollDelta>kStraight.pivotRollDelta+0.25,'hard turn increases roll into bank')
+  assert(kTurn.pivotPitchDelta>kStraight.pivotPitchDelta+0.12,'hard turn lifts nose slightly to brake against airflow')
+  assert(kTurn.headYawDelta>0.2,'helmet looks sharply into the turn apex')
+
+  const outerArm=computeMotiveLimbPose(kTurn,-1,{time:1,boost:1})
+  const innerArm=computeMotiveLimbPose(kTurn,1,{time:1,boost:1})
+  assert(Math.abs(outerArm.armZ)>0.8,'outer arm sweeps wide outward for counter-thrust stabilization')
+  assert(Math.abs(innerArm.armZ)>0.5,'inner arm flares outward for apex steering')
+  assert(innerArm.kneeX<-0.65,'inner knee tucks dynamically into the banked turn')
+
+  const flapStraight=computeMotiveFlapTarget({speed:100,bank:0,turnBrake:0,boost:1,s:1})
+  const flapTurn=computeMotiveFlapTarget({speed:100,bank:0.85,turnBrake:0.9,boost:1,s:1})
+  assert(flapTurn>flapStraight+0.3,'dorsal aero-flaps flare open dramatically during hard boosted turns')
+})
+
+test('Hulkbuster rig angles arms, knees, head pitch, fingers, and thruster pods in the proper forward orientation',async()=>{
+  const T=await import('three')
+  const {createVeronicaSystem}=await import('../src/veronica.js')
+  const scene=new T.Scene()
+  const heroRoot=new T.Group()
+  const heroPivot=new T.Group()
+  heroRoot.add(heroPivot)
+  const veronica=createVeronicaSystem(scene,{hero:{root:heroRoot,pivot:heroPivot}})
+  const pos=new Vector3(0,20,0)
+
+  // Drop and complete orbital landing so phase becomes 'active'
+  veronica.deployOrEject(pos)
+  for(let i=0;i<15;i++)veronica.update(0.1,i*0.1,pos,{flying:true,vel:new Vector3(0,0,0),boost:0,aim:0,fire:0,pitch:0})
+  assert.equal(veronica.active,true,'Hulkbuster should activate after drop pod timer')
+
+  // 1. Flight pose: arms swept back (-X), elbows bent forward (+X), knees bent back (-X), toes pitched down (-X)
+  for(let i=0;i<10;i++)veronica.update(0.05,1+i*0.05,pos,{flying:true,vel:new Vector3(0,0,-40),boost:1,aim:0,fire:0,pitch:0.25})
+  const {rig}=veronica
+  assert(rig.arms[1].arm.rotation.x<-0.2,'flight right arm must sweep backward (-X), not forward')
+  assert(rig.arms[1].elbow.rotation.x>0,'flight elbow must bend forward (+X), not hyperextend back')
+  assert(rig.legs[0].calf.rotation.x<-0.1,'flight knee must bend backward (-X), not forward like a flamingo')
+  assert(rig.legs[0].foot.rotation.x<0,'flight boot toes must angle downward-back (-X)')
+  assert(rig.head.rotation.x>0,'positive pitch must tilt Hulkbuster head UP (+X)')
+  assert(rig.arms[1].fingers[0].rotation.x<0,'fingers must curl inward toward palm (-X)')
+
+  // 2. Right-arm aiming pose: arm lifts straight FORWARD (+PI/2) and tracks upward pitch!
+  for(let i=0;i<10;i++)veronica.update(0.05,2+i*0.05,pos,{flying:true,vel:new Vector3(0,0,0),boost:0,aim:1,fire:1,pitch:0.2})
+  assert(rig.arms[1].arm.rotation.x>1.2,'aiming right arm must raise FORWARD (+X near +PI/2), not behind back')
+  assert(rig.arms[0].arm.rotation.x<0,'left arm stays swept back while right arm aims repulsor')
+
+  // 3. Walking pose: knees bend strictly backward (<= 0)
+  for(let i=0;i<20;i++)veronica.update(0.05,3+i*0.05,pos,{flying:false,vel:new Vector3(0,0,-6),boost:0,aim:0,fire:0,pitch:0})
+  for(const leg of rig.legs){
+    assert(leg.calf.rotation.x<=1e-5,`walking knee must never bend forward (got ${leg.calf.rotation.x.toFixed(3)})`)
+  }
+})
+
+
 

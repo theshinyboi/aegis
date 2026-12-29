@@ -10,7 +10,7 @@ export const POWER_MODES={
   thrusters:{
     id:'thrusters',label:'THRUSTERS',short:'THR',color:'#38e5ff',
     flightMult:1.29,rechargeMult:1.38,damageMult:.84,shieldMult:.92,hpRegen:0,
-    desc:'+29% Mach top speed (500 km/h ceiling) & +38% thruster recharge'
+    desc:'+29% Mach thrust (up to 700 km/h ceiling) & +38% thruster recharge'
   },
   weapons:{
     id:'weapons',label:'WEAPONS',short:'WPN',color:'#ff9c3b',
@@ -20,7 +20,7 @@ export const POWER_MODES={
   shields:{
     id:'shields',label:'SHIELDS',short:'SHD',color:'#7cff9e',
     flightMult:.88,rechargeMult:1.08,damageMult:.86,shieldMult:1.58,hpRegen:5.5,
-    desc:'-37% incoming damage & active armor nanite regen'
+    desc:'-37% incoming damage & nanotech armor regen'
   }
 }
 

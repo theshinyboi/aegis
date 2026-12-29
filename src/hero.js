@@ -21,6 +21,7 @@ import {
   NANO_SWEEP_FRAG_DECL,
   NANO_SWEEP_FRAG_BODY
 } from './nanotech-suitup.js';
+import {computeArmorTearState} from './combat-physics.js';
 
 function armorMaterial() {
   const detail={value:0},finishMap={value:null};
@@ -1798,6 +1799,34 @@ export function createHero(scene) {
   const wardrobe=suitRig(rig);
   const motion=makeMotion(rig);
   const rivalsEndgame=createRivalsEndgameModel(rig);
+  // Sculpted 3D Wrist-Mounted Laser emitter (Item #9) mounted on right forearm
+  const wristLaserGroup=new THREE.Group();
+  wristLaserGroup.name='Wrist Laser Emitter';
+  const wlBody=new THREE.Mesh(
+    new THREE.BoxGeometry(0.068,0.048,0.18),
+    new THREE.MeshStandardMaterial({color:0x1b2029,metalness:0.86,roughness:0.24})
+  );
+  wlBody.position.set(0.036,0.055,-0.025);
+  const wlCowl=new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018,0.026,0.075,10).rotateX(PI/2),
+    new THREE.MeshStandardMaterial({color:0xc9a04c,metalness:0.9,roughness:0.2})
+  );
+  wlCowl.position.set(0.036,0.055,-0.12);
+  const wlLensMat=new THREE.MeshBasicMaterial({color:0xff2a4b,toneMapped:false});
+  const wlLens=new THREE.Mesh(new THREE.SphereGeometry(0.017,10,8),wlLensMat);
+  wlLens.position.set(0.036,0.055,-0.155);
+  const wlRail=new THREE.Mesh(
+    new THREE.BoxGeometry(0.014,0.014,0.15),
+    wlLensMat
+  );
+  wlRail.position.set(0.036,0.082,-0.035);
+  const wristLaserMuzzle=new THREE.Object3D();
+  wristLaserMuzzle.position.set(0.036,0.055,-0.165);
+  wristLaserGroup.add(wlBody,wlCowl,wlLens,wlRail,wristLaserMuzzle);
+  wristLaserGroup.visible=false;
+  const rightArmJoint=limbs[1]?.elbow||limbs[0]?.elbow;
+  if(rightArmJoint)rightArmJoint.add(wristLaserGroup);
+  let lastTearTier=0,tearState=computeArmorTearState(1);
   let suit=-1,latch=0,auxiliary,baseArmorHidden=false,model51Skin='classic',lastStealthCloak=0;
   const applyModel51SkinColors=()=>{
     if(suit===35)armor.setPalette(getModel51Skin(model51Skin).palette);
@@ -1894,6 +1923,31 @@ export function createHero(scene) {
       const rendered=rivalsEndgame.update(dt,state);
       syncBaseArmorVisibility(rendered);
     }
+    // Progressive outer armor plate tearing & restoration (Item #3)
+    const showShoulderR=tearState.shoulderRightIntact;
+    const showShoulderL=tearState.shoulderLeftIntact;
+    const showForearms=tearState.forearmsIntact;
+    const showGreaves=tearState.chestGreavesIntact;
+    if(!glbLive){
+      if(limbs[1]?.guard)limbs[1].guard.visible=showShoulderR;
+      if(limbs[0]?.guard)limbs[0].guard.visible=showShoulderL;
+      for(const lm of limbs){
+        if(lm.blade)lm.blade.visible=showForearms;
+        if(lm.fin)lm.fin.visible=showGreaves;
+      }
+      for(const sh of shutters){
+        if(!showGreaves&&sh.scoop)sh.scoop.visible=false;
+        else if(sh.scoop)sh.scoop.visible=true;
+      }
+    }
+    // Right-forearm wrist laser emitter visibility & pulse glow (Item #9)
+    const showWL=Boolean(!state.showcase&&!state.statue&&(state.wristLaserEquipped||state.wristLaserFiring));
+    wristLaserGroup.visible=showWL;
+    if(showWL){
+      const pulse=state.wristLaserFiring?(1.6+Math.sin((state.time||0)*42)*0.45):0.95;
+      wlLens.scale.setScalar(state.wristLaserFiring?1.35:0.9);
+      wlLensMat.color.setHex(state.wristLaserFiring?0xff8095:0xff2a4b).multiplyScalar(pulse);
+    }
     root.updateMatrixWorld(true);
   }
   update(0,{suit:0});
@@ -1922,8 +1976,24 @@ export function createHero(scene) {
   function setBattleDamage(wear=0,flicker=1){
     if(armor.setDamage)armor.setDamage(wear,flicker)
   }
-  return {...rig,update,setSuit,setModel51Skin,quality,assembly,nanotechSuitUp,rivalsEndgame,material:armor.material,applyLivery,setBattleDamage,
+  function setArmorTear(hpRatio=1,onTear){
+    const next=computeArmorTearState(hpRatio);
+    const prevTier=lastTearTier;
+    tearState=next;
+    lastTearTier=next.tier;
+    if(next.tier>prevTier&&typeof onTear==='function'){
+      const idx=next.tier===1?1:0;
+      const wp=new THREE.Vector3();
+      const joint=limbs[idx]?.guard||chest;
+      if(joint?.getWorldPosition)joint.getWorldPosition(wp);
+      else wp.copy(root.position).setY(root.position.y+1.2);
+      onTear(wp,next.tier,prevTier);
+    }
+    return next;
+  }
+  return {...rig,update,setSuit,setModel51Skin,quality,assembly,nanotechSuitUp,rivalsEndgame,material:armor.material,applyLivery,setBattleDamage,setArmorTear,wristLaserMuzzle,
     armorMaterial(i){const a=armorMaterial();a.set(i);return a.material},
     get stridePhase(){return motion.phase},
+    get tearState(){return {...tearState}},
   };
 }

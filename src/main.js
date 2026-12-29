@@ -17,7 +17,7 @@ import {guidedMissiles} from './missiles.js'
 import {ballisticRounds} from './ballistics.js'
 import {flightShakeLoad,computeRivalsIronManCamera} from './flight-camera.js'
 import {resolveMouseCombatIntent,resolveModel51PrimaryWeaponMode,SHORT_MELEE_DASH_MAX_RANGE} from './avengers-combat.js'
-import {MAX_FLIGHT_SPEED,THRUSTER_MAX_FLIGHT_SPEED,BOOST_LOCKOUT_SECONDS,getEffectiveMaxFlightSpeed,classifyFlightState,computeAeroFlapAngles,computeFlightCameraModifiers,computeFlightPathYaw,computeFlightTurnAssist,computeWallGraze,detectCorkscrewCombo,shouldUseManualAirbrake,stepAutoAirbrake,stepBoostEnergy,stepFlightVelocity} from './flight-feel.js'
+import {MAX_FLIGHT_SPEED,THRUSTER_MAX_FLIGHT_SPEED,BOOST_LOCKOUT_SECONDS,getEffectiveMaxFlightSpeed,classifyFlightState,computeAeroFlapAngles,computeBoostTurnDrag,computeFlightCameraModifiers,computeFlightPathYaw,computeFlightTurnAssist,computeWallGraze,detectCorkscrewCombo,shouldUseManualAirbrake,stepAutoAirbrake,stepBoostEnergy,stepFlightVelocity} from './flight-feel.js'
 import {makeF1Circuit} from './f1-circuit.js'
 import {createPowerRouter} from './power-routing.js'
 import {mountSuitForge} from './suit-forge.js'
@@ -195,7 +195,7 @@ async function launch(){
  let practiceStart=false,padOpen=true,nextPadCheck=0
  let brace=0,braceTimer=0,preload=0,lastGust=-20
  let winding=false,queuedShot=false,orbit=0,orbitHold=0,ramTargetCD=0
- let hoverView=0,meleeView=0,backwardFlow=0,camDist=5.3,offset=.8,wasBoost=false,diving=false,ignitionCooldown=0,proxFrame=0
+ let hoverView=0,meleeView=0,backwardFlow=0,turnBrakeAnim=0,camDist=5.3,offset=.8,wasBoost=false,diving=false,ignitionCooldown=0,proxFrame=0
  let glideAge=2,glidePose=0,glideSide=1,glidePrep=0,rollPulse=false,scuff=0,rollView=0
  let landing=0,braking=0,lastSpeed=0,strafe=0,kneel=0,dropView=2,impactAge=2,flare=0,plantView=0
  let rupture=null,ruptureCD=0,stutter=0,sprint=0,gripTravel=0
@@ -208,7 +208,7 @@ async function launch(){
   let rescueDroneTime=0,rescueDroneCD=0,rescueDronePose=0,rescueDroneShot=0
   let autoTurretTime=0,autoTurretCD=0,autoTurretPose=0,autoTurretShot=0,turretYaw=0
   let stealthCamoOn=false,stealthCamoPose=0,stealthCD=0,ambushReady=false
-  let priorVeronicaSuit=-1,veronicaCD=0,juggernautCD=0,breakerCD=0,barrierCD=0,lastHp=100,digit1Tap=false
+  let priorVeronicaSuit=-1,veronicaCD=0,juggernautCD=0,breakerCD=0,barrierCD=0,lastHp=100,digit1Tap=false,ctrlTap=false,ctrlTapAt=0,ctrlChordUsed=false
  const heading=new V(),lateral=new V(),_frameCamAim=new V(),_frameEye=new V(),_aimWorldPoint=new V(),_aimAxis=new V(),_emptyList=Object.freeze([])
  const gear=equipment({scene,hero,pos,vel,eye,camera,trace,heading,notify,fx,sound,
    recharge:inc=>{power=Math.min(1,power+inc)}})
@@ -834,7 +834,7 @@ async function launch(){
    heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
    camDist=4.26;offset=.82;view.shadow()
  }
- function clearKeys(){touch?.clear();deckLoad=0;gear.release(true);preload=0;keys.clear();lmb=rmb=winding=queuedShot=digit1Tap=false;lastMouseX=lastMouseY=null;mouseEdgeX=mouseEdgeY=0;corkscrewTap.lastTapKey='';corkscrewTap.lastTapTime=-1e6}
+ function clearKeys(){touch?.clear();deckLoad=0;gear.release(true);preload=0;keys.clear();lmb=rmb=winding=queuedShot=digit1Tap=ctrlTap=ctrlChordUsed=false;lastMouseX=lastMouseY=null;mouseEdgeX=mouseEdgeY=0;corkscrewTap.lastTapKey='';corkscrewTap.lastTapTime=-1e6}
  function requestLock(){
    if(stepping||touch?.enabled||document.body.dataset.input==='gamepad')return
    if(document.pointerLockElement!==canvas){
@@ -2017,6 +2017,14 @@ async function launch(){
    if(stats.open)return
    if(['AltLeft','AltRight','Space','ArrowDown','ArrowUp','ArrowRight','ArrowLeft','Tab'].includes(k)&&mode==='play')e.preventDefault()
    if(e.repeat)return
+   if(k==='ControlLeft'||k==='ControlRight'){
+     if(mode==='play'&&!actions.dead&&!pier.riding&&!f1.driving&&!prehensile?.active){
+       ctrlTap=true;ctrlTapAt=performance.now();ctrlChordUsed=false
+       keys.add(k)
+     }
+     return
+   }
+   if(e.ctrlKey&&!['KeyW','KeyS','KeyD','Space','ShiftLeft','ShiftRight'].includes(k))ctrlChordUsed=true
    if(suitForge?.isOpen){
      if(k==='Escape'||(k==='KeyF'&&e.ctrlKey)){e.preventDefault();suitForge.close()}
      return
@@ -2211,7 +2219,7 @@ async function launch(){
      }
      return
    }
-   if(!((kit?.rivalsEndgameModel||kit?.model51)&&!veronica?.active)&&shouldBlockDirectSkillKey({
+   if(k!=='KeyT'&&!((kit?.rivalsEndgameModel||kit?.model51)&&!veronica?.active)&&shouldBlockDirectSkillKey({
      code:k,ctrlKey:e.ctrlKey,altKey:e.altKey,metaKey:e.metaKey,
      isTrusted:e.isTrusted,mode,dead:actions.dead,riding:pier.riding,
      driving:f1.driving,tonyActive:!!prehensile?.active,
@@ -2427,7 +2435,21 @@ async function launch(){
      }
      return
    }
-   if(k==='KeyT'&&flying&&!actions.holding){fireMultiTargetSalvo();return}
+   if(k==='KeyE'&&actions.holding){
+     actions.input('KeyE',yaw,landed&&!flying)
+     return
+   }
+   if(k==='KeyT'){
+     const acted=actions.input('KeyT',yaw,landed&&!flying)
+     if(acted){
+       if(veronica?.active)progression?.award?.(15,'carThrows')
+       return
+     }
+     if(flying&&!actions.holding&&!veronica?.active&&!actions.incidents.active){
+       fireMultiTargetSalvo()
+     }
+     return
+   }
    if(k==='KeyL'&&flying&&!diving){
      const rollSide=(+pressed('KeyD')-pressed('KeyA'))||1
      if(aero.evadeRoll(rollSide,pos,heading,lateral)){
@@ -2439,13 +2461,6 @@ async function launch(){
      const stormOn=!!(scene.userData.rain?.active||view.weather?.active==='rain')
      suitSigs.trigger({kit,pos,vel,heading,camPos:camera.position,camDir:camera.getWorldDirection(new V()).normalize(),stormActive:stormOn,trace})
      return
-   }
-   if(k==='KeyT'&&veronica?.active){
-     if(!actions.holding){
-       actions.input('KeyT',yaw,landed&&!flying)
-       progression?.award?.(15,'carThrows')
-       return
-     }
    }
    if(k==='KeyJ'&&veronica?.active&&e.isTrusted===false){
      veronica.seismicSlam(pos,camera.getWorldDirection(new V()).normalize())
@@ -2483,7 +2498,7 @@ async function launch(){
      notify('AERIAL MELEE LUNGE!',.9)
    }
    if(k==='Space'&&!flying&&landed&&!atmosphere?.iceStalled)preload=.001
-   if(['KeyJ','KeyK','KeyL','KeyT','KeyB','Digit2','Digit3','Digit4','Tab'].includes(k))actions.input(k,yaw,landed&&!flying)
+   if(['KeyJ','KeyK','KeyL','KeyB','Digit2','Digit3','Digit4','Tab'].includes(k))actions.input(k,yaw,landed&&!flying)
    if((actions.state.action==='sweep'||actions.state.action==='nanoblade')&&k!=='KeyR'&&k!=='KeyP'&&k!=='Escape'&&k!=='KeyH'&&k!=='KeyM')return
    if(actions.state.action==='backroll'&&(k==='KeyV'||k==='KeyF'))return
    if(k==='KeyV'&&landed&&!flying&&!atmosphere?.iceStalled){
@@ -2554,6 +2569,21 @@ async function launch(){
      digit1Tap=false
      if(mode==='play'&&!actions.dead&&!kit?.rivals&&!kit?.model51&&!prehensile?.active&&!atmosphere?.unibeamOverdrive)
        actions.input('Digit1',yaw,landed&&!flying)
+   }
+   if((e.code==='ControlLeft'||e.code==='ControlRight')&&ctrlTap){
+     const heldMs=performance.now()-ctrlTapAt
+     const shouldDodge=!ctrlChordUsed&&heldMs<=340
+     ctrlTap=false;ctrlChordUsed=false
+     if(shouldDodge&&mode==='play'&&!actions.dead&&!pier.riding&&!f1.driving&&!prehensile?.active){
+       if(flying&&!diving){
+         const rollSide=(+pressed('KeyD')-pressed('KeyA'))||1
+         if(aero.evadeRoll(rollSide,pos,heading,lateral)){
+           fx.flash(eye(),kit.color,1.4,.08)
+           return
+         }
+       }
+       actions.input(e.code,yaw,landed&&!flying)
+     }
    }
  })
  addEventListener('mousemove',e=>{
@@ -2890,7 +2920,7 @@ async function launch(){
          stepFlightVelocity(vel,dest,{
            dt,burning,throttle:kit.throttle,boostCap:boostCapNow,
            pitch,boostLift,climb,heading,airbraking,autoAirbraking:autoAirbrake.autoAirbraking,gliding,powerMult:flightPowerMult,diveEnergy,
-           maxSpeed:globalMaxSpeed
+           maxSpeed:globalMaxSpeed,bank,turn,turnInput:side
          })
        }
      }else{
@@ -2899,6 +2929,9 @@ async function launch(){
      }
    }
    if(flying&&vel.length()>globalMaxSpeed)vel.setLength(globalMaxSpeed)
+   const velSpeedNow=vel.length()
+   const turnBrakeRaw=flying&&!diving&&!landed?computeBoostTurnDrag({burning,speed:velSpeedNow,turnInput:side,bank,turn}):0
+   turnBrakeAnim=damp(turnBrakeAnim,turnBrakeRaw,turnBrakeRaw>turnBrakeAnim?9.5:7.5,dt)
    boostLift=Math.max(0,boostLift-dt)
    landed=false
    const delta=vel.clone().multiplyScalar(dt)
@@ -3168,7 +3201,7 @@ async function launch(){
    flightAngle=Math.atan2(Math.sin(flightAngle),Math.cos(flightAngle))
    const circuit=acro.name==='Vertical loop',screw=acro.name==='Corkscrew'
    aero.front.move(dt,pos,heading)
-   const flaps=computeAeroFlapAngles({speed:vel.length(),bank,airbraking:lastAirbraking,diving,pitch,burning:boost>.35})
+   const flaps=computeAeroFlapAngles({speed:vel.length(),bank,airbraking:lastAirbraking,diving,pitch,burning:boost>.35,turnBrake:turnBrakeAnim})
    const aimActive=aim>.01||fire>.01||actions.state.action==='pulse'||actions.state.action==='beam'
    let aimWorldPoint=null
    if(aimActive&&mode==='play'){
@@ -3182,7 +3215,7 @@ async function launch(){
      glideWing:clearRun?T.MathUtils.smoothstep(launchAge,.04,.22)*(1-T.MathUtils.smoothstep(gate,8,66))*
        (1-.764*T.MathUtils.smoothstep(launchAge,.27,.54)*(1-T.MathUtils.smoothstep(gate,-64,-16))):0,
      cover,ignition:Math.max(opening,ignitionKick*.78),chargeLift:Math.max(deckLoad*.62,Math.min(1,preload/.105)),arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,speed:vel.length(),
-     flapLeft:flaps.left,flapRight:flaps.right,airbrake:flaps.flare,aimWorldPoint,backwardFlow,
+     flapLeft:flaps.left,flapRight:flaps.right,airbrake:flaps.flare,turnBrake:turnBrakeAnim,aimWorldPoint,backwardFlow,
      shotDelay,winding,twinPulse:suit===11&&!rmb&&((winding?hand+1:hand)%3===0),shieldLife:gear.shieldLife,shockCD,nanoGun:nanoGunPose,nanoRockets:nanoRocketPose,crabCannon:crabPose,displacer:dispPose,rescueDrones:rescueDronePose,stealthCamo:kit?.model51?(model51?.stealthPose||0):stealthCamoPose,autoTurret:autoTurretPose,turretYaw,rivalsOverdrive:kit?.model51?(model51?.overdrivePose||0):(rivals?.overdrivePose||0),rivalsMissiles:kit?.model51?(model51?.missilePose||0):(rivals?.missilePose||0),rivalsUnibeam:kit?.model51?(model51?.beamActive?1:0):(rivals?.unibeamActive?1:0),rivalsPulse:kit?.model51?(model51?.pulsePose||0):(rivals?.pulsePose||0),rivalsUltWindup:kit?.model51?(model51?.ultWindup||0):(rivals?.ultWindup||0),tetherTarget:gear.target,pathPitch:freeFlight&&ranged?actualPitch:undefined,sightPitch:pitch,
       pathYaw:flightAngle,loop:acro.loop,cork:acro.cork,wallKick:acro.kick,liftBurst:boostLift/.22,
      run:landed?run:0,fly:+flying,boost:Math.max(boost,flying?(kit?.model51?(model51?.overdrivePose||0):(rivals?.overdrivePose||0)):0),bank,aim:aim||(kit?.rivals&&rivals?.unibeamActive?1:0)||(kit?.model51&&model51?.beamActive?1:0)||(atmosphere?.unibeamOverdrive?1:0),fire:fire||(kit?.rivals&&((rmb&&lmb)||rivals?.unibeamActive)?1:0)||(kit?.model51&&((!m51WeaponMode.useStandardRepulsor&&rmb&&lmb)||model51?.beamActive)?1:0),pitch:circuit||screw?0:aim>.05||fire>.1||atmosphere?.unibeamOverdrive||['chest','salvo','beam','flame'].includes(actions.state.action)?pitch:actualPitch,suit,model51Skin:kit?.model51?getModel51SkinForMode(model51?.mode||'assault'):model51Skin,model51Mode:model51?.mode||'assault',powerMode:powerRouter?.mode||'balanced',

@@ -89,13 +89,13 @@ export function worldExpansionGroundAt(x,z,y=0,activeMap='city'){
   }
   // Penthouse interior deck & cantilevered south launch balcony
   if(y>=ph.y-6&&y<=ph.y+22){
-    if(abs(dx)<=22.5&&abs(dz)<=17.5)return ph.y
+    if(abs(dx)<=25.5&&abs(dz)<=20.5)return ph.y
     if(abs(dx)<=9.0&&dz>=12&&dz<=32.2)return ph.y
   }
-  // Enclosed Launch Hangar interior floor & embedded launch pad runway
+  // Enclosed Launch Hangar interior floor & Garage-style Launch Pad Tunnel
   if(y>=hgY-4&&y<=hgY+15){
-    if(abs(dx)<=5.6&&dz>=-15&&dz<=22.5)return hgY+.17
-    if(abs(dx)<=20.2&&abs(dz)<=20.2)return hgY
+    if(abs(dx)<=5.8&&dz>=-19.0&&dz<=26.5)return hgY+.17
+    if(abs(dx)<=24.2&&abs(dz)<=25.2)return hgY
   }
   // Waterfront Stark Plaza island & walk-in Plaza Lobby floor
   if(y<15.5&&abs(dx)<=41.5&&abs(dz)<=41.5){
@@ -551,7 +551,7 @@ export function createWorldExpansion(scene,{
     get arcticMapGroup(){return arcticMapGroup},
     get tower(){return tower},
     get hangarY(){return hangarY},
-    get hangarPos(){return new V(phX,hangarY+.19,phZ-11.5)},
+    get hangarPos(){return new V(phX,hangarY+.19,phZ-14.5)},
     get penthousePos(){return new V(phX,phY+.02,phZ+4.5)},
     get garagePos(){return new V(STARK_GARAGE.x,STARK_GARAGE.y+.02,STARK_GARAGE.z-8.5)},
     get garageGantryPos(){return new V(STARK_GARAGE.x+STARK_GARAGE.gantryLocalX,STARK_GARAGE.y+.02,STARK_GARAGE.z+STARK_GARAGE.gantryLocalZ)},
