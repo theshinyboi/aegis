@@ -328,7 +328,7 @@ export function createRivalsSystem({
     return true
   }
 
-  function fireRepulsor(pos,eyePos,heading,fireRateMult=1,camPos=null,camDir=null){
+  function fireRepulsor(pos,eyePos,heading,fireRateMult=1,camPos=null,camDir=null,rightOnly=false){
     if(shotCD>0||ultWindup>0)return false
     const od=overdriveTime>0
     if(!od){
@@ -355,7 +355,7 @@ export function createRivalsSystem({
       palmA.copy(eyePos);palmB.copy(eyePos)
     }
 
-    if(twin){
+    if(twin&&!rightOnly){
       for(const p of [palmA,palmB]){
         dir.subVectors(aimPoint,p).normalize()
         spawnNanoPulse(p,dir,true,od)
@@ -363,11 +363,12 @@ export function createRivalsSystem({
       sound?.shot?.(false,0,24);sound?.shot?.(false,1,24)
       onShake?.(.11,.22)
     }else{
-      const p=shotStep===1?palmA:palmB
+      const useLeft=!rightOnly&&shotStep===1
+      const p=useLeft?palmA:palmB
       dir.subVectors(aimPoint,p).normalize()
-      spawnNanoPulse(p,dir,false,od)
-      sound?.shot?.(false,shotStep%2,24)
-      onShake?.(.055,.1)
+      spawnNanoPulse(p,dir,twin,od)
+      sound?.shot?.(false,useLeft?0:1,24)
+      onShake?.(twin?.085:.055,twin?.16:.1)
     }
     return true
   }
@@ -405,7 +406,7 @@ export function createRivalsSystem({
 
   function update({
     dt,active,pos,vel,eyePos,camPos,camDir,heading,lateral,
-    lmb,rmb,unibeamKey,hyperActive,fireRateMult=1,setPower
+    lmb,rmb,rightOnly=false,unibeamKey,hyperActive,fireRateMult=1,setPower
   }){
     if(!active){
       if(unibeamMesh.visible||chestFlux.mesh.visible||chargeOrb.visible||pulses.length||ultWarheads.length)clearProjectiles()
@@ -532,7 +533,7 @@ export function createRivalsSystem({
     }else{
       unibeamMesh.visible=false
       if(ultWindup<=0)chestFlux.mesh.visible=false
-      if(lmb)fireRepulsor(pos,eyePos,heading,fireRateMult,aimOrig,aimDir)
+      if(lmb)fireRepulsor(pos,eyePos,heading,fireRateMult,aimOrig,aimDir,rightOnly)
     }
 
     // Advance Nano Pulse projectiles + curved plasma wakes

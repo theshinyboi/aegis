@@ -13,6 +13,8 @@ export const STARK_GARAGE = {
   z: 0,
   halfW: 21,
   halfD: 15.5,
+  tunnelLen: 72,
+  exitEndZ: 15.5 + 72,
   ceilingH: 9.8,
   gantryLocalX: 0,
   gantryLocalZ: 1.8,
@@ -36,7 +38,7 @@ export const STARK_TOWER_FLOORS = [
 
 export const STARK_GARAGE_STATIONS = [
   {id: 'elevator', x: STARK_GARAGE.elevatorLocalX, z: STARK_GARAGE.elevatorLocalZ, r: 4.0, prompt: '[G] Stark Elevator · Choose Floor (PH / B1 / L)'},
-  {id: 'exit', x: STARK_GARAGE.exitLocalX, z: STARK_GARAGE.exitLocalZ, r: 4.8, prompt: '[G] Flight Exit Bay · Launch Outside to Manhattan'},
+  {id: 'exit', x: STARK_GARAGE.exitLocalX, z: STARK_GARAGE.exitLocalZ, r: 4.8, prompt: '[G] Launch Pad Tunnel · Boost Through Pad to Exit to Manhattan'},
   {id: 'forge', x: -7.8, z: -2.2, r: 3.6, prompt: '[G] Suit Forge Holo-Screen · Craft & Tune Armor'},
   {id: 'hall', x: 0, z: -10.2, r: 4.2, prompt: '[G] Hall of Armor · Enter Showcase Gallery'},
   {id: 'bench', x: 7.4, z: -2.0, r: 3.5, prompt: '[G] Diagnostic Rig · Full Repair & Overcharge'},
@@ -726,11 +728,18 @@ export function createStarkGarage(scene) {
     }
   }
 
-  // North & South concrete end walls
+  // North concrete end wall + South concrete end wall split around 11.4m x 5.8m Launch Pad Tunnel mouth
   const northWall = new T.Mesh(new T.BoxGeometry(halfW * 2 + 2, ceilingH + 1, 0.8), mats.concrete)
   northWall.position.set(0, ceilingH * 0.5, -halfD - 0.3); root.add(northWall)
-  const southWall = new T.Mesh(new T.BoxGeometry(halfW * 2 + 2, ceilingH + 1, 0.8), mats.concrete)
-  southWall.position.set(0, ceilingH * 0.5, halfD + 0.3); root.add(southWall)
+  const wingW = halfW + 1 - 5.7
+  for (const side of [-1, 1]) {
+    const southWing = new T.Mesh(new T.BoxGeometry(wingW, ceilingH + 1, 0.8), mats.concrete)
+    southWing.position.set(side * (5.7 + wingW * 0.5), ceilingH * 0.5, halfD + 0.3)
+    root.add(southWing)
+  }
+  const lintelH = ceilingH + 1 - 5.8
+  const southLintel = new T.Mesh(new T.BoxGeometry(11.4, lintelH, 0.8), mats.concrete)
+  southLintel.position.set(0, 5.8 + lintelH * 0.5, halfD + 0.3); root.add(southLintel)
 
   // Ceiling transverse dark-steel I-beams + industrial dome pendant lamps (zero heavy overdraw cones)
   for (let bz = -11.5; bz <= 12; bz += 5.8) {
@@ -1072,42 +1081,105 @@ export function createStarkGarage(scene) {
   hallConsole.add(hPed, hTop, hRing)
   root.add(hallConsole)
 
-  // SOUTH WALL: OPEN FLIGHT EXIT BAY TO MANHATTAN (walk/fly into it or press [G] to launch!)
+  // SOUTH WALL: LAUNCH PAD TUNNEL TO MANHATTAN (fly down the 72m launch pad tunnel -> teleport out at the far end!)
+  const TUNNEL_LEN = STARK_GARAGE.tunnelLen
   const exitBay = new T.Group()
   exitBay.position.set(STARK_GARAGE.exitLocalX, 0, halfD - 0.15)
-  // Bright daylight Manhattan sky portal positioned cleanly 42cm IN FRONT of southWall inner face
-  // (southWall inner face is at halfD - 0.10) so zero z-fighting or wall bleed-through occurs.
-  const portalSky = new T.Mesh(new T.PlaneGeometry(11.6, 5.4), mats.exitPortal)
-  portalSky.position.set(0, 2.7, -0.42); portalSky.rotation.y = Math.PI
-  // Opaque matte backing plate right behind portalSky to block any exterior shadow/wall tearing
-  const portalBacking = new T.Mesh(new T.BoxGeometry(12.2, 5.8, 0.18), mats.darkSteel)
-  portalBacking.position.set(0, 2.85, -0.26)
-  // Framed launch archway with recessed dark-steel tunnel liner & amber/cyan flank beacons
+  // Mouth framing inside B1 Garage
   const archTop = new T.Mesh(new T.BoxGeometry(12.9, 0.68, 1.45), mats.darkSteel)
-  archTop.position.set(0, 5.65, -0.82)
+  archTop.position.set(0, 5.65, -0.45)
   const archSill = new T.Mesh(new T.BoxGeometry(12.6, 0.12, 1.05), mats.darkSteel)
-  archSill.position.set(0, 0.06, -0.78)
+  archSill.position.set(0, 0.06, -0.45)
   for (const sx of [-6.1, 6.1]) {
     const sidePillar = new T.Mesh(new T.BoxGeometry(0.72, 5.7, 1.45), mats.darkSteel)
-    sidePillar.position.set(sx, 2.85, -0.82)
+    sidePillar.position.set(sx, 2.85, -0.45)
     const beaconStrip = new T.Mesh(new T.BoxGeometry(0.16, 4.9, 0.16), sx < 0 ? mats.cyanGlow : mats.warmWash)
-    beaconStrip.position.set(sx - Math.sign(sx) * 0.38, 2.75, -1.42)
+    beaconStrip.position.set(sx - Math.sign(sx) * 0.38, 2.75, -1.05)
     exitBay.add(sidePillar, beaconStrip)
   }
   const exitStrip = new T.Mesh(new T.BoxGeometry(11.2, 0.06, 0.68), mats.hazardStripe)
-  exitStrip.position.set(0, 0.035, -1.78)
-  // Illuminated chevron launch arrows on floor leading out to the city
+  exitStrip.position.set(0, 0.035, -1.52)
+  // Illuminated chevron launch arrows inside B1 Garage pointing into the Launch Pad Tunnel
   for (let i = 0; i < 3; i++) {
     const chev = new T.Mesh(new T.BoxGeometry(2.6 - i * 0.25, 0.03, 0.28), mats.warmWash)
-    chev.position.set(0, 0.025, -2.65 - i * 1.45)
+    chev.position.set(0, 0.025, -2.55 - i * 1.45)
     exitBay.add(chev)
   }
   if (exitSignTex) {
     const eSign = new T.Mesh(new T.PlaneGeometry(7.2, 1.55), new T.MeshBasicMaterial({map: exitSignTex}))
-    eSign.position.set(0, 6.75, -0.62); eSign.rotation.y = Math.PI
+    eSign.position.set(0, 6.75, -0.58); eSign.rotation.y = Math.PI
     exitBay.add(eSign)
   }
-  exitBay.add(portalBacking, portalSky, archTop, archSill, exitStrip)
+
+  // Runway-style 72m Launch Pad Tunnel shell, guide rails, side trusses, and canopy ribs
+  const padDeckMat = new T.MeshStandardMaterial({color: 0x111726, metalness: 0.55, roughness: 0.42})
+  const padRibMat = new T.MeshStandardMaterial({color: 0x0b121c, metalness: 0.62, roughness: 0.48})
+  const padSteelMat = new T.MeshStandardMaterial({color: 0x4b5668, metalness: 0.78, roughness: 0.34})
+  const padDeck = new T.Mesh(new T.BoxGeometry(11.6, 0.42, TUNNEL_LEN + 0.6), padDeckMat)
+  padDeck.position.set(0, -0.21, TUNNEL_LEN * 0.5 + 0.15)
+  const padRoof = new T.Mesh(new T.BoxGeometry(12.2, 0.56, TUNNEL_LEN + 0.6), padRibMat)
+  padRoof.position.set(0, 6.28, TUNNEL_LEN * 0.5 + 0.15)
+  exitBay.add(padDeck, padRoof)
+
+  // Continuous side curtain walls & glowing runway launch rails
+  const padWallGeo = new T.BoxGeometry(0.45, 6.2, TUNNEL_LEN + 0.6)
+  const padRailGeo = new T.BoxGeometry(0.24, 0.04, TUNNEL_LEN)
+  const padCenterStripGeo = new T.BoxGeometry(0.18, 0.03, TUNNEL_LEN)
+  for (const sx of [-5.88, 5.88]) {
+    const tWall = new T.Mesh(padWallGeo, padRibMat)
+    tWall.position.set(sx, 3.1, TUNNEL_LEN * 0.5 + 0.15)
+    exitBay.add(tWall)
+  }
+  for (const rx of [-2.45, 2.45]) {
+    const rail = new T.Mesh(padRailGeo, padSteelMat)
+    rail.position.set(rx, 0.02, TUNNEL_LEN * 0.5 + 0.15)
+    const glowChannel = new T.Mesh(padCenterStripGeo, rx < 0 ? mats.cyanGlow : mats.warmWash)
+    glowChannel.position.set(rx * 0.52, 0.025, TUNNEL_LEN * 0.5 + 0.15)
+    exitBay.add(rail, glowChannel)
+  }
+
+  // Modular structural rib bays, diagonal truss braces, inspection beacons, and launch chevrons
+  const baySpacing = 4.5
+  const bayCount = Math.round(TUNNEL_LEN / baySpacing)
+  const ribColGeo = new T.BoxGeometry(0.42, 6.1, 0.34)
+  const ribBeamGeo = new T.BoxGeometry(11.6, 0.44, 0.34)
+  const trussDiagGeo = new T.BoxGeometry(0.22, 4.1, 0.22)
+  const sideLampGeo = new T.BoxGeometry(0.08, 1.45, 0.16)
+  const roofLampGeo = new T.BoxGeometry(2.6, 0.08, 0.24)
+  const floorChevGeo = new T.BoxGeometry(1.7, 0.028, 0.26)
+  for (let i = 0; i < bayCount; i++) {
+    const tz = (i + 0.5) * baySpacing + 0.15
+    const rBeam = new T.Mesh(ribBeamGeo, mats.darkSteel)
+    rBeam.position.set(0, 5.82, tz)
+    const rLamp = new T.Mesh(roofLampGeo, i % 2 === 0 ? mats.lampWhite : mats.cyanGlow)
+    rLamp.position.set(0, 5.56, tz)
+    exitBay.add(rBeam, rLamp)
+    for (const sx of [-1, 1]) {
+      const col = new T.Mesh(ribColGeo, mats.darkSteel)
+      col.position.set(sx * 5.48, 3.05, tz)
+      const diag = new T.Mesh(trussDiagGeo, padSteelMat)
+      diag.position.set(sx * 5.38, 3.05, tz + (i % 2 === 0 ? 0.9 : -0.9))
+      diag.rotation.x = i % 2 === 0 ? 0.55 : -0.55
+      const sideBeacon = new T.Mesh(sideLampGeo, sx < 0 ? mats.cyanGlow : mats.warmWash)
+      sideBeacon.position.set(sx * 5.26, 2.85, tz)
+      exitBay.add(col, diag, sideBeacon)
+    }
+    if (i % 2 === 0) {
+      const cBar = new T.Mesh(floorChevGeo, i >= bayCount - 4 ? mats.warmWash : mats.cyanGlow)
+      cBar.position.set(0, 0.025, tz)
+      exitBay.add(cBar)
+    }
+  }
+
+  // Far exit portal positioned cleanly at the outer end of the 72m Launch Pad Tunnel
+  const portalEndZ = TUNNEL_LEN + 0.22
+  const portalSky = new T.Mesh(new T.PlaneGeometry(11.6, 5.8), mats.exitPortal)
+  portalSky.position.set(0, 2.9, portalEndZ); portalSky.rotation.y = Math.PI
+  const portalBacking = new T.Mesh(new T.BoxGeometry(12.2, 6.2, 0.22), mats.darkSteel)
+  portalBacking.position.set(0, 3.05, portalEndZ + 0.18)
+  const farGateTop = new T.Mesh(new T.BoxGeometry(12.4, 0.65, 0.8), mats.darkSteel)
+  farGateTop.position.set(0, 5.95, portalEndZ - 0.12)
+  exitBay.add(portalBacking, portalSky, farGateTop, archTop, archSill, exitStrip)
   root.add(exitBay)
 
   // GLASS ELEVATOR VESTIBULE (-15.5, 0, -10.5)
@@ -1275,19 +1347,33 @@ export function createStarkGarage(scene) {
     if (reclaimLock) cb?.()
   }
 
+  const EXIT_END_Z = STARK_GARAGE.exitEndZ
+
   function isInside(pos) {
     if (!pos) return false
-    return pos.y < -16 && pos.y > -55 && Math.abs(pos.x - gx) <= halfW + 4 && Math.abs(pos.z - gz) <= halfD + 4
+    if (pos.y >= -16 || pos.y <= -55) return false
+    const inMain = Math.abs(pos.x - gx) <= halfW + 4 && Math.abs(pos.z - gz) <= halfD + 4
+    const inTunnel = Math.abs(pos.x - gx) <= 9.5 && pos.z >= gz + halfD - 2 && pos.z <= gz + EXIT_END_Z + 4
+    return inMain || inTunnel
   }
 
   function atExitBay(pos) {
     if (!isInside(pos)) return false
-    return Math.abs(pos.x - gx) < 5.6 && pos.z > gz + halfD - 2.0
+    return Math.abs(pos.x - gx) < 6.4 && pos.z >= gz + EXIT_END_Z - 3.5
   }
 
   function separate(pos, vel, r = 0.45) {
     if (!isInside(pos)) return false
     let hit = false
+    if (pos.z > gz + halfD - 0.8) {
+      const tMinX = gx - 5.2 + r
+      const tMaxX = gx + 5.2 - r
+      if (pos.x < tMinX) { pos.x = tMinX; if (vel && vel.x < 0) vel.x = 0; hit = true }
+      if (pos.x > tMaxX) { pos.x = tMaxX; if (vel && vel.x > 0) vel.x = 0; hit = true }
+      const tMaxY = gy + 5.7 - r
+      if (pos.y > tMaxY) { pos.y = tMaxY; if (vel && vel.y > 0) vel.y = 0; hit = true }
+      return hit
+    }
     const maxX = gx + halfW - 3.0 - r
     const minX = gx - halfW + 3.0 + r
     const maxZ = gz + halfD - 0.8 - r
@@ -1295,8 +1381,8 @@ export function createStarkGarage(scene) {
     if (pos.x < minX) { pos.x = minX; if (vel && vel.x < 0) vel.x = 0; hit = true }
     if (pos.x > maxX) { pos.x = maxX; if (vel && vel.x > 0) vel.x = 0; hit = true }
     if (pos.z < minZ) { pos.z = minZ; if (vel && vel.z < 0) vel.z = 0; hit = true }
-    // Allow pushing into South Flight Exit Bay archway
-    const inExitOpening = Math.abs(pos.x - gx) < 5.4
+    // Allow pushing into South Launch Pad Tunnel archway
+    const inExitOpening = Math.abs(pos.x - gx) < 5.4 && pos.y < gy + 5.7
     if (!inExitOpening && pos.z > maxZ) { pos.z = maxZ; if (vel && vel.z > 0) vel.z = 0; hit = true }
     return hit
   }
@@ -1319,6 +1405,9 @@ export function createStarkGarage(scene) {
   function groundAt(x, z, y) {
     if (y > -16) return null
     if (Math.abs(x - gx) <= halfW + 1 && Math.abs(z - gz) <= halfD + 2.5) {
+      return gy
+    }
+    if (Math.abs(x - gx) <= 6.2 && z >= gz + halfD && z <= gz + EXIT_END_Z + 2) {
       return gy
     }
     return null

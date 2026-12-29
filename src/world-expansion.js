@@ -32,7 +32,7 @@ export function biomeAt(pos,activeMap='city'){
     return {id:'arctic',label:'ARCTIC SNOW OUTPOST'}
   }
   const ph=WORLD_LANDMARKS.penthouse
-  if(pos.y<-18&&abs(pos.x-STARK_GARAGE.x)<28&&abs(pos.z-STARK_GARAGE.z)<22){
+  if(pos.y<-18&&((abs(pos.x-STARK_GARAGE.x)<28&&abs(pos.z-STARK_GARAGE.z)<22)||(abs(pos.x-STARK_GARAGE.x)<12&&pos.z>=STARK_GARAGE.z&&pos.z<=STARK_GARAGE.z+(STARK_GARAGE.exitEndZ||90)+6))){
     return {id:'garage',label:'STARK TOWER · B1 GARAGE'}
   }
   if(pos.y>=ph.y-10&&pos.y<=ph.y+26&&hypot(pos.x-ph.x,pos.z-ph.z)<ph.radius){
@@ -73,8 +73,8 @@ export function worldExpansionGroundAt(x,z,y=0,activeMap='city'){
   }
   const ph=WORLD_LANDMARKS.penthouse
   const dx=x-ph.x,dz=z-ph.z
-  // B1 Stark Garage floor
-  if(y<-18&&abs(dx)<=STARK_GARAGE.halfW+1&&abs(dz)<=STARK_GARAGE.halfD+1){
+  // B1 Stark Garage floor & Launch Pad Tunnel floor
+  if(y<-18&&((abs(dx)<=STARK_GARAGE.halfW+1&&abs(dz)<=STARK_GARAGE.halfD+2.5)||(abs(dx)<=6.5&&dz>=STARK_GARAGE.halfD&&dz<=(STARK_GARAGE.exitEndZ||88)+2))){
     return STARK_GARAGE.y
   }
   // Upper crown roof deck

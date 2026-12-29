@@ -98,9 +98,9 @@ test('expanded melee moveset cycles across varied attacks and uses slower weight
   assert.equal(new Set(groundSeq).size, 5)
   assert.equal(MELEE_MOVE_SPECS.repulsorPalm.palmBlast, true)
 
-  // Every melee move uses slower weighty timings (>= 0.60s)
+  // Every melee move uses crisp responsive timings (0.40s - 0.65s, ~0.5x faster than heavy 0.72s-0.88s)
   for (const spec of Object.values(MELEE_MOVE_SPECS)) {
-    assert.ok(spec.dur >= 0.6, `expected ${spec.id} duration >= 0.6s, got ${spec.dur}`)
+    assert.ok(spec.dur >= 0.4 && spec.dur <= 0.65, `expected ${spec.id} duration in [0.40, 0.65], got ${spec.dur}`)
   }
 
   // Dash-in strike uses Jet Ram Strike

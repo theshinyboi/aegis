@@ -238,16 +238,12 @@ export function createPrehensileSuit(scene,{
 
     sound?.click?.()
     if(airborneLaunch){
-      voice?.(isNano?'Deploying nanotech housing for balcony intercept. Mid-air suit-up engaged.':'Deploying armor for balcony intercept. Mid-air suit-up engaged.',true)
       notify?.(`BALCONY SUIT-UP   /   ${suitDef?.title||'Armor'} ${isNano?'nanotech':'assembly'} locking mid-air!`,2.0)
     }else if(wasBroken){
-      voice?.(`Summoning backup armor: ${suitDef?.title||'Iron Man'}.`,true)
       notify?.(`BACKUP SUIT INBOUND   /   ${suitDef?.title||'Armor'} assembling onto Tony Stark!`,2.0)
     }else if(isNano){
-      voice?.(`Nanotech housing deployed. ${suitDef?.title||'Armor'} wrapping Tony Stark.`,true)
       notify?.(`NANOTECH SUIT-UP   /   ${suitDef?.title||'Armor'} deploying from Arc Reactor!`,1.8)
     }else{
-      voice?.(`Armor assembly online. Locking ${suitDef?.title||'Armor'} plates onto Tony Stark.`,true)
       notify?.(`SUIT-UP ASSEMBLY   /   ${suitDef?.title||'Armor'} locking onto Tony Stark!`,1.8)
     }
     return true

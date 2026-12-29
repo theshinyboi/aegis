@@ -317,15 +317,15 @@ function arms(leg,i,act,loc,pose){
   y+=s*w*air[airSlot+1]
   z+=s*w*air[airSlot+2]
   e+=w*air[airSlot+3]
-  const single=clip.name==='pulse'||clip.name==='orb'
-  const emitter=clip.ranged&&(!single||i===hand)
-  const alternate=act.a==='pulse'&&!pose.special?fire*(i===hand?.402:fade(act.p,.43,.815)):0
-  // Marvel's Avengers over-the-shoulder aim: holding RMB raises the right aiming arm
-  // cleanly toward the crosshair while the off-hand stays in an athletic combat guard
-  // unless firing an alternating left-hand repulsor shot or a dual-hand beam.
-  const aimThisArm=aim>0?(i===1?aim:(act.a==='pulse'&&hand===0?max(aim*fire,pulse):0)):0
-  const charge=clip.name==='rotary'?0:max(burn,fracture,aimThisArm,act.beam,act.repulsorPalm*.95,
-    act.a==='idle'&&!pose.special&&i===1?fire:0,i===hand||clip.name==='twin'?pulse:0,alternate)
+  const aimingRightOnly=aim>.01
+  const single=clip.name==='pulse'||clip.name==='orb'||(aimingRightOnly&&clip.ranged)
+  const emitter=clip.ranged&&(!single||(aimingRightOnly?i===1:i===hand))
+  const alternate=act.a==='pulse'&&!pose.special&&(!aimingRightOnly||i===1)?fire*((aimingRightOnly?i===1:i===hand)?.402:fade(act.p,.43,.815)):0
+  // Marvel's Avengers over-the-shoulder aim: holding RMB raises and fires ONLY the right aiming arm
+  // toward the crosshair while the left off-hand stays in an athletic combat guard.
+  const aimThisArm=aim>0?(i===1?aim:0):0
+  const charge=clip.name==='rotary'?0:(aimingRightOnly&&i===0)?max(burn,fracture):max(burn,fracture,aimThisArm,act.beam,act.repulsorPalm*.95,
+    act.a==='idle'&&!pose.special&&i===1?fire:0,(aimingRightOnly?i===1:(i===hand||clip.name==='twin'))?pulse:0,alternate)
   const shooting=leg.shot=pose.snap?charge:decay(leg.shot||0,charge,charge>leg.shot?58:21,pose.dt)
   if(clip.weight){
     const row=clip.pose
@@ -900,7 +900,8 @@ export function makeMotion(rig){
       // less lateral plating than the reinforced shin sets.
       leg.arm.rotation.z-=.031*s*restTrim
       leg.thigh.rotation.z-=.019*s*restTrim
-      if(hasAimPoint&&leg.shot>.04&&!pull){
+      const aimSideOk=!(aim>.01)||i===1
+      if(hasAimPoint&&leg.shot>.04&&!pull&&aimSideOk){
         // Exact 3D world-space crosshair arm tracking on ground, hover, and flight:
         // points the extended arm directly from the shoulder to the crosshair's 3D target!
         leg.arm.parent.updateMatrixWorld(true)
@@ -975,7 +976,7 @@ export function makeMotion(rig){
       }
       // Split the shoulder covers during build-up. Back vanes follow
       // the impulse with a short mechanical lag after the palm closes.
-      const prime=state.winding&&act.a==='pulse'&&(i===act.hand||clip.name==='twin')
+      const prime=state.winding&&act.a==='pulse'&&((state.aim||0)>.01?i===1:(i===act.hand||clip.name==='twin'))
       leg.palm.userData.induction=prime?clamp(1-(state.shotDelay??0)/.055,.03,1):0
       const lead=clip.name==='pulse'||clip.name==='orb'?i===act.hand?1:.24:1
       const heat=clip.vent*clip.weight*lead
@@ -1052,7 +1053,7 @@ export function makeMotion(rig){
       // The secondary suit pose has now applied recoil, wing clearance and
       // individual wrist twists. Align the emitter normal while retaining
       // that twist. All vectors are expressed in the forearm's local axes.
-      if(sweeping||palmAim>.001&&l.shot>.35){
+      if(sweeping||palmAim>.001&&l.shot>.35&&(!((state.aim||0)>.01)||l===limbs[1])){
         if(!sweeping&&state.aimWorldPoint){
           l.wrist.parent.updateMatrixWorld(true)
           l.wrist.getWorldPosition(aimShoulderPos)

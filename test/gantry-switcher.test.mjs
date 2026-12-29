@@ -99,7 +99,7 @@ test('Optimization invariants hold in optic.js, view.js, stratus.js, and engine-
   assert.doesNotMatch(viewSrc,/atan\(d\.x,-d\.z\)/)
 
   const stratusSrc=readFileSync(new URL('../src/stratus.js',import.meta.url),'utf8')
-  assert.match(stratusSrc,/\/16\./)
+  assert.match(stratusSrc,/float\(STEPS\)|\/16\./)
   assert.match(stratusSrc,/width!==lastW/)
 
   const gantrySrc=readFileSync(new URL('../src/gantry.js',import.meta.url),'utf8')
@@ -147,12 +147,18 @@ test('Stark Tower B1 Garage & Hall of Armor builds cleanly with elevator floors 
   assert.equal(garage.realArmorsLoaded,true)
   assert.ok(clones.every(c=>Math.abs(c.rotation.y-Math.PI)<1e-4),'Hall of Armor suits must face +Z toward the player')
 
-  // South Flight Exit Bay detection triggers launch-out cleanly and allows walking into archway
-  const exitPos=new T.Vector3(STARK_GARAGE.x,STARK_GARAGE.y,STARK_GARAGE.z+STARK_GARAGE.halfD-1.0)
-  assert.equal(garage.atExitBay(exitPos),true)
+  // South Launch Pad Tunnel lets player traverse the 72m tunnel and triggers city launch only at the far end
+  const mouthPos=new T.Vector3(STARK_GARAGE.x,STARK_GARAGE.y,STARK_GARAGE.z+STARK_GARAGE.halfD+1.0)
+  const midTunnelPos=new T.Vector3(STARK_GARAGE.x,STARK_GARAGE.y,STARK_GARAGE.z+STARK_GARAGE.halfD+36)
+  const farExitPos=new T.Vector3(STARK_GARAGE.x,STARK_GARAGE.y,STARK_GARAGE.z+STARK_GARAGE.exitEndZ-1.5)
+  assert.equal(garage.isInside(midTunnelPos),true)
+  assert.equal(garage.groundAt(midTunnelPos.x,midTunnelPos.z,midTunnelPos.y),STARK_GARAGE.y)
   assert.equal(garage.atExitBay(insidePos),false)
+  assert.equal(garage.atExitBay(mouthPos),false)
+  assert.equal(garage.atExitBay(midTunnelPos),false)
+  assert.equal(garage.atExitBay(farExitPos),true)
 
-  // Wall separation keeps player inside B1 Garage except through the South Exit archway
+  // Wall separation keeps player inside B1 Garage except through the South Launch Pad Tunnel
   const wallPos=new T.Vector3(STARK_GARAGE.x+50,STARK_GARAGE.y,STARK_GARAGE.z)
   assert.equal(garage.isInside(wallPos),false)
   wallPos.set(STARK_GARAGE.x+STARK_GARAGE.halfW-1,STARK_GARAGE.y,STARK_GARAGE.z)
@@ -160,6 +166,7 @@ test('Stark Tower B1 Garage & Hall of Armor builds cleanly with elevator floors 
   assert.ok(wallPos.x<STARK_GARAGE.x+STARK_GARAGE.halfW-2.5)
   const southArch=new T.Vector3(STARK_GARAGE.x,STARK_GARAGE.y,STARK_GARAGE.z+STARK_GARAGE.halfD-1.0)
   assert.equal(garage.separate(southArch,new T.Vector3(0,0,5),0.45),false)
+  assert.equal(garage.separate(midTunnelPos,new T.Vector3(0,0,15),0.45),false)
 
   // Elevator open/close invokes pointer-lock guard callbacks cleanly
   let released=0,closed=0

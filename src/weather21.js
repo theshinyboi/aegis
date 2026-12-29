@@ -138,12 +138,13 @@ function droplets(scene,climate) {
         brightness=fall*rain*(.19+.255*aSeed.w);
       }`,
     fragmentShader:`
-      uniform float dusk;
+      uniform float dusk,night;
       varying float brightness;
       varying vec2 uvDrop;
       void main(){
         float fade=(1.-uvDrop.x*uvDrop.x)*(1.-uvDrop.y*uvDrop.y);
-        gl_FragColor=vec4(mix(vec3(.64,.79,.92),vec3(.94,.651,.58),dusk),fade*brightness);
+        vec3 dropCol=mix(mix(vec3(.64,.79,.92),vec3(.94,.651,.58),dusk),vec3(.36,.52,.78),night);
+        gl_FragColor=vec4(dropCol,fade*brightness);
       }`
   }))
   streaks.name='Weather / Rain streaks'
@@ -207,9 +208,9 @@ function droplets(scene,climate) {
   }
 }
 
-export function seasonalLight(scene,sun,rim,hemi,sunDir,dusk){
+export function seasonalLight(scene,sun,rim,hemi,sunDir,dusk,night={value:0}){
   const storm={value:0},rain={value:0},mist={value:0},wetness={value:0},wind={value:new T.Vector2()},clock={value:0}
-  const climate=scene.userData.climate={storm,rain,mist,wetness,wind,clock,dusk,sunDir:{value:sunDir}}
+  const climate=scene.userData.climate={storm,rain,mist,wetness,wind,clock,dusk,night,sunDir:{value:sunDir}}
   const drops=droplets(scene,climate)
   const shared=[storm,rain,mist,wetness],start=[...presets.clear],target=[...presets.clear]
   let city,blocks,mode='auto',elapsed=0,stamp=null,blend=0
@@ -217,27 +218,47 @@ export function seasonalLight(scene,sun,rim,hemi,sunDir,dusk){
   const direction=new T.Vector3(),key=new T.Color(),fill=new T.Color()
   function apply(){
     const cloud=storm.value,water=rain.value,fog=mist.value
-    const late=dusk.value===1
+    const isNight=night.value===1
+    const late=!isNight&&dusk.value===1
     // A broad, cool sky and bounced pavement replace direct light under a
     // closed cloud layer. Leave enough contrast for a red suit in a canyon.
     const soft=Math.min(1,.9*cloud+.34*fog),cut=1-.76*cloud-.34*fog
     const shift=.986+.014*Math.cos(elapsed*.223)
-    sun.color.setHex(late?0xffb275:0xffebd2).lerp(key.setHex(late?0xffd2b0:0xc4dff9),soft*.93)
-    sun.intensity=(late?4.68:4.36)*Math.max(.13,cut)*shift
-    sun.shadow.intensity=1-.45*soft
-    sun.shadow.radius=1.15+cloud*2.6
-    rim.color.setHex(late?0xffdca8:0xbce0ff).lerp(fill.setHex(0x9bc4eb),soft)
-    rim.intensity=(late?.48:.58)+.18*cloud
-    scene.environmentIntensity=(late?.74:.96)-.14*soft-.12*water
-    hemi.color.setHex(late?0xa8bcf6:0xc2dfff).lerp(sky.setHex(0xb4c9e2),soft)
-    hemi.groundColor.setHex(late?0xf7a47c:0xf2d4be).lerp(ground.setHex(0xa6b8c5),soft)
-    hemi.intensity=(late?1.08:1.00)+.42*soft-.21*water
-    scene.fog.color.setHex(late?0xcb9e8c:0x9eb8cc)
-      .lerp(atmosphere.setHex(late?0x967f85:0x8b9faf),soft)
-      .lerp(atmosphere.setHex(0x657d91),water*.93)
-      .lerp(atmosphere.setHex(late?0xc8ada4:0xb4bec4),fog*.91)
-    scene.fog.density=(late?.00054:.00044)+.00020*cloud+.00056*water+.00142*fog
-    direction.set(-.44,late?.22:.885,late?-.8:.62).normalize()
+    if(isNight){
+      sun.color.setHex(0x8fb8ff).lerp(key.setHex(0x7090ba),soft*.88)
+      sun.intensity=1.62*Math.max(.2,cut)*shift
+      sun.shadow.intensity=.72*(1-.42*soft)
+      sun.shadow.radius=1.45+cloud*2.4
+      rim.color.setHex(0x4d7aff).lerp(fill.setHex(0x4e6b9c),soft)
+      rim.intensity=.68+.16*cloud
+      scene.environmentIntensity=.46-.08*soft-.06*water
+      hemi.color.setHex(0x284375).lerp(sky.setHex(0x2f4366),soft)
+      hemi.groundColor.setHex(0x161f33).lerp(ground.setHex(0x1d2638),soft)
+      hemi.intensity=.78+.18*soft-.08*water
+      scene.fog.color.setHex(0x091326)
+        .lerp(atmosphere.setHex(0x111c30),soft)
+        .lerp(atmosphere.setHex(0x0c1728),water*.93)
+        .lerp(atmosphere.setHex(0x18253d),fog*.91)
+      scene.fog.density=.00050+.00022*cloud+.00052*water+.00130*fog
+      direction.set(.46,.56,-.68).normalize()
+    }else{
+      sun.color.setHex(late?0xffb275:0xffebd2).lerp(key.setHex(late?0xffd2b0:0xc4dff9),soft*.93)
+      sun.intensity=(late?4.68:4.36)*Math.max(.13,cut)*shift
+      sun.shadow.intensity=1-.45*soft
+      sun.shadow.radius=1.15+cloud*2.6
+      rim.color.setHex(late?0xffdca8:0xbce0ff).lerp(fill.setHex(0x9bc4eb),soft)
+      rim.intensity=(late?.48:.58)+.18*cloud
+      scene.environmentIntensity=(late?.74:.96)-.14*soft-.12*water
+      hemi.color.setHex(late?0xa8bcf6:0xc2dfff).lerp(sky.setHex(0xb4c9e2),soft)
+      hemi.groundColor.setHex(late?0xf7a47c:0xf2d4be).lerp(ground.setHex(0xa6b8c5),soft)
+      hemi.intensity=(late?1.08:1.00)+.42*soft-.21*water
+      scene.fog.color.setHex(late?0xcb9e8c:0x9eb8cc)
+        .lerp(atmosphere.setHex(late?0x967f85:0x8b9faf),soft)
+        .lerp(atmosphere.setHex(0x657d91),water*.93)
+        .lerp(atmosphere.setHex(late?0xc8ada4:0xb4bec4),fog*.91)
+      scene.fog.density=(late?.00054:.00044)+.00020*cloud+.00056*water+.00142*fog
+      direction.set(-.44,late?.22:.885,late?-.8:.62).normalize()
+    }
     wind.value.set(-2.9,-1.14)
     if(sunDir.distanceToSquared(direction)>1.e-9){sunDir.copy(direction);return true}
     return false

@@ -175,6 +175,7 @@ export function optics(renderer){
    mist:{value:air.target.texture},
    reflectMask:{value:reflectMask.texture},
    weather:{value:0},
+   night:{value:0},
    src:{value:main.texture},
    lights:{value:glow.texture},
    depth:{value:main.depthTexture},
@@ -191,7 +192,7 @@ export function optics(renderer){
    sharpenAmt:{value:0}
  },vertexShader:vert,
  fragmentShader:`varying vec2 v;uniform sampler2D src,depth,lights,mist,reflectMask;
- uniform float weather,adapt,speedLines,cloudTime,sharpenAmt;
+ uniform float weather,night,adapt,speedLines,cloudTime,sharpenAmt;
  uniform bool contactOn,bloomOn,cloudsOn,rtEnabled;
  uniform int rtSsrSteps,rtRefineSteps,rtGiRays;
  uniform float rtStrength,rtGiStrength,rtMaxDist;
@@ -354,7 +355,7 @@ export function optics(renderer){
        fog=rawCloud*nearGate;
      }
      c=c*(1.-fog.a)+fog.rgb;
-     float f=weather*smoothstep(42.,1200.,z)*(1.-smoothstep(1800.,3200.,z));
+     float f=weather*(1.-night)*smoothstep(42.,1200.,z)*(1.-smoothstep(1800.,3200.,z));
      c=mix(c,c*vec3(1.13,.91,.94)+vec3(.041,.017,.024),f*.69);
      if(cloudsOn&&atmos.x>.018&&atmos.x<.992&&z<1500.){
        vec3 surface=origin+z*(rays*vec4(v*2.-1.,1.,1.)).xyz;
@@ -376,19 +377,19 @@ export function optics(renderer){
    float farGate=adapt*smoothstep(8.,34.,z);
    float radiance=dot(c,vec3(.2126,.7152,.0722));
    c*=1.+farGate*(1.9+2.35*smoothstep(.04,.5,radiance));
-   c+=vec3(1.,.72,.44)*(.083*farGate+.055*adapt)*smoothstep(.15,.83,v.y);
+   c+=vec3(1.,.72,.44)*(.083*farGate+.055*adapt)*smoothstep(.15,.83,v.y)*(1.-night*.75);
    if(bloomOn){
-     c+=texture2D(lights,v).rgb*(.26+.28*adapt);
+     c+=texture2D(lights,v).rgb*(.26+.28*adapt+.16*night);
    }
    float lum=dot(c,vec3(.2126,.7152,.0722));
    c*=mix(vec3(.92,.97,1.06),vec3(1.06,1.01,.95),smoothstep(.05,.68,lum));
    if(weather>=0.){
      float shade=1.-smoothstep(.056,.443,lum);
      float grey=dot(c,vec3(.2126,.7152,.0722));
-     c=mix(c,vec3(grey),.043+.122*atmos.x+.052*atmos.y);
-     c*=mix(vec3(1.,1.005,1.028),vec3(.88,.996,1.073),atmos.y);
-     c*=mix(vec3(1.),vec3(1.041,.991,.948),weather*(1.-atmos.x));
-     c+=shade*vec3(.002,.003,.004);
+     c=mix(c,vec3(grey),.043+.122*atmos.x+.052*atmos.y+.06*night);
+     c*=mix(vec3(1.,1.005,1.028),vec3(.88,.996,1.073),max(atmos.y,night*.55));
+     c*=mix(vec3(1.),vec3(1.041,.991,.948),weather*(1.-night)*(1.-atmos.x));
+     c+=shade*mix(vec3(.002,.003,.004),vec3(.003,.006,.014),night);
    }
    // Contrast Adaptive Sharpening (CAS) in linear space prior to tone mapping
    if(sharpenAmt>0.01){
@@ -480,6 +481,7 @@ export function optics(renderer){
   }
   u.adapt.value=inGarage?0:(scene.userData.sunAdapt||0)
   u.weather.value=inGarage?-1:weather
+  u.night.value=inGarage?0:(scene.userData.climate?.night?.value??0)
   if(weather>=0&&!inGarage){
     const climate=scene.userData.climate
     air.setup(camera,time,weather,w,h,climate,clouds)

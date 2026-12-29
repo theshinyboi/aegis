@@ -39,13 +39,13 @@ export function effects(scene,hero){
  const palm=new V(),white=new T.Color(0xffffff)
  for(let i=0;i<10;i++)lines.push({a:new V(),b:new V(),life:0,mesh:radiance.make('Pulse '+i)})
  const beams=hero.palms.map((_,i)=>radiance.make('Palm beam '+i))
- function laserTo(end){
+ function laserTo(end,rightOnly=false){
   lasing=!!end
   if(lasing)laserEnd.copy(end)
   else beamTime=0
   for(let i=0;i<beams.length;i++){
     const beam=beams[i]
-    if(!end){beam.visible=false;continue}
+    if(!end||(rightOnly&&i===0)){beam.visible=false;continue}
     const u=beam.material.uniforms
     u.ink.value.set(signature??0xff401e)
     u.drive.value.set(2.9/wind,.76+rate*.24,.14)

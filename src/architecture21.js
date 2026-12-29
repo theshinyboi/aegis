@@ -93,12 +93,13 @@ export function linkArchitecture(shader,scene,field){
   shader.uniforms.streetSkyline={value:field.texture}
   shader.uniforms.sunHeading=climate.sunDir||{value:new T.Vector3(-.43,.45,-.78)}
   shader.uniforms.buildingDusk=climate.dusk||{value:0}
+  shader.uniforms.buildingNight=climate.night||{value:0}
   shader.uniforms.buildingStorm=climate.storm||{value:0}
   shader.uniforms.buildingWet=climate.wetness||{value:0}
 }
 export const cityUniforms=`
 uniform sampler2D streetSkyline;
-uniform float buildingDusk,buildingStorm,buildingWet;
+uniform float buildingDusk,buildingNight,buildingStorm,buildingWet;
 uniform vec3 sunHeading;
 float bayNoise(vec2 p){
   vec3 v=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -138,9 +139,9 @@ vec3 glassView(vec3 ray,vec3 normalWorld,vec3 dome,vec3 location,float aa) {
   float shade=.56+.32*bayNoise(floor(hours))+data.w*.001;
   vec3 tower=mix(vec3(.066,.093,.132),vec3(.28,.225,.169),float(data.z==1.||data.z==2.||data.z==5.));
   tower*=shade+bar*(.42-aa*.23);
-  tower+=vec3(.96,.61,.32)*smoothstep(.91,.995,bayNoise(floor(hours)+.7))*(1.-bar)*(.23+.50*buildingDusk);
+  tower+=vec3(.96,.61,.32)*smoothstep(.91-.32*buildingNight,.995-.18*buildingNight,bayNoise(floor(hours)+.7))*(1.-bar)*(.23+.50*buildingDusk+1.15*buildingNight);
   float roads=1.-smoothstep(-2.,1.,y);
-  return mix(mix(dome,vec3(.071,.077,.087),roads),tower,seen);
+  return mix(mix(dome,vec3(.071,.077,.087)*(1.-.65*buildingNight),roads),tower,seen);
 }
 `
 
@@ -208,7 +209,7 @@ export const cityBays=`
     if(!entrance)fascia=mix(vec3(.024,.030,.036),vec3(.072,.085,.092),brand);
     float signMask=aaBand(.082,p.y-.137,aa);
     front=mix(mix(front,backing,glassMask),fascia,signMask);
-    roomLight=showroom*vec3(1.48,1.26,1.06)*glassMask*(.90+.68*buildingDusk);
+    roomLight=showroom*vec3(1.48,1.26,1.06)*glassMask*(.90+.68*buildingDusk+1.05*buildingNight);
     roomLight+=fascia*signMask*vec3(1.42,1.35,1.22);
     windowAA=aa;
     reflectivity=.58;
@@ -323,7 +324,8 @@ export const cityBays=`
     float fixture=aaBand(.018,back.y-.098,aa)*smoothstep(.18,.32,back.x)*(1.-smoothstep(.68,.82,back.x));
     float troffer2=aaBand(.014,back.y-.165,aa)*smoothstep(.26,.40,back.x)*(1.-smoothstep(.60,.74,back.x))*.55;
     float lampSeed=lit+.095*floorKey;
-    shadeLamp=smoothstep(0.91-.23*buildingDusk-.055*buildingStorm,0.975-.19*buildingDusk-.052*buildingStorm,lampSeed);
+    float twilightGlow=max(buildingDusk,buildingNight);
+    shadeLamp=smoothstep(0.91-.23*buildingDusk-.42*buildingNight-.055*buildingStorm,0.975-.19*buildingDusk-.35*buildingNight-.052*buildingStorm,lampSeed);
     vec3 tungsten=mix(vec3(1.,.59,.275),vec3(1.,.87,.66),variation);
     if(office&&baySeed>.64)tungsten=mix(tungsten,vec3(.73,.87,1.),.84);
     vec3 room=vec3(.185,.140,.098);
@@ -340,7 +342,7 @@ export const cityBays=`
     }
     float shadow=mix(.40,1.,smoothstep(.0,.14+aa,edge));
     if(office)shadow=.80+.20*shadow;
-    roomLight=tungsten*inside*shadeLamp*shadow*mix(.96,1.38,buildingDusk)*mix(.46,1.,nearDetail);
+    roomLight=tungsten*inside*shadeLamp*shadow*mix(.96,1.38,twilightGlow)*mix(1.,1.48,buildingNight)*mix(.46,1.,nearDetail);
     roomLight*=mix(mix(vec3(.54),room*1.74+.11,nearDetail),vec3(.40*slats),shade);
     glassMask=inside;
     reflectivity=(office?.78:.44)*mix(.76,1.,variation)*(1.-.34*shade)*(1.-.54*shadeLamp)*shadow;
@@ -373,24 +375,24 @@ export function facadeLight(sky){
       if(metalTrim>.01){
         vec3 metalSpec=mix(vec3(.78,.86,.96),vec3(1.,.78,.54),float(layer.z==3.));
         float spec=pow(ndh,48.)*.55+pow(ndh,180.)*1.15;
-        outgoingLight+=metalSpec*metalTrim*(spec*ndl*(1.-weather*.85)+schlick*.14*mix(vec3(.42,.56,.74),vec3(.92,.64,.44),buildingDusk));
+        outgoingLight+=metalSpec*metalTrim*(spec*ndl*(1.-weather*.85)+schlick*.14*mix(mix(vec3(.42,.56,.74),vec3(.92,.64,.44),buildingDusk),vec3(.18,.28,.48),buildingNight));
       }
       if(stoneRelief>.01||buildingWet>.05){
         float stoneSpec=pow(ndh,22.)*(.16*stoneRelief+.24*buildingWet*(1.-glassMask))*ndl*(1.-weather*.75);
-        outgoingLight+=vec3(1.,.90,.76)*stoneSpec;
+        outgoingLight+=mix(vec3(1.,.90,.76),vec3(.62,.76,.98),buildingNight)*stoneSpec;
       }
       if(glassMask>.01) {
         vec3 tangent=vec3(n.z,0.,-n.x);
         refl=normalize(refl+tangent*paneTilt.x+vec3(0.,paneTilt.y,0.));
         float high=smoothstep(.02,.81,refl.y);
-        vec3 haze=mix(vec3(.82,.85,.89),vec3(1.,.50,.30),buildingDusk);
-        vec3 dome=mix(haze,mix(vec3(.18,.40,.72),vec3(.24,.18,.35),buildingDusk),high);
+        vec3 haze=mix(mix(vec3(.82,.85,.89),vec3(1.,.50,.30),buildingDusk),vec3(.05,.09,.18),buildingNight);
+        vec3 dome=mix(haze,mix(mix(vec3(.18,.40,.72),vec3(.24,.18,.35),buildingDusk),vec3(.02,.045,.12),buildingNight),high);
         ${sky?`vec2 uv=vec2(atan(refl.x,-refl.z)*.159154943+.678,.5+max(0.,asin(clamp(refl.y,-1.,1.))-.047)*.318309886);
-        dome=mix(dome,textureLod(citySky,uv,1.55).rgb,.60*(1.-buildingDusk));`:''}
-        dome=mix(dome,vec3(.29,.345,.39)*(1.-.41*high),weather*.87);
+        dome=mix(dome,textureLod(citySky,uv,1.55).rgb,.60*(1.-buildingDusk)*(1.-buildingNight));`:''}
+        dome=mix(dome,mix(vec3(.29,.345,.39),vec3(.05,.08,.14),buildingNight)*(1.-.41*high),weather*.87);
         vec3 reflected=glassView(refl,n,dome,faceWorld,windowAA);
         float sun=max(0.,dot(refl,sunN));
-        reflected+=vec3(1.,.84,.62)*(pow(sun,96.)*.48+pow(sun,950.)*5.2)*(1.-weather);
+        reflected+=mix(vec3(1.,.84,.62),vec3(.58,.74,1.),buildingNight)*(pow(sun,96.)*.48+pow(sun,950.)*5.2)*(1.-weather)*mix(1.,.55,buildingNight);
         float gain=.68+.88*schlick+.24*buildingWet;
         reflected*=mix(vec3(.78,.89,.99),vec3(1.,.84,.68),float(layer.z==3.));
         outgoingLight+=reflected*reflectivity*glassMask*gain*vColor.rgb;

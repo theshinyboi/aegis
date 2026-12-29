@@ -380,7 +380,7 @@ export function createModel51System({
     bolts.push(slot)
   }
 
-  function firePrimary(pos,eyePos,heading,fireRateMult=1,camPos=null,camDir=null,powerMode='balanced'){
+  function firePrimary(pos,eyePos,heading,fireRateMult=1,camPos=null,camDir=null,powerMode='balanced',rightOnly=false){
     if(shotCD>0||ultWindup>0)return false
     if(mode==='assault'&&powerMode!=='weapons')return false
     const od=overdriveTime>0
@@ -424,14 +424,14 @@ export function createModel51System({
       const mat=od?matOverdrive:matAssault
       for(let i=0;i<count;i++){
         const off=(i-(count-1)*.5)*spread
-        const p=i%2===0?palmA:palmB
+        const p=rightOnly?palmB:(i%2===0?palmA:palmB)
         dir.subVectors(aimPoint,p).normalize().addScaledVector(rightVec,off).normalize()
         spawnBolt({
           origin:p,directionVec:dir,kind:'tri',speed:78,radius:3.2,
           dmg:38*(od?1.35:1)*cloakCrit,colorHex:od?0x64ffea:0x5cf2ff,life:1.7,scale:od?1.15:.95,mat,geo:boltGeo
         })
       }
-      fx?.flash?.(palmA,od?0x64ffea:0x5cf2ff,1.25,.075)
+      if(!rightOnly)fx?.flash?.(palmA,od?0x64ffea:0x5cf2ff,1.25,.075)
       fx?.flash?.(palmB,od?0x64ffea:0x5cf2ff,1.25,.075)
       sound?.model51?.('shot_assault',mode)
       onShake?.(.065,.12)
@@ -442,12 +442,13 @@ export function createModel51System({
       shotCD=.38/rate
       pulsePose=1
       const mat=od?matOverdrive:matSamurai
-      for(const [idx,p] of [palmA,palmB].entries()){
+      const emitters=rightOnly?[[1,palmB]]:[[0,palmA],[1,palmB]]
+      for(const [idx,p] of emitters){
         dir.subVectors(aimPoint,p).normalize()
         const sideSign=idx===0?-1:1
         spawnBolt({
           origin:p,directionVec:dir,kind:'wave',speed:72,radius:4.4,
-          dmg:58*(od?1.35:1)*cloakCrit,colorHex:od?0x64ffea:0xffd166,life:1.35,scale:od?1.45:1.18,mat,geo:waveGeo
+          dmg:(rightOnly?88:58)*(od?1.35:1)*cloakCrit,colorHex:od?0x64ffea:0xffd166,life:1.35,scale:od?1.45:1.18,mat,geo:waveGeo
         })
         fx?.flash?.(p,0xffd166,1.3,.08)
         bolts[bolts.length-1].mesh.rotateZ(sideSign*.38)
@@ -463,7 +464,7 @@ export function createModel51System({
     // Stealth mode: Rail-Dart Precision
     shotCD=.26/rate
     pulsePose=.82
-    const p=wakeSlot%2===0?palmA:palmB
+    const p=rightOnly?palmB:(wakeSlot%2===0?palmA:palmB)
     dir.subVectors(aimPoint,p).normalize()
     spawnBolt({
       origin:p,directionVec:dir,kind:'rail',speed:128,radius:2.8,
@@ -506,7 +507,7 @@ export function createModel51System({
 
   function update({
     dt,active,pos,vel,eyePos,camPos,camDir,heading,lateral,
-    lmb,rmb,secondaryKey,fireRateMult=1,powerMode='balanced'
+    lmb,rmb,rightOnly=false,secondaryKey,fireRateMult=1,powerMode='balanced'
   }){
     if(!active){
       if(hexBeamMesh.visible||chestFlux.mesh.visible||chargeOrb.visible||vortexGroup.visible||droneGroup.visible||bolts.length||singularities.length){
@@ -716,7 +717,7 @@ export function createModel51System({
       hexBeamMesh.visible=false
       vortexGroup.visible=false
       if(ultWindup<=0)chestFlux.mesh.visible=false
-      if(lmb)firePrimary(pos,eyePos,heading,fireRateMult,aimOrig,aimDir,powerMode)
+      if(lmb)firePrimary(pos,eyePos,heading,fireRateMult,aimOrig,aimDir,powerMode,rightOnly)
     }
 
     // Advance bolts & waves

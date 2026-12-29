@@ -34,3 +34,32 @@ test('mountMenuGroups tracks forward and back tab-swap animation direction',()=>
   ctrl.select('missions')
   assert.equal(ctrl.direction,'back')
 })
+
+import {readFileSync} from 'node:fs'
+
+test('Header tools moved into Settings General tab, Forge/Hall shortcuts removed, and uniform Hangar glass + Holo HUD applied',()=>{
+  const html=readFileSync(new URL('../src/index.html',import.meta.url),'utf8')
+  const settingsJs=readFileSync(new URL('../src/settings32.js',import.meta.url),'utf8')
+  const css=readFileSync(new URL('../src/update33.css',import.meta.url),'utf8')
+  const headerBlock=html.slice(html.indexOf('<header>'),html.indexOf('</header>'))
+  for(const removed of ['settingsOpen','pauseSettings','stats','lightMode','weatherMode','sound','full']){
+    assert.equal(headerBlock.includes(`id="${removed}"`),false,`${removed} must not remain in header tools`)
+  }
+  assert.equal(html.includes('id="forgeBtn"'),false,'Suit Forge shortcut must be removed from main menu')
+  assert.equal(html.includes('id="hallBtn"'),false,'Hall of Armor shortcut must be removed from main menu')
+  assert.equal(html.includes('id="menuSettingsBtn"'),true,'Settings option must be inside menu actions')
+  assert.equal(settingsJs.includes("general:'General'")&&settingsJs.includes('s-quick-grid'),true,'Settings must expose General tab hosting quick controls')
+  for(const id of ['km','alt','hpText','health','charge']){
+    assert.equal(html.includes(`id="${id}"`),true,`Holo HUD must preserve #${id}`)
+  }
+  assert.equal(html.includes('meters holo-hud'),true,'Bottom meters should use holo-hud class')
+  assert.equal(css.includes('#menu .actions #start{')&&css.includes('rgba(10,50,94,.48)'),true,'Start and menu buttons should share Hangar glass surface')
+})
+
+test('Night time skybox/lighting and right-arm RMB firing are wired cleanly',()=>{
+  const viewJs=readFileSync(new URL('../src/view.js',import.meta.url),'utf8')
+  const motionJs=readFileSync(new URL('../src/motion.js',import.meta.url),'utf8')
+  assert.equal(viewJs.includes('setLightPhase(phase)')&&viewJs.includes("phase==='night'"),true,'view.js must support night light phase')
+  assert.equal(motionJs.includes('const aimingRightOnly=aim>.01'),true,'motion.js must enforce right-arm-only RMB aim')
+})
+

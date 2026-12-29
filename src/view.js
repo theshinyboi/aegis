@@ -104,8 +104,8 @@ export async function makeView(canvas,video) {
   const rim=new T.DirectionalLight(0xa6cfff,.62);rim.position.set(1,1,-2)
   const hemi=new T.HemisphereLight(0xc2dfff,0xf5d6ba,1.08)
   scene.add(sun,sun.target,rim,hemi)
-  const dusk={value:0}
-  const weather=seasonalLight(scene,sun,rim,hemi,lightDir,dusk)
+  const dusk={value:0},night={value:0}
+  const weather=seasonalLight(scene,sun,rim,hemi,lightDir,dusk,night)
   const climate={...scene.userData.climate,hazeColor:{value:scene.fog.color}}
   // Seam-free physical Rayleigh + Mie atmospheric scattering + 3D multi-layer cloud dome.
   // Evaluated directly on the 3D unit ray vector (zero atan() equirectangular mip seam tearing!)
@@ -152,7 +152,7 @@ export async function makeView(canvas,video) {
       }
       return s;
     }
-    vec3 physicalSkyColor(vec3 d,vec3 sunD,float dusk,float storm,float rain,float mist,float clock,vec3 hazeCol){
+    vec3 physicalSkyColor(vec3 d,vec3 sunD,float dusk,float night,float storm,float rain,float mist,float clock,vec3 hazeCol){
       float y=clamp(d.y,-.2,1.);
       float yp=max(0.,y);
       float sunDot=clamp(dot(d,sunD),0.,1.);
@@ -177,33 +177,55 @@ export async function makeView(canvas,video) {
       duskCol=mix(duskCol,duskHorizon,pow(1.-yp,2.6));
       duskCol+=vec3(1.35,.52,.18)*(pow(sunDot,6.)*.32+pow(sunDot,64.)*.72)*(1.-storm*.85);
 
-      vec3 col=mix(dayCol,duskCol,dusk);
+      // Midnight Manhattan sky: deep sapphire zenith -> royal indigo -> cool city-lit horizon
+      vec3 nightZenith=vec3(.004,.009,.028);
+      vec3 nightMid=vec3(.014,.030,.082);
+      vec3 nightHorizon=vec3(.042,.072,.145);
+      vec3 nightCol=mix(nightMid,nightZenith,smoothstep(.05,.72,yp));
+      nightCol=mix(nightCol,nightHorizon,pow(1.-yp,3.0));
 
-      // Sun disk & soft atmospheric corona
-      float sunVis=smoothstep(-.05,.04,d.y)*(1.-storm*.92);
+      vec3 col=mix(mix(dayCol,duskCol,dusk),nightCol,night);
+
+      // Sun disk & soft atmospheric corona (suppressed at night)
+      float sunVis=smoothstep(-.05,.04,d.y)*(1.-storm*.92)*(1.-night);
       col+=mix(vec3(4.2,3.7,2.9),vec3(4.5,2.25,1.05),dusk)*smoothstep(.9986,.99985,sunDot)*sunVis;
       col+=mix(vec3(1.6,1.35,1.05),vec3(1.8,.85,.42),dusk)*smoothstep(.994,.9998,sunDot)*.35*sunVis;
 
-      // Subtle moon & crisp twinkling starfield at dusk
-      if(dusk>.08&&yp>.01){
-        vec3 moonDir=normalize(vec3(-sunD.x*.85,.34,-sunD.z*.85));
+      // Full Moon & multi-layer twinkling 3D starfield (dusk & full night)
+      float starShow=max(dusk,night);
+      if(starShow>.08&&yp>.01){
+        vec3 moonDir=mix(normalize(vec3(-sunD.x*.85,.34,-sunD.z*.85)),sunD,night);
         float mDot=clamp(dot(d,moonDir),0.,1.);
-        float moonVis=smoothstep(.02,.18,yp)*dusk*(1.-storm*.95);
-        col+=vec3(.78,.86,1.05)*smoothstep(.9992,.99965,mDot)*moonVis*1.4;
-        col+=vec3(.22,.31,.48)*pow(mDot,140.)*moonVis*.45;
+        float moonVis=smoothstep(.02,.14,yp)*starShow*(1.-storm*.92);
+        float crater=vnoise3(d*95.);
+        vec3 moonSurf=mix(vec3(.80,.88,1.04),vec3(1.05,1.09,1.16),crater);
+        col+=moonSurf*smoothstep(.9991,.99955,mDot)*moonVis*mix(1.4,2.8,night);
+        col+=vec3(.24,.36,.62)*(pow(mDot,120.)*.42+pow(mDot,24.)*.09)*moonVis*mix(1.,1.6,night);
 
         // 3D grid starfield (zero seam distortion at poles!)
         vec3 sg=d*210.;
         vec3 sid=floor(sg);
         vec3 sf=fract(sg)-.5;
         float sr=hash31(sid);
-        if(sr>.986){
+        float starCut=mix(.986,.972,night);
+        if(sr>starCut){
           vec3 sOff=(vec3(hash31(sid+11.3),hash31(sid+27.9),hash31(sid+41.7))-.5)*.58;
           float sd=length(sf-sOff);
-          float twinkle=.65+.35*sin(clock*2.2+sr*91.7);
-          float starAlpha=smoothstep(.16,.02,sd)*smoothstep(.06,.35,yp)*dusk*(1.-storm*.96)*twinkle;
-          vec3 starCol=mix(vec3(.78,.88,1.),vec3(1.,.89,.76),fract(sr*37.1));
-          col+=starCol*starAlpha*(1.1+1.5*smoothstep(.994,.9999,sr));
+          float twinkle=.62+.38*sin(clock*2.2+sr*91.7);
+          float starAlpha=smoothstep(.16,.02,sd)*smoothstep(.04,.30,yp)*starShow*(1.-storm*.96)*twinkle;
+          vec3 starCol=mix(vec3(.76,.88,1.02),vec3(1.,.90,.78),fract(sr*37.1));
+          col+=starCol*starAlpha*mix(1.,1.55,night)*(1.05+1.5*smoothstep(.992,.9999,sr));
+        }
+        if(night>.15){
+          vec3 sg2=d*128.+vec3(7.1,3.3,9.7);
+          vec3 sid2=floor(sg2);
+          float sr2=hash31(sid2);
+          if(sr2>.984){
+            vec3 off2=(vec3(hash31(sid2+19.1),hash31(sid2+5.7),hash31(sid2+33.3))-.5)*.52;
+            float sd2=length(fract(sg2)-.5-off2);
+            float tw2=.70+.30*sin(clock*1.5+sr2*73.1);
+            col+=vec3(.88,.94,1.08)*smoothstep(.13,.018,sd2)*smoothstep(.05,.32,yp)*night*(1.-storm*.96)*tw2*1.85;
+          }
         }
       }
 
@@ -215,12 +237,12 @@ export async function makeView(canvas,video) {
         vec3 cp=vec3(d.xz/(yp+.24)*1.15+wind*.45,1.7);
         cp.x*=1.55;
         float ci=skyFbmLo(cp+vec3(0.,0.,clock*.002));
-        float ciAlpha=smoothstep(.54,.84,ci)*(.34+.22*dusk)*cloudMask*(1.-storm*.4);
-        vec3 ciCol=mix(vec3(.96,.98,1.02),vec3(1.12,.68,.54),dusk);
-        ciCol+=vec3(.55,.41,.28)*pow(sunDot,10.)*(1.-storm);
+        float ciAlpha=smoothstep(.54,.84,ci)*(.34+.22*dusk-.08*night)*cloudMask*(1.-storm*.4);
+        vec3 ciCol=mix(mix(vec3(.96,.98,1.02),vec3(1.12,.68,.54),dusk),vec3(.16,.24,.40),night);
+        ciCol+=mix(vec3(.55,.41,.28),vec3(.18,.26,.42),night)*pow(sunDot,10.)*(1.-storm);
         col=mix(col,ciCol,ciAlpha);
 
-        // Mid-altitude puffy cumulus banks with sunlit silver lining & self-shadowed bellies
+        // Mid-altitude puffy cumulus banks with sunlit/moonlit silver lining & self-shadowed bellies
         vec3 qp=vec3(d.xz/(yp+.16)*.72+wind,3.2);
         float cBase=skyFbm(qp);
         float cLightSample=skyFbmMid(qp+vec3(sunD.xz*.16,.05));
@@ -228,19 +250,19 @@ export async function makeView(canvas,video) {
         float cDens=smoothstep(coverage,coverage+.24,cBase);
         float selfShade=clamp(.58+(cBase-cLightSample)*3.1,.08,1.0);
         float silver=pow(sunDot,12.)*(1.-cDens*.65)*1.15*(1.-storm*.75);
-        vec3 litC=mix(vec3(1.06,1.03,.98),vec3(1.24,.64,.42),dusk);
-        vec3 shdC=mix(vec3(.44,.54,.68),vec3(.24,.20,.32),dusk);
-        litC=mix(litC,vec3(.54,.60,.67),storm*.88)*(1.-.38*rain);
-        shdC=mix(shdC,vec3(.13,.17,.22),storm*.92)*(1.-.42*rain);
-        vec3 cCol=mix(shdC,litC,selfShade)+mix(vec3(1.,.91,.74),vec3(1.2,.62,.36),dusk)*silver;
-        float cAlpha=cDens*cloudMask*mix(.78,.94,storm)*(1.-.2*midBand*mist);
+        vec3 litC=mix(mix(vec3(1.06,1.03,.98),vec3(1.24,.64,.42),dusk),vec3(.22,.31,.48),night);
+        vec3 shdC=mix(mix(vec3(.44,.54,.68),vec3(.24,.20,.32),dusk),vec3(.032,.050,.105),night);
+        litC=mix(litC,mix(vec3(.54,.60,.67),vec3(.12,.17,.25),night),storm*.88)*(1.-.38*rain);
+        shdC=mix(shdC,mix(vec3(.13,.17,.22),vec3(.025,.038,.072),night),storm*.92)*(1.-.42*rain);
+        vec3 cCol=mix(shdC,litC,selfShade)+mix(mix(vec3(1.,.91,.74),vec3(1.2,.62,.36),dusk),vec3(.34,.48,.76),night)*silver;
+        float cAlpha=cDens*cloudMask*mix(.78,.94,storm)*(1.-.2*midBand*mist)*mix(1.,.82,night);
         col=mix(col,cCol,clamp(cAlpha,0.,.96));
       }
 
       // Overcast storm & rain atmospheric modulation
       if(storm>.01){
         float luma=dot(col,vec3(.2126,.7152,.0722));
-        vec3 stormGrey=mix(vec3(.62,.71,.81),vec3(.64,.56,.60),dusk)*(.22+.62*luma);
+        vec3 stormGrey=mix(mix(vec3(.62,.71,.81),vec3(.64,.56,.60),dusk),vec3(.14,.21,.34),night)*(.22+.62*luma);
         stormGrey*=mix(1.,.58,rain)*(.78+.28*(1.-yp));
         col=mix(col,stormGrey,storm*.82);
       }
@@ -252,7 +274,7 @@ export async function makeView(canvas,video) {
       return col;
     }
     // Lightweight sky evaluation for harbor water reflections (zero starfield loop, single 2-octave cloud layer)
-    vec3 waterSkyColor(vec3 d,vec3 sunD,float dusk,float storm,float rain,float mist,float clock,vec3 hazeCol){
+    vec3 waterSkyColor(vec3 d,vec3 sunD,float dusk,float night,float storm,float rain,float mist,float clock,vec3 hazeCol){
       float y=clamp(d.y,-.2,1.);
       float yp=max(0.,y);
       float sunDot=clamp(dot(d,sunD),0.,1.);
@@ -261,18 +283,21 @@ export async function makeView(canvas,video) {
       dayCol+=vec3(1.,.81,.56)*(pow(sunDot,12.)*.28+pow(sunDot,64.)*.48)*(1.-storm*.88);
       vec3 duskCol=mix(vec3(.21,.165,.34),vec3(.032,.052,.155),smoothstep(.06,.68,yp));
       duskCol=mix(duskCol,mix(vec3(.48,.28,.36),vec3(1.18,.49,.21),pow(sunDot,1.6)*.78+.18),pow(1.-yp,2.6));
-      vec3 col=mix(dayCol,duskCol,dusk);
+      vec3 nightCol=mix(vec3(.014,.030,.082),vec3(.004,.009,.028),smoothstep(.05,.72,yp));
+      nightCol=mix(nightCol,vec3(.042,.072,.145),pow(1.-yp,3.0));
+      nightCol+=vec3(.26,.38,.64)*pow(sunDot,42.)*.36*(1.-storm*.85);
+      vec3 col=mix(mix(dayCol,duskCol,dusk),nightCol,night);
       float cm=smoothstep(.04,.22,yp)*(1.-storm*.2);
       if(cm>.01){
         vec2 wind=vec2(clock*.0085,clock*.0038);
         float cBase=skyFbmLo(vec3(d.xz/(yp+.22)*.72+wind,3.2));
         float cDens=smoothstep(mix(.52,.36,storm),mix(.76,.62,storm),cBase)*cm*.68;
-        vec3 cCol=mix(vec3(.95,.96,.99),vec3(1.15,.62,.42),dusk);
-        col=mix(col,mix(cCol,vec3(.42,.48,.56),storm*.88),cDens);
+        vec3 cCol=mix(mix(vec3(.95,.96,.99),vec3(1.15,.62,.42),dusk),vec3(.16,.24,.39),night);
+        col=mix(col,mix(cCol,mix(vec3(.42,.48,.56),vec3(.08,.12,.19),night),storm*.88),cDens);
       }
       if(storm>.01){
         float luma=dot(col,vec3(.2126,.7152,.0722));
-        col=mix(col,mix(vec3(.62,.71,.81),vec3(.64,.56,.60),dusk)*(.22+.62*luma)*mix(1.,.58,rain),storm*.82);
+        col=mix(col,mix(mix(vec3(.62,.71,.81),vec3(.64,.56,.60),dusk),vec3(.14,.21,.34),night)*(.22+.62*luma)*mix(1.,.58,rain),storm*.82);
       }
       return mix(hazeCol,col,smoothstep(-.02,.08+.16*mist+.06*rain,y));
     }
@@ -291,8 +316,9 @@ export async function makeView(canvas,video) {
       c=mix(c,hazeColor,clamp(.24*mist+.24*storm+.26*rain,.0,.82));
       return mix(hazeColor,c,smoothstep(-.02,.08+.18*mist+.07*rain,y));
     }
-    vec3 coast(vec3 d,float dusk){
-      return mix(hazeColor,mix(vec3(.58,.66,.78),vec3(.42,.27,.33),dusk),.22*(1.-storm));
+    vec3 coast(vec3 d,float dusk,float night){
+      vec3 base=mix(mix(vec3(.58,.66,.78),vec3(.42,.27,.33),dusk),vec3(.04,.07,.14),night);
+      return mix(hazeColor,base,.22*(1.-storm));
     }
   `
   const skybox=new T.Mesh(new T.SphereGeometry(7600,64,32),new T.ShaderMaterial({
@@ -304,13 +330,13 @@ export async function makeView(canvas,video) {
       vec4 clip=projectionMatrix*modelViewMatrix*vec4(position,1.);
       gl_Position=clip.xyww;
     }`,
-    fragmentShader:`varying vec3 v;uniform float dusk;
+    fragmentShader:`varying vec3 v;uniform float dusk,night;
     ${horizon}
     void main(){
       vec3 d=normalize(v);
-      vec3 c=physicalSkyColor(d,normalize(sunDir),dusk,storm,rain,mist,clock,hazeColor);
+      vec3 c=physicalSkyColor(d,normalize(sunDir),dusk,night,storm,rain,mist,clock,hazeColor);
       if(d.y<0.){
-        c=mix(coast(d,dusk),hazeColor,smoothstep(-.22,0.,d.y));
+        c=mix(coast(d,dusk,night),hazeColor,smoothstep(-.22,0.,d.y));
       }
       gl_FragColor=vec4(max(c,vec3(0.)),1.);
       #include <tonemapping_fragment>
@@ -331,7 +357,7 @@ export async function makeView(canvas,video) {
     varying vec3 w;
     void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
     fragmentShader:`
-    varying vec3 w;uniform vec3 pilot,wake;uniform float t,amount,dusk,floodFront;uniform sampler2D sky,ref;uniform mat4 transform;
+    varying vec3 w;uniform vec3 pilot,wake;uniform float t,amount,dusk,night,floodFront;uniform sampler2D sky,ref;uniform mat4 transform;
     ${horizon}
     float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
     float noise(vec2 p){vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);}
@@ -359,14 +385,15 @@ export async function makeView(canvas,video) {
       vec3 d=reflect(-v,norm);
       d.y=max(.01,d.y);
       // Seam-free fast procedural sky reflection matching the sky dome (zero atan() tear!)
-      vec3 env=waterSkyColor(normalize(d),normalize(sunDir),dusk,storm,rain,mist,clock,hazeColor);
+      vec3 env=waterSkyColor(normalize(d),normalize(sunDir),dusk,night,storm,rain,mist,clock,hazeColor);
       vec4 clip=transform*vec4(w,1.);
       vec2 uv=.5+.5*clip.xy/clip.w;
       uv+=norm.xz*vec2(.15,.32)*smoothstep(0.,12.,dist);
       vec2 edge=smoothstep(vec2(.0),vec2(.085),min(uv,1.-uv));
       env=mix(env,texture2D(ref,uv).rgb,edge.x*edge.y*amount);
-      vec3 c=mix(vec3(.014,.085,.115)*(n*.4+.72),env*vec3(.72,.85,1.),.11+.76*pow(1.-max(0.,dot(v,norm)),3.));
-      c+=vec3(1.,.61,.28)*pow(clamp(dot(sunDir,d),0.,1.),280.)*3.5*(1.-storm);
+      vec3 baseSea=mix(vec3(.014,.085,.115),vec3(.006,.024,.048),night)*(n*.4+.72);
+      vec3 c=mix(baseSea,env*mix(vec3(.72,.85,1.),vec3(.65,.78,1.),night),.11+.76*pow(1.-max(0.,dot(v,norm)),3.));
+      c+=mix(vec3(1.,.61,.28),vec3(.62,.78,1.0),night)*pow(clamp(dot(sunDir,d),0.,1.),280.)*mix(3.5,2.2,night)*(1.-storm);
       c+=vec3(.51,.78,.85)*fall*(wedge*.79+abs(radial)*.135)*(.33+n*.81);
       c=mix(c,hazeColor,(1.-exp(-dist*(.00014+.00135*rain+.0032*mist)))*.88);
       if(dist>1200.)c=mix(c,hazeColor,smoothstep(1200.,5200.,dist));
@@ -393,10 +420,16 @@ export async function makeView(canvas,video) {
       }
     })
   }
-  function sunset(value){
-    dusk.value=+value
+  function setLightPhase(phase){
+    const p=phase==='night'?'night':(phase==='sunset'||phase===true)?'sunset':'day'
+    dusk.value=p==='sunset'?1:0
+    night.value=p==='night'?1:0
     weather.apply()
     dirty=true
+  }
+  function sunset(value){
+    if(value==='night'||value==='sunset'||value==='day')setLightPhase(value)
+    else setLightPhase(value?'sunset':'day')
   }
   function resize(){
     camera.aspect=innerWidth/innerHeight
@@ -459,7 +492,7 @@ export async function makeView(canvas,video) {
     uniforms.wake.value.set(vx/horiz,vz/horiz,T.MathUtils.smoothstep(horiz,5,49))
     water.material.uniforms.t.value=time
     if(skybox.position.distanceToSquared(camera.position)>.0001){skybox.position.copy(camera.position);skybox.updateMatrix()}
-    const inGarage=where.y<-18&&Math.abs(where.x-52)<28&&Math.abs(where.z)<22
+    const inGarage=where.y<-18&&((Math.abs(where.x-52)<28&&Math.abs(where.z)<22)||(Math.abs(where.x-52)<12&&where.z>=0&&where.z<96))
     scene.userData.inGarage=inGarage
     if(inGarage){
       water.visible=false
@@ -656,5 +689,5 @@ export async function makeView(canvas,video) {
     }
     dirty=true
   }
-  return {scene,camera,renderer,render,configure,sunset,setArcticMode,warm,afterDraw,primePark,weather,platform,get isDesktop(){return platform.isDesktop},get isSoftwareGl(){return isSoftwareGl},get dusk(){return dusk.value===1},get arctic(){return inArctic},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(Math.abs(s-ratio)>=0.04){ratio=s;resize()}}}
+  return {scene,camera,renderer,render,configure,sunset,setLightPhase,setArcticMode,warm,afterDraw,primePark,weather,platform,get isDesktop(){return platform.isDesktop},get isSoftwareGl(){return isSoftwareGl},get dusk(){return dusk.value===1},get night(){return night.value===1},get arctic(){return inArctic},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(Math.abs(s-ratio)>=0.04){ratio=s;resize()}}}
 }

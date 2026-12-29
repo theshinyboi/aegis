@@ -11,7 +11,7 @@ import {
 } from './avengers-combat.js'
 const V=T.Vector3,down=new V(0,-1,0),up=new V(0,1,0)
 const clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp,by=id=>document.getElementById(id)
-const duration={idle:1,pulse:.244,punch:MELEE_MOVE_SPECS.punch.dur,cross:MELEE_MOVE_SPECS.cross.dur,kick:.74,spinKick:MELEE_MOVE_SPECS.spinKick.dur,uppercut:MELEE_MOVE_SPECS.uppercut.dur,repulsorPalm:MELEE_MOVE_SPECS.repulsorPalm.dur,jetRam:MELEE_MOVE_SPECS.jetRam.dur,helmSmash:MELEE_MOVE_SPECS.helmSmash.dur,parry:.405,somersault:1.04,dodge:.46,backroll:.91,block:.35,hurt:.34,ko:1.04,
+const duration={idle:1,pulse:.244,punch:MELEE_MOVE_SPECS.punch.dur,cross:MELEE_MOVE_SPECS.cross.dur,kick:.50,spinKick:MELEE_MOVE_SPECS.spinKick.dur,uppercut:MELEE_MOVE_SPECS.uppercut.dur,repulsorPalm:MELEE_MOVE_SPECS.repulsorPalm.dur,jetRam:MELEE_MOVE_SPECS.jetRam.dur,helmSmash:MELEE_MOVE_SPECS.helmSmash.dur,parry:.405,somersault:1.04,dodge:.46,backroll:.91,block:.35,hurt:.34,ko:1.04,
   shock:.63,fracture:1.02,launch:.5,slam:.6,chest:1.1,salvo:1.25,sweep:1.65,nanoblade:.68,flame:.63,beam:.34,lift:.62,carry:.3,throw:.55,airdrop:.94}
 const combo=['punch','cross','kick','spinKick','uppercut','repulsorPalm','jetRam','helmSmash']
 const names={somersault:'Jet rebound',sweep:'Solar sweep',nanoblade:'Nanoblades',chest:'Core burst',salvo:'Salvo',flame:'Fire jets',dodge:'Evade',backroll:'Back roll',parry:'Riposte',lift:'Lift',carry:'Carry',throw:'Throw',airdrop:'Air drop',block:'Guard',hurt:'Hit',uppercut:'Thruster uppercut',cross:'Power cross',punch:'Repulsor jab',kick:'Jet kick',spinKick:'Jet spin kick',repulsorPalm:'Repulsor palm',jetRam:'Jet ram strike',helmSmash:'Hammer slam',ko:'Offline'}

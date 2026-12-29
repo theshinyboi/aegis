@@ -34,23 +34,10 @@
 </defs></svg>
 <div id="vignette"></div><div id="flash"></div>
 <main id="menu" data-menu-group="missions">
- <div class="p5-stage" aria-hidden="true"><div class="p5-slash-red"></div><div class="p5-slash-white"></div><div class="p5-slash-ink"></div><div class="p5-halftone"></div></div>
+ <div class="p5-stage ds-holo-stage" aria-hidden="true"><div class="p5-slash-red"></div><div class="p5-slash-white"></div><div class="p5-slash-ink"></div><div class="p5-halftone"></div><div class="ds-emitter-beam"></div><div class="ds-corner-grid"></div></div>
  <header>
   <div class="brand"><svg aria-hidden="true"><use href="#i-wing"/></svg><span>JERICHO</span></div>
-  <div class="tools">
-   <button id="settingsOpen" title="Settings [,]" aria-label="Settings" aria-haspopup="dialog" aria-controls="settings32"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.6 2.8 1.8 1 2.7-.85 2 3.5-2.1 2v3.1l2.1 2-2 3.5-2.7-.85-1.8 1L14 22h-4l-.6-2.8-1.8-1-2.7.85-2-3.5 2.1-2v-3.1l-2.1-2 2-3.5 2.7.85 1.8-1Z"/><circle cx="12" cy="12" r="3.3"/></svg></button>
-   <button id="pauseSettings" class="paused" title="Settings [,]" aria-label="Settings" aria-haspopup="dialog" aria-controls="settings32"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.6 2.8 1.8 1 2.7-.85 2 3.5-2.1 2v3.1l2.1 2-2 3.5-2.7-.85-1.8 1L14 22h-4l-.6-2.8-1.8-1-2.7.85-2-3.5 2.1-2v-3.1l-2.1-2 2-3.5 2.7.85 1.8-1Z"/><circle cx="12" cy="12" r="3.3"/></svg></button>
-   <button id="stats" title="Statistics" aria-label="Statistics" aria-haspopup="dialog" aria-controls="statistics"><svg aria-hidden="true"><use href="#i-stats"/></svg><span>Statistics</span></button>
-   <button id="lightMode" title="City light [N] · Auto selects sunset at the launch deck" aria-label="City light · Auto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17h20M6 20h12M6 14a6 6 0 0 1 12 0M12 2v3M4 5l2 2M1 12l2 .4M20 5l-2 2m5 5-2 .4"/></svg><span>Auto</span></button>
-   <button type="button" id="weatherMode" title="Weather [O] · Auto" aria-label="Weather · Auto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 16h11a4 4 0 0 0 .1-8 6.1 6.1 0 0 0-11.45 1A3.55 3.55 0 0 0 7 16Z"/><path d="m8 19-1 2m6-2-1 2m6-2-1 2"/></svg><span>Weather</span></button>
-   <button id="sound" title="Mute sound [M]" aria-label="Game sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" stroke="none"/><path id="waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
-   <section class="sl-component" data-kind="buttons-expand-toggle" data-active="false" aria-label="Fullscreen">
-    <button id="full" title="Fullscreen" class="motion-button" type="button" data-action aria-label="Enter fullscreen" aria-pressed="false">
-      <span class="button-surface" aria-hidden="true"><span class="button-icon"><svg viewBox="0 0 24 24" focusable="false"><path class="expand-corner corner-tl" d="M10 5H5v5"/><path class="expand-corner corner-tr" d="M14 5h5v5"/><path class="expand-corner corner-br" d="M19 14v5h-5"/><path class="expand-corner corner-bl" d="M10 19H5v-5"/></svg></span><span class="button-label" data-label>Enter fullscreen</span></span>
-    </button>
-    <p class="component-status" hidden data-status role="status" aria-live="polite" aria-atomic="true">Display is compact.</p>
-  </section>
-  </div>
+  <div class="tools" aria-hidden="true"></div>
  </header>
  <section class="intro">
   <h1 aria-label="Jericho"><!--WORDMARK--></h1>
@@ -79,6 +66,7 @@
    <button id="meridian" class="paused"><span>Meridian</span><small>Visit the skyport</small><i><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="5" cy="5" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="m7 7 10 10M7 17 17 7M12 4l3 8-3 8-3-8z"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
    <button id="restart" class="paused"><span>Restore city</span><small>Rebuild and restart</small><i><svg aria-hidden="true"><use href="#i-restore"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
    <button id="hangar" class="paused"><span>Main menu</span><small>Change your armor</small><i><svg aria-hidden="true"><use href="#i-home"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+   <button id="menuSettingsBtn" title="Settings [,]" aria-haspopup="dialog" aria-controls="settings32"><span>Settings</span><small>Graphics, audio &amp; world</small><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.6 2.8 1.8 1 2.7-.85 2 3.5-2.1 2v3.1l2.1 2-2 3.5-2.7-.85-1.8 1L14 22h-4l-.6-2.8-1.8-1-2.7.85-2-3.5 2.1-2v-3.1l-2.1-2 2-3.5 2.7.85 1.8-1Z"/><circle cx="12" cy="12" r="3.3"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
   </div>
    <section id="hangarSwitch" class="sl-component" data-kind="buttons-view-switch" data-active="false" aria-label="Hangar view">
     <button id="gallery" title="Hangar [G]" class="motion-button" type="button" data-action aria-label="Hangar" aria-pressed="false">
@@ -105,13 +93,24 @@
  </div>
  <div class="foot">
   <button id="help" aria-haspopup="dialog" aria-controls="guide" title="Open flight manual [H]"><kbd>H</kbd> Controls &amp; tricks <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 19h7c6 0 9-10 4-10s-4 10 5 10h2M3 6h11l-2.8-3M14 6l-3 3"/></svg></button>
-  <div class="inspectTools"><button id="forgeBtn" type="button" title="Modular Suit Forge [Ctrl+F]" aria-label="Suit Forge" aria-haspopup="dialog" aria-controls="suitForge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 6v6c0 5 3.5 9 8 10 4.5-1 8-5 8-10V6l-8-4Zm-3 9h6m-3-3v6"/></svg><span>Suit Forge</span></button>
-  <button id="hallBtn" title="Walk the Hall of Armor as Tony Stark" aria-label="Hall of Armor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V9l8-6 8 6v12M9 21v-6h6v6"/></svg><span>Hall of Armor</span></button>
+  <div class="inspectTools">
   <button id="assemble" title="Replay suit assembly [Y]" aria-label="Suit up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 12 2l7 3v9l-3 6-4 2-4-2-3-6zM5 10l5 2m4 0 5-2M9 20l1-4h4l1 4"/></svg><span>Suit up</span></button>
   <button id="zoom" aria-label="Inspect suit"><svg aria-hidden="true"><use href="#i-zoom"/></svg><span>Inspect suit</span></button></div>
   <button id="equipArmor" type="button">Equip suit <kbd>Enter</kbd></button>
  </div>
 </main>
+<div id="settingsQuickStage" hidden>
+ <button id="lightMode" title="City light [N] · Auto selects sunset at the launch deck" aria-label="City light · Auto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17h20M6 20h12M6 14a6 6 0 0 1 12 0M12 2v3M4 5l2 2M1 12l2 .4M20 5l-2 2m5 5-2 .4"/></svg><small>Lighting</small><span>Auto</span></button>
+ <button type="button" id="weatherMode" title="Weather [O] · Auto" aria-label="Weather · Auto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 16h11a4 4 0 0 0 .1-8 6.1 6.1 0 0 0-11.45 1A3.55 3.55 0 0 0 7 16Z"/><path d="m8 19-1 2m6-2-1 2m6-2-1 2"/></svg><small>Weather</small><span>Auto</span></button>
+ <button id="sound" title="Mute sound [M]" aria-label="Game sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" stroke="none"/><path id="waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/></svg><small>Sound</small><span>On</span></button>
+ <button id="stats" title="Statistics" aria-label="Statistics" aria-haspopup="dialog" aria-controls="statistics"><svg aria-hidden="true"><use href="#i-stats"/></svg><small>Telemetry</small><span>Statistics</span></button>
+ <section class="sl-component" data-kind="buttons-expand-toggle" data-active="false" aria-label="Fullscreen">
+  <button id="full" title="Fullscreen" class="motion-button" type="button" data-action aria-label="Enter fullscreen" aria-pressed="false">
+   <span class="button-surface" aria-hidden="true"><span class="button-icon"><svg viewBox="0 0 24 24" focusable="false"><path class="expand-corner corner-tl" d="M10 5H5v5"/><path class="expand-corner corner-tr" d="M14 5h5v5"/><path class="expand-corner corner-br" d="M19 14v5h-5"/><path class="expand-corner corner-bl" d="M10 19H5v-5"/></svg></span><span class="button-label" data-label>Enter fullscreen</span></span>
+  </button>
+  <p class="component-status" hidden data-status role="status" aria-live="polite" aria-atomic="true">Display is compact.</p>
+ </section>
+</div>
 <section id="hallHud" aria-label="Hall of Armor">
  <div class="hall-top">
   <div class="brand"><svg aria-hidden="true"><use href="#i-wing"/></svg><span>HALL OF ARMOR</span></div>
@@ -177,10 +176,21 @@
  <div id="dmgArc" aria-hidden="true"></div>
  <div id="comboHud" hidden aria-live="polite"><strong>0 HIT · ×1</strong><small>0 PTS</small></div>
  <div id="bottom">
-  <div class="meters">
-   <div class="vital"><div>Armor <span id="hpText">100</span></div><div class="track"><div id="health"></div></div></div>
-   <div class="velocity"><b id="km">0</b> <small>KM/H</small><span class="divider"></span><b id="alt">5</b> <small>M</small></div>
-   <div class="track"><div id="charge"></div></div>
+  <div class="meters holo-hud" aria-label="Suit telemetry">
+   <div class="holo-hud-top"><span>HUD // TELEMETRY</span><i></i><span>ONLINE</span></div>
+   <div class="vital">
+    <div class="hud-bar-head"><span>ARMOR</span><span id="hpText">100</span></div>
+    <div class="track"><div id="health"></div></div>
+   </div>
+   <div class="velocity">
+    <div class="hud-metric"><span>VEL</span><div><b id="km">0</b><small>KM/H</small></div></div>
+    <span class="divider"></span>
+    <div class="hud-metric"><span>ALT</span><div><b id="alt">5</b><small>M</small></div></div>
+   </div>
+   <div class="energy-wrap">
+    <div class="hud-bar-head"><span>ARC ENERGY</span></div>
+    <div class="track"><div id="charge"></div></div>
+   </div>
   </div>
   <div class="equip">
    <div id="pulse" aria-label="Palm pulse"><svg aria-hidden="true"><use href="#i-pulse"/></svg><span>LMB</span></div>

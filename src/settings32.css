@@ -54,7 +54,7 @@ body[data-mode=pause] #settingsOpen{display:none}
   background:linear-gradient(transparent,rgba(56,236,255,.2));
   box-shadow:inset 0 -3px var(--accent);
 }
-#settings32 section{overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#38a8c8 transparent;scrollbar-width:thin;padding:12px 8px 14px;margin:0 -8px;min-height:0}
+#settings32 [role=tabpanel]{overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#38a8c8 transparent;scrollbar-width:thin;padding:12px 8px 14px;margin:0 -8px;min-height:0}
 .s-kicker{font-size:.76em;text-transform:uppercase;color:#9fdbf0;letter-spacing:.16em;padding:12px 0;font-weight:700}
 .s-kicker span{color:var(--ice);font-variant-numeric:tabular-nums;letter-spacing:.06em;font-family:var(--font-mono,'JetBrains Mono',monospace)}
 .s-presets,#s-layout{gap:8px;padding:2px 0 12px}
@@ -110,8 +110,34 @@ body[data-mode=pause] #settingsOpen{display:none}
   box-shadow:0 0 28px rgba(140,248,255,.75),5px 5px 0 rgba(1,14,32,.8);
 }
 #s-reset{color:#9fdbf0;padding:0 10px}
+.s-quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:4px 0 12px}
+#settings32 .s-quick-grid button,#settings32 .s-quick-grid .sl-component,#settings32 .s-quick-grid .sl-component button{width:100%}
+#settings32 .s-quick-grid .sl-component{grid-column:1 / -1;margin:0;padding:0;min-height:0;background:none;border:0;border-radius:0;box-shadow:none;display:block;gap:0;overflow:visible}
+#settings32 .s-quick-grid #lightMode,#settings32 .s-quick-grid #weatherMode,#settings32 .s-quick-grid #sound,#settings32 .s-quick-grid #stats,#settings32 .s-quick-grid #full .button-surface{
+  display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-height:52px;padding:10px 14px;
+  border-radius:8px;border:1px solid rgba(110,234,255,.38);
+  background:linear-gradient(145deg,rgba(10,48,92,.58),rgba(4,24,52,.72));
+  box-shadow:inset 0 1px 0 rgba(225,254,255,.34),0 6px 16px rgba(0,12,32,.36);
+  color:#ecfbff;font-size:.92em;font-weight:700;text-transform:uppercase;letter-spacing:.08em;cursor:pointer;
+}
+#settings32 .s-quick-grid #full{position:relative;height:52px;min-height:52px;background:none;border:0;border-radius:8px;padding:0;box-shadow:none}
+#settings32 .s-quick-grid #full .button-surface::before{display:none}
+#settings32 .s-quick-grid #full .button-icon{display:grid;place-items:center;width:20px;height:20px;color:#8bf8ff;flex:none}
+#settings32 .s-quick-grid #full .button-label{display:block!important;color:#ecfbff;font-size:inherit;letter-spacing:.08em}
+#settings32 .s-quick-grid svg{width:20px;height:20px;color:#8bf8ff;flex:none}
+#settings32 .s-quick-grid #lightMode.evening svg{color:#ffcb70}
+#settings32 .s-quick-grid #lightMode.night svg{color:#a8b8ff}
+#settings32 .s-quick-grid #weatherMode[data-weather=rain] svg{color:#7ed7ff}
+#settings32 .s-quick-grid #sound[aria-pressed=false] svg{color:#ff9e74}
+#settings32 .s-quick-grid small{color:#9fdbf0;font-size:.76em;letter-spacing:.12em;margin-right:auto}
+#settings32 .s-quick-grid span:not(.button-surface):not(.button-icon){display:inline-block!important;color:#fff;font-weight:800}
+#settings32 .s-quick-grid button:is(:hover,:focus-visible),#settings32 .s-quick-grid #full:is(:hover,:focus-visible) .button-surface{
+  background:linear-gradient(138deg,rgba(78,238,255,.36),rgba(20,152,255,.48));border-color:#a8f9ff;box-shadow:0 0 20px rgba(78,238,255,.3);
+}
+.s-note{margin:4px 0 6px;color:#9fdbf0;font-size:.82em;letter-spacing:.04em}
+.s-note kbd{padding:2px 6px;font-size:.88em}
 @media(max-width:680px){
- .s-pairs,#s-guide{grid-template-columns:1fr}
+ .s-pairs,#s-guide,.s-quick-grid{grid-template-columns:1fr}
  .s-bottom small,.s-presets i,#settings32 .s-tabs svg{display:none}
  .s-tabs button{padding:0 3px}
  #settings32 .s-tabs button{font-size:.82em}
@@ -120,6 +146,4 @@ body[data-mode=pause] #settingsOpen{display:none}
  .s-kicker{letter-spacing:.04em}
  .s-presets{gap:4px}
 }
-@media(max-width:580px){#menu #settingsOpen,#menu #pauseSettings{width:31px}}
-@media(max-width:460px){#menu .brand span{display:none}}
 @media(max-height:570px){.s-top{padding:7px 0}.s-bottom{padding:6px 0}#settings32 .s-tabs button{min-height:34px}.s-top h2{font-size:23px}#settings32 #s-done{height:36px}}

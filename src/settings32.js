@@ -70,11 +70,11 @@ const ico=id=>'<svg aria-hidden="true"><use href="#i-'+id+'"/></svg>'
 const check=(id,title,sub='')=>'<label class="s-row"><span>'+title+(sub?'<small>'+sub+'</small>':'')+'</span><input id="opt-'+id+'" type="checkbox" role="switch"></label>'
 const range=(id,title,sub,min=0,max=100,step=1)=>'<label class="s-row s-track"><span>'+title+'<small>'+sub+'</small></span><input type="range" min="'+min+'" max="'+max+'" step="'+step+'" id="opt-'+id+'"><output for="opt-'+id+'"></output></label>'
 const select=(id,title)=>'<label class="s-row"><span>'+title+'</span><select id="opt-'+id+'">'+selectOptions[id].map(([n,txt])=>'<option value="'+n+'">'+txt+'</option>').join('')+'</select></label>'
-const tabs={video:'Graphics',audio:'Audio',controls:'Controller'}
-const icons={video:'M3 4h18v13H3zM8 21h8M12 17v4M7 13l3-3 2 2 5-5',audio:'M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14',controls:'M7 6h10c3 0 4 4 5 10 0 4-3 4-5 1l-2-2H9l-2 2c-2 3-5 3-5-1C3 10 4 6 7 6zM6 11h4m-2-2v4m7-1h.1m2-2h.1'}
-export function makeOptions({model,sound,graphics,muted,meter,before,onBenchmark,onExportProfile,onImportProfile,onSettingChange}){
+const tabs={general:'General',video:'Graphics',audio:'Audio',controls:'Controller'}
+const icons={general:'M10 2h4l.6 2.8 1.8 1 2.7-.85 2 3.5-2.1 2v3.1l2.1 2-2 3.5-2.7-.85-1.8 1L14 22h-4l-.6-2.8-1.8-1-2.7.85-2-3.5 2.1-2v-3.1l-2.1-2 2-3.5 2.7.85 1.8-1ZM12 8.7a3.3 3.3 0 1 1 0 6.6 3.3 3.3 0 0 1 0-6.6Z',video:'M3 4h18v13H3zM8 21h8M12 17v4M7 13l3-3 2 2 5-5',audio:'M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14',controls:'M7 6h10c3 0 4 4 5 10 0 4-3 4-5 1l-2-2H9l-2 2c-2 3-5 3-5-1C3 10 4 6 7 6zM6 11h4m-2-2v4m7-1h.1m2-2h.1'}
+export function makeOptions({model,sound,graphics,muted,meter,before,onBenchmark,onExportProfile,onImportProfile,onSettingChange,onResetGeneral}){
  const dlg=by('settings32')
- let tab='video',pad='',family='xbox',origin
+ let tab='general',pad='',family='xbox',origin
  const video=()=>model.video
  const choose=p=>{if(levels.includes(p)){Object.assign(video(),defaults(p));sync();applyVideo();persist()}}
  dlg.innerHTML=`
@@ -85,7 +85,12 @@ export function makeOptions({model,sound,graphics,muted,meter,before,onBenchmark
   <div class="s-tabs" role="tablist" aria-label="Settings">
    ${Object.keys(tabs).map(t=>'<button id="s-tab-'+t+'" role="tab" aria-controls="s-'+t+'" data-tab="'+t+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[t]+'"/></svg>'+tabs[t]+'</button>').join('')}
   </div>
-  <section id="s-video" role="tabpanel" aria-labelledby="s-tab-video">
+  <section id="s-general" role="tabpanel" aria-labelledby="s-tab-general">
+    <div class="s-kicker">Environment &amp; Quick Controls</div>
+    <div id="s-quick-grid" class="s-quick-grid"></div>
+    <p class="s-note">Shortcuts: <kbd>,</kbd> Settings · <kbd>N</kbd> City light · <kbd>O</kbd> Weather · <kbd>M</kbd> Mute</p>
+  </section>
+  <section id="s-video" role="tabpanel" aria-labelledby="s-tab-video" hidden>
     <div class="s-kicker">Quality preset <span id="s-size"></span></div>
     <div class="s-presets">${levels.map((p,i)=>'<button data-preset="'+p+'"><i style="--level:'+(i+1)+'"></i>'+(p==='rt4k'?'RT 4K':cap(p))+'</button>').join('')}</div>
     <div class="s-pairs">
@@ -122,6 +127,13 @@ export function makeOptions({model,sound,graphics,muted,meter,before,onBenchmark
   </section>
   <div class="s-bottom"><button id="s-reset">${ico('restore')}Reset tab</button><small id="s-save">Saved on this device</small><button id="s-done">Done</button></div>
  </div>`
+ const quickGrid=by('s-quick-grid')
+ if(quickGrid){
+  for(const node of [by('lightMode'),by('weatherMode'),by('sound'),by('stats'),by('full')?.closest('.sl-component')]){
+   if(node)quickGrid.append(node)
+  }
+  by('settingsQuickStage')?.remove()
+ }
  function persist(){
   const ok=configStore.write(model)
   by('s-save').textContent=ok?(configStore.isDesktop?'Saved to disk':'Saved on this device'):'Session only'
@@ -173,15 +185,20 @@ export function makeOptions({model,sound,graphics,muted,meter,before,onBenchmark
  }
  function open(e){
   if(dlg.open)return
-  origin=e?.currentTarget||by('settingsOpen')
+  origin=e?.currentTarget||by('menuSettingsBtn')||by('settingsOpen')
   before();sound.init();sound.click();sync();guide();setTab(tab)
   by('s-size').textContent=by('game').width+' × '+by('game').height
   dlg.showModal();by('s-tab-'+tab).focus({preventScroll:true})
  }
  function close(){if(dlg.open){dlg.close();sound.click();if(origin?.offsetWidth)origin.focus({preventScroll:true})}}
- for(const id of ['settingsOpen','pauseSettings'])by(id).onclick=open
+ for(const id of ['menuSettingsBtn','settingsOpen','pauseSettings']){const trigger=by(id);if(trigger)trigger.onclick=open}
  by('s-done').onclick=by('closeSettings').onclick=close
  by('s-reset').onclick=()=>{
+  if(tab==='general'){
+   onResetGeneral?.()
+   sound.click()
+   return
+  }
   Object.assign(model[tab],fresh()[tab])
   if(tab==='audio')applyAudio()
   if(tab==='video')applyVideo()

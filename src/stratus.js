@@ -36,7 +36,7 @@ function density(){
   return map
 }
 export function stratus(depth){
-  const u={storm:{value:0},rain:{value:0},mist:{value:0},sunDir:{value:new T.Vector3()},depth:{value:depth},clouds:{value:density()},rays:{value:new T.Matrix4()},origin:{value:new T.Vector3()},clock:{value:0},dusk:{value:0}}
+  const u={storm:{value:0},rain:{value:0},mist:{value:0},sunDir:{value:new T.Vector3()},depth:{value:depth},clouds:{value:density()},rays:{value:new T.Matrix4()},origin:{value:new T.Vector3()},clock:{value:0},dusk:{value:0},night:{value:0}}
   // Render reduced resolution cleanly above the skyline, then resolve against
   // full-resolution depth in the lens pass so buildings are never sliced or smeared.
   const target=new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType})
@@ -47,7 +47,7 @@ export function stratus(depth){
     fragmentShader:`
     varying vec2 v;varying vec3 dir;uniform sampler2D depth;
     uniform highp sampler3D clouds;
-    uniform vec3 origin,sunDir;uniform float clock,dusk,storm,rain,mist;
+    uniform vec3 origin,sunDir;uniform float clock,dusk,night,storm,rain,mist;
     void main(){
       gl_FragColor=vec4(0.);
       float rawD=texture2D(depth,v).r;
@@ -75,11 +75,11 @@ export function stratus(depth){
       float offset=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       float t=t0+stepLen*(.28+.36*offset);
       float sun=clamp(dot(ray,sunDir),0.,1.);
-      vec3 shade=mix(vec3(.34,.46,.62),vec3(.28,.19,.32),dusk);
-      vec3 light=mix(vec3(1.,.93,.85),vec3(1.32,.62,.42),dusk);
-      light+=vec3(.72,.48,.32)*pow(sun,9.);
-      light=mix(light,vec3(.58,.65,.73),storm*.94);
-      shade=mix(shade,vec3(.13,.185,.247),storm);
+      vec3 shade=mix(mix(vec3(.34,.46,.62),vec3(.28,.19,.32),dusk),vec3(.04,.065,.13),night);
+      vec3 light=mix(mix(vec3(1.,.93,.85),vec3(1.32,.62,.42),dusk),vec3(.24,.34,.56),night);
+      light+=mix(vec3(.72,.48,.32),vec3(.22,.34,.58),night)*pow(sun,9.);
+      light=mix(light,mix(vec3(.58,.65,.73),vec3(.12,.17,.25),night),storm*.94);
+      shade=mix(shade,mix(vec3(.13,.185,.247),vec3(.025,.038,.075),night),storm);
       shade*=1.-.43*rain;light*=1.-.45*rain;
       vec4 sum=vec4(0.);
       for(int i=0;i<STEPS;i++){
@@ -105,7 +105,7 @@ export function stratus(depth){
         t+=stepLen;
         if(sum.a>.95)break;
       }
-      gl_FragColor=clamp(sum,0.,1.)*mix(mix(.44,.64,dusk),.78,storm);
+      gl_FragColor=clamp(sum,0.,1.)*mix(mix(.44,.64,dusk),mix(.78,.42,night),max(storm,night));
     }`})
   let lastW=0,lastH=0
   return {mat,target,setup(camera,time,evening,w,h,climate,level=2,qualityScale=1){
@@ -121,7 +121,7 @@ export function stratus(depth){
     }
     u.origin.value.copy(camera.position)
     u.rays.value.copy(camera.matrixWorld).setPosition(0,0,0).multiply(camera.projectionMatrixInverse)
-    u.clock.value=climate.clock.value;u.dusk.value=evening
+    u.clock.value=climate.clock.value;u.dusk.value=evening;u.night.value=climate.night?.value??0
   }}
 }
 

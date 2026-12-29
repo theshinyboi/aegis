@@ -3,28 +3,30 @@ body.encounter33 .vital{display:block}
 body.encounter33 #hints{display:none}
 
 /* =========================================================================
-   PERSONA 5 KINETIC ANIMATION × J.A.R.V.I.S. / F.R.I.D.A.Y.
-   HOLOGRAPHIC BLUE LIQUID GLASS MENU SYSTEM
-   Sharp angular parallax shards, liquid specular glass sheen, glowing cyan
-   hairline bevels, subtle HUD scanlines & directional whip-in transitions.
+   DEAD SPACE DIEGETIC RIG PROJECTION × LIQUID GLASS & HOLO BLUE MENU SYSTEM
+   In-world 3D perspective holographic stack floating beside the live armor
+   showcase, with frosted liquid glass refraction, optical scanlines,
+   volumetric emitter glow, and crisp RIG corner brackets.
    ========================================================================= */
 :root{
   --font-ui:'JetBrains Mono',Type,ui-monospace,monospace;
   --font-display:'JetBrains Mono',Display,ui-monospace,monospace;
   --font-mono:'JetBrains Mono',Type,ui-monospace,monospace;
 
-  --holo-cyan:#38ecff;
-  --holo-bright:#8bf8ff;
-  --holo-blue:#0092ff;
-  --holo-deep:#031a34;
-  --holo-glass:rgba(5,26,52,.54);
-  --holo-glass-strong:rgba(6,32,64,.72);
-  --holo-rim:rgba(92,240,255,.68);
-  --holo-rim-soft:rgba(92,240,255,.32);
-  --holo-ice:#ecfbff;
-  --holo-muted:#9fdbf0;
-  --holo-amber:#ffd26a;
-  --holo-shadow:rgba(1,14,32,.72);
+  --holo-cyan:#4eeeff;
+  --holo-bright:#a8f9ff;
+  --holo-blue:#1498ff;
+  --holo-deep:#041c38;
+  --holo-glass:rgba(8,38,74,.34);
+  --holo-glass-mid:rgba(10,48,92,.44);
+  --holo-glass-strong:rgba(8,36,70,.56);
+  --holo-rim:rgba(130,242,255,.44);
+  --holo-rim-bright:rgba(186,252,255,.78);
+  --holo-rim-soft:rgba(110,234,255,.22);
+  --holo-ice:#effcff;
+  --holo-muted:#a9e2f7;
+  --holo-amber:#ffd578;
+  --holo-shadow:rgba(0,18,44,.48);
   --p5-snap:cubic-bezier(.16,1,.3,1);
 }
 
@@ -41,24 +43,24 @@ h1,h2,#menu .intro h2.paused,#menu .picker strong,#menu #gallery .button-label{
   font-family:var(--font-mono)!important;
 }
 
-/* Main Menu Liquid-Glass Atmospheric Backdrop — keeps 3D Hangar suit razor-clear */
+/* Luminous Liquid-Glass Holo Backdrop — keeps 3D Hangar suit & depth wide open */
 #menu{
   background:
-    radial-gradient(ellipse 46% 68% at 14% 48%,rgba(0,168,255,.16),transparent 72%),
-    linear-gradient(98deg,rgba(2,14,30,.9) 0%,rgba(3,20,42,.62) 26%,rgba(0,120,210,.08) 40%,transparent 56%),
-    linear-gradient(0deg,rgba(2,14,30,.82) 0%,rgba(4,22,46,.18) 16%,transparent 32%,transparent 84%,rgba(2,16,34,.64) 100%)!important;
+    radial-gradient(ellipse 42% 66% at 15% 50%,rgba(56,220,255,.18),rgba(14,132,255,.06) 52%,transparent 78%),
+    linear-gradient(96deg,rgba(3,18,40,.62) 0%,rgba(4,26,56,.34) 24%,rgba(8,52,96,.08) 42%,transparent 60%),
+    linear-gradient(0deg,rgba(3,18,40,.66) 0%,transparent 22%,transparent 84%,rgba(3,18,40,.52) 100%)!important;
   transition:opacity .28s var(--p5-snap),backdrop-filter .28s var(--p5-snap);
 }
 #menu:before{display:none!important}
 body[data-mode=pause] #menu{
-  backdrop-filter:blur(14px) saturate(145%);
-  -webkit-backdrop-filter:blur(14px) saturate(145%);
+  backdrop-filter:blur(16px) saturate(155%);
+  -webkit-backdrop-filter:blur(16px) saturate(155%);
   background:
-    radial-gradient(ellipse 52% 72% at 20% 45%,rgba(56,236,255,.2),transparent 68%),
-    linear-gradient(108deg,rgba(2,16,36,.88) 0%,rgba(4,26,54,.72) 38%,rgba(2,18,40,.46) 72%,rgba(0,145,255,.2) 100%)!important;
+    radial-gradient(ellipse 52% 72% at 18% 48%,rgba(78,238,255,.24),transparent 70%),
+    linear-gradient(108deg,rgba(4,24,52,.78) 0%,rgba(6,34,72,.58) 42%,rgba(4,26,56,.42) 78%,rgba(20,152,255,.18) 100%)!important;
 }
 body[data-mode=home].overview #menu{
-  background:linear-gradient(0deg,rgba(2,14,30,.9) 0%,transparent 24%,transparent 82%,rgba(2,16,36,.78) 100%)!important;
+  background:linear-gradient(0deg,rgba(3,18,40,.74) 0%,transparent 24%,transparent 82%,rgba(3,18,40,.62) 100%)!important;
 }
 body[data-mode=home].overview .p5-stage,
 body.overview .p5-stage{
@@ -69,144 +71,204 @@ body.overview .p5-stage{
   pointer-events:none!important;
 }
 
-/* Kinetic Menu & Pause Entrance Animations */
+/* Holographic RIG Projection & Liquid Glass Animations */
 @keyframes holoStageIn{
-  0%{opacity:0;transform:translate3d(-36px,0,0) skewX(-6deg)}
-  100%{opacity:1;transform:translate3d(0,0,0) skewX(0)}
+  0%{opacity:0;filter:brightness(1.35)}
+  100%{opacity:1;filter:brightness(1)}
 }
-@keyframes holoIntroWhip{
-  0%{opacity:0;transform:translate3d(-32px,-46%,0) scale(.97)}
-  100%{opacity:1;transform:translate3d(0,-50%,0) scale(1)}
+@keyframes holoIntroProject{
+  0%{opacity:0;transform:perspective(1120px) rotateY(14deg) translate3d(-26px,-48%,0) scale(.97)}
+  100%{opacity:1;transform:perspective(1120px) rotateY(8.5deg) translate3d(0,-50%,0) scale(1)}
 }
-@keyframes holoPauseSlam{
-  0%{opacity:0;transform:translate3d(-44px,-6px,0) scale(1.08) skewX(-16deg) rotate(-5deg)}
-  64%{opacity:1;transform:translate3d(6px,2px,0) scale(.99) skewX(-9deg) rotate(-2.5deg)}
-  100%{opacity:1;transform:translate3d(0,0,0) scale(1) skewX(-10deg) rotate(-3deg)}
+@keyframes holoPauseBadgeIn{
+  0%{opacity:0;transform:translate3d(-18px,0,0) scale(.97)}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+@keyframes holoPauseColumnIn{
+  0%{opacity:0;transform:perspective(1120px) rotateY(8deg) translate3d(-18px,-48%,0) scale(.97)}
+  100%{opacity:1;transform:perspective(1120px) rotateY(4deg) translate3d(0,-50%,0) scale(1)}
 }
 @keyframes holoGlassSheen{
-  0%{transform:translate3d(-140%,0,0) skewX(-24deg);opacity:0}
-  20%{opacity:.55}
-  100%{transform:translate3d(240%,0,0) skewX(-24deg);opacity:0}
+  0%{transform:translate3d(-140%,0,0) skewX(-20deg);opacity:0}
+  22%{opacity:.52}
+  100%{transform:translate3d(240%,0,0) skewX(-20deg);opacity:0}
 }
 @keyframes holoScanDrift{
   0%{background-position:0 0}
-  100%{background-position:0 64px}
+  100%{background-position:0 48px}
 }
 @keyframes holoDialogIn{
-  0%{opacity:0;transform:translate3d(0,18px,0) scale(.96) skewX(-3deg)}
-  100%{opacity:1;transform:translate3d(0,0,0) scale(1) skewX(0)}
+  0%{opacity:0;transform:translate3d(0,16px,0) scale(.97)}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1)}
 }
 
-/* Angular Persona 5 × Liquid Glass Holographic Blue Shards */
+/* Dead Space RIG Holographic Projection Atmosphere (replaces jagged P5 slabs) */
 .p5-stage{
   position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0;
-  animation:holoStageIn .44s var(--p5-snap) both;
+  animation:holoStageIn .46s var(--p5-snap) both;
 }
+/* Volumetric upward cyan projector cone */
 .p5-slash-red{
-  position:absolute;inset:0;
-  background:linear-gradient(155deg,rgba(56,236,255,.88) 0%,rgba(0,148,255,.72) 52%,rgba(4,92,190,.82) 100%);
-  clip-path:polygon(0 0,33.4vw 0,25.8vw 38vh,31vw 43.6vh,23.8vw 100%,0 100%);
-  filter:drop-shadow(0 0 18px rgba(56,236,255,.55));
-  opacity:.9;
-}
-.p5-slash-white{
-  position:absolute;inset:0;
-  background:linear-gradient(160deg,rgba(232,252,255,.82) 0%,rgba(120,242,255,.46) 46%,rgba(220,250,255,.75) 100%);
-  clip-path:polygon(0 0,32.2vw 0,24.6vw 38.4vh,29.7vw 43.9vh,22.6vw 100%,0 100%);
-}
-.p5-slash-ink{
-  position:absolute;inset:0;
+  position:absolute;left:1.5vw;top:6vh;width:30vw;height:88vh;
   background:
-    repeating-linear-gradient(0deg,rgba(94,242,255,.04) 0 1px,transparent 1px 4px),
-    repeating-linear-gradient(-28deg,rgba(140,245,255,.045) 0 2px,transparent 2px 18px),
-    linear-gradient(148deg,rgba(7,38,72,.82) 0%,rgba(3,19,40,.86) 54%,rgba(4,34,68,.84) 100%);
-  backdrop-filter:blur(12px) saturate(145%);
-  -webkit-backdrop-filter:blur(12px) saturate(145%);
-  clip-path:polygon(0 0,31.3vw 0,23.8vw 38.7vh,28.8vw 44.1vh,21.7vw 100%,0 100%);
-  animation:holoScanDrift 9s linear infinite;
+    radial-gradient(ellipse 68% 58% at 46% 52%,rgba(78,238,255,.15) 0%,rgba(20,152,255,.07) 48%,transparent 76%),
+    linear-gradient(180deg,transparent 0%,rgba(92,240,255,.06) 22%,rgba(56,214,255,.12) 72%,rgba(140,248,255,.22) 96%,transparent 100%);
+  mask-image:radial-gradient(ellipse 92% 96% at 48% 54%,#000 45%,transparent 92%);
+  clip-path:none;filter:none;opacity:.92;
 }
+/* Subtle RIG outer optical frame hairline */
+.p5-slash-white{
+  position:absolute;left:2.8vw;top:11vh;width:calc(var(--nav) + 2.7vw);height:77vh;
+  background:transparent;
+  border-left:1px solid rgba(130,244,255,.26);
+  border-top:1px solid rgba(130,244,255,.2);
+  border-bottom:1px solid rgba(130,244,255,.22);
+  border-radius:14px 0 0 14px;
+  box-shadow:inset 18px 0 42px rgba(56,220,255,.06);
+  mask-image:linear-gradient(90deg,#000 0%,#000 68%,transparent 100%);
+  clip-path:none;
+}
+/* Translucent horizontal holographic raster scanlines over projection field */
+.p5-slash-ink{
+  position:absolute;left:2.8vw;top:11vh;width:calc(var(--nav) + 3.2vw);height:77vh;
+  background:
+    repeating-linear-gradient(0deg,rgba(130,245,255,.055) 0 1px,transparent 1px 4px),
+    linear-gradient(90deg,rgba(8,44,86,.16) 0%,rgba(6,34,68,.08) 72%,transparent 100%);
+  clip-path:none;
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+  mask-image:linear-gradient(90deg,#000 0%,#000 72%,transparent 100%);
+  animation:holoScanDrift 7s linear infinite;
+}
+/* Soft optical micro-dot holographic matrix */
 .p5-halftone{
-  position:absolute;left:0;top:0;width:32vw;height:48vh;
-  background-image:
-    radial-gradient(rgba(94,242,255,.32) 1.35px,transparent 1.65px),
-    linear-gradient(135deg,rgba(180,250,255,.16) 0%,transparent 48%);
-  background-size:12px 12px,100% 100%;
-  mask-image:linear-gradient(135deg,rgba(0,0,0,.95),transparent 76%);
+  position:absolute;left:2vw;top:10vh;width:28vw;height:78vh;
+  background-image:radial-gradient(rgba(138,246,255,.22) 1px,transparent 1.3px);
+  background-size:16px 16px;
+  mask-image:radial-gradient(ellipse 85% 80% at 40% 50%,rgba(0,0,0,.7),transparent 80%);
+}
+/* Projector emitter glow bar under the holographic stack */
+.ds-emitter-beam{
+  position:absolute;left:4.2vw;bottom:9.5vh;width:var(--nav);height:48px;
+  background:radial-gradient(ellipse 65% 50% at 50% 60%,rgba(110,244,255,.32),rgba(20,152,255,.12) 55%,transparent 80%);
+  filter:blur(6px);
+  opacity:.85;
+}
+/* Fine RIG reticle cross-ticks */
+.ds-corner-grid{
+  position:absolute;left:2.8vw;top:11vh;width:14px;height:14px;
+  border-top:2px solid var(--holo-bright);
+  border-left:2px solid var(--holo-bright);
+  box-shadow:0 0 12px rgba(78,238,255,.55);
 }
 
 /* Header Brand Badge (Pause Mode) */
 body[data-mode=home] #menu header .brand{opacity:0;pointer-events:none}
 body[data-mode=pause] #menu header .brand{
   opacity:1;color:var(--holo-ice);
-  background:linear-gradient(135deg,rgba(8,46,84,.72),rgba(3,20,44,.78));
-  backdrop-filter:blur(12px) saturate(150%);
-  -webkit-backdrop-filter:blur(12px) saturate(150%);
-  border:1.5px solid var(--holo-rim);
-  padding:6px 16px;transform:skewX(-10deg);
-  box-shadow:inset 0 1px 0 rgba(200,250,255,.45),0 0 22px rgba(56,236,255,.32),5px 4px 0 rgba(1,16,38,.78);
-  animation:holoStageIn .32s var(--p5-snap) both;
+  background:
+    linear-gradient(135deg,rgba(190,250,255,.18) 0%,transparent 48%),
+    linear-gradient(155deg,rgba(10,48,92,.56),rgba(5,26,56,.62));
+  backdrop-filter:blur(16px) saturate(160%);
+  -webkit-backdrop-filter:blur(16px) saturate(160%);
+  border:1px solid var(--holo-rim);
+  border-radius:10px;
+  padding:7px 16px;
+  transform:none;
+  box-shadow:inset 0 1px 0 rgba(225,254,255,.55),0 0 24px rgba(78,238,255,.28),0 8px 24px var(--holo-shadow);
+  animation:holoPauseBadgeIn .28s var(--p5-snap) both;
 }
 body[data-mode=pause] #menu header .brand svg{color:var(--holo-cyan);filter:drop-shadow(0 0 6px var(--holo-cyan))}
 
-/* Skewed Left Navigation Column */
+/* =========================================================================
+   DEAD SPACE 3D HOLOGRAPHIC RIG PROJECTION COLUMN
+   ========================================================================= */
 #menu .intro{
-  top:46%;z-index:2;
-  animation:holoIntroWhip .42s var(--p5-snap) both;
+  top:46%;left:var(--pad);z-index:2;
+  transform-origin:left center;
+  transform:perspective(1120px) rotateY(8.5deg) translateY(-50%);
+  transform-style:preserve-3d;
+  animation:holoIntroProject .46s var(--p5-snap) both;
 }
+body[data-mode=pause] #menu .intro{
+  top:50%;
+  transform:perspective(1120px) rotateY(4deg) translateY(-50%);
+  animation:holoPauseColumnIn .28s var(--p5-snap) both;
+}
+body.overview #menu .intro,
+body.touch33 #menu .intro{
+  animation:none;
+}
+body.overview #menu .intro{
+  inset:3.85vh auto auto var(--pad);
+  top:3.85vh;
+  width:auto;
+  height:auto;
+  z-index:3;
+  transform:none!important;
+}
+
+/* Holographic Wordmark Projection Plate */
 #menu .intro h1{
   position:relative;
-  width:calc(var(--nav)*.9);
-  margin:0 0 2.5vh;
-  padding:11px 18px 13px 14px;
+  width:var(--nav);
+  margin:0 0 1.9vh;
+  padding:14px 20px 15px;
+  border-radius:12px;
   background:
-    linear-gradient(125deg,rgba(140,248,255,.16) 0%,transparent 38%),
-    linear-gradient(148deg,rgba(8,44,82,.72) 0%,rgba(3,18,40,.8) 100%);
-  backdrop-filter:blur(14px) saturate(155%);
-  -webkit-backdrop-filter:blur(14px) saturate(155%);
-  border:1.5px solid var(--holo-rim);
-  border-left:7px solid var(--holo-cyan);
+    repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 3px),
+    linear-gradient(132deg,rgba(205,252,255,.22) 0%,rgba(90,224,255,.08) 38%,transparent 68%),
+    linear-gradient(160deg,rgba(10,50,94,.46) 0%,rgba(4,24,52,.56) 100%);
+  backdrop-filter:blur(18px) saturate(165%);
+  -webkit-backdrop-filter:blur(18px) saturate(165%);
+  border:1px solid var(--holo-rim);
   box-shadow:
-    inset 0 1px 0 rgba(210,252,255,.52),
-    inset 0 -1px 0 rgba(56,236,255,.22),
-    0 0 28px rgba(0,165,255,.32),
-    7px 6px 0 rgba(0,122,220,.48),
-    11px 10px 0 rgba(1,12,28,.75);
-  transform:rotate(-2.1deg) skewX(-8deg);
+    inset 0 1px 0 rgba(235,254,255,.65),
+    inset 0 -1px 0 rgba(78,238,255,.24),
+    0 0 30px rgba(32,188,255,.26),
+    0 12px 28px var(--holo-shadow);
+  transform:none;
   filter:none!important;
   overflow:hidden;
 }
+#menu .intro h1::before{
+  content:"";position:absolute;left:12px;right:12px;bottom:0;height:2px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,var(--holo-cyan) 22%,var(--holo-bright) 50%,var(--holo-cyan) 78%,transparent);
+  opacity:.85;
+}
 #menu .intro h1::after{
   content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(108deg,transparent 25%,rgba(190,252,255,.34) 48%,transparent 65%);
-  animation:holoGlassSheen 5.2s var(--p5-snap) 1.2s infinite;
+  background:linear-gradient(108deg,transparent 25%,rgba(210,254,255,.32) 48%,transparent 65%);
+  animation:holoGlassSheen 5.8s var(--p5-snap) 1.1s infinite;
 }
 #menu .intro h1 .wordmark{
-  transform:skewX(5deg);
-  filter:drop-shadow(0 0 10px rgba(56,236,255,.45)) drop-shadow(2px 2px 0 rgba(0,14,32,.85));
+  transform:none;
+  filter:drop-shadow(0 0 12px rgba(78,238,255,.55)) drop-shadow(0 2px 10px rgba(0,20,48,.55));
 }
+
 body[data-mode=pause] #menu .intro h2.paused{
-  display:inline-block;
-  margin:0 0 2.2vh;
-  padding:8px 28px 10px;
-  font-size:min(5.6vh,4.2vw);
+  display:inline-flex;align-items:center;
+  margin:0 0 1.4vh;
+  padding:8px 22px 9px;
+  border-radius:10px;
+  font-size:clamp(22px,min(3.8vh,3vw),36px);
   line-height:1;
   font-weight:800;
-  letter-spacing:.12em;
+  letter-spacing:.16em;
   color:var(--holo-ice);
-  text-shadow:0 0 18px rgba(56,236,255,.72),2px 2px 0 rgba(0,22,48,.85);
+  text-shadow:0 0 18px rgba(78,238,255,.72);
   background:
-    linear-gradient(132deg,rgba(56,236,255,.34) 0%,rgba(0,130,245,.46) 56%,rgba(4,28,60,.74) 100%);
-  backdrop-filter:blur(14px) saturate(160%);
-  -webkit-backdrop-filter:blur(14px) saturate(160%);
-  border:2px solid var(--holo-bright);
-  border-left:7px solid var(--holo-cyan);
-  box-shadow:inset 0 1px 0 rgba(230,254,255,.6),0 0 32px rgba(56,236,255,.42),8px 7px 0 rgba(1,16,38,.78);
-  transform:skewX(-10deg) rotate(-3deg);
-  animation:holoPauseSlam .32s var(--p5-snap) both;
+    repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 3px),
+    linear-gradient(138deg,rgba(78,238,255,.28) 0%,rgba(20,152,255,.36) 56%,rgba(5,28,60,.58) 100%);
+  backdrop-filter:blur(16px) saturate(165%);
+  -webkit-backdrop-filter:blur(16px) saturate(165%);
+  border:1px solid var(--holo-rim-bright);
+  box-shadow:inset 0 1px 0 rgba(235,254,255,.68),0 0 32px rgba(78,238,255,.36),0 10px 26px var(--holo-shadow);
+  transform:none;
+  animation:holoPauseBadgeIn .28s var(--p5-snap) both;
 }
 
 /* =========================================================================
-   MODE GROUP TABS (Missions / Events / Locations) — Holographic Liquid Glass
+   RIG CATEGORY SELECTOR BAR (Missions / Events / Locations)
    ========================================================================= */
 body:not([data-mode=home]) .p5-group-tabs,
 body.overview .p5-group-tabs{
@@ -215,50 +277,52 @@ body.overview .p5-group-tabs{
 .p5-group-tabs{
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:8px;
+  gap:6px;
   width:var(--nav);
-  margin:0 0 1.6vh;
-  padding-left:3px;
+  margin:0 0 1.45vh;
+  padding:4px;
+  border-radius:10px;
+  background:
+    linear-gradient(145deg,rgba(180,248,255,.1) 0%,rgba(8,38,74,.38) 100%);
+  backdrop-filter:blur(16px) saturate(160%);
+  -webkit-backdrop-filter:blur(16px) saturate(160%);
+  border:1px solid var(--holo-rim-soft);
+  box-shadow:inset 0 1px 0 rgba(210,252,255,.32),0 8px 20px var(--holo-shadow);
 }
 .p5-group-tabs button{
   position:relative;
-  height:clamp(34px,4.3vh,42px);
+  height:clamp(34px,4vh,40px);
   padding:0 6px;
-  border-radius:0!important;
-  background:
-    linear-gradient(135deg,rgba(140,246,255,.12),transparent 42%),
-    var(--holo-glass)!important;
-  backdrop-filter:blur(10px) saturate(140%);
-  -webkit-backdrop-filter:blur(10px) saturate(140%);
+  border-radius:7px!important;
+  background:transparent!important;
   color:var(--holo-muted)!important;
-  border:1.5px solid rgba(92,240,255,.42)!important;
-  box-shadow:inset 0 1px 0 rgba(200,250,255,.28),4px 3px 0 var(--holo-shadow)!important;
-  font-size:clamp(10.5px,.78vw,13px);
+  border:1px solid transparent!important;
+  box-shadow:none!important;
+  font-size:clamp(10.5px,.76vw,12.5px);
   font-weight:700;
   letter-spacing:.11em;
   text-transform:uppercase;
-  transform:skewX(-12deg) rotate(-1deg);
-  transition:transform .16s var(--p5-snap),background .16s,color .12s,border-color .14s,box-shadow .16s!important;
+  transform:none;
+  transition:transform .16s var(--p5-snap),background .16s,color .14s,border-color .14s,box-shadow .16s!important;
 }
-.p5-group-tabs button:nth-child(2){transform:skewX(-12deg) rotate(.7deg)}
-.p5-group-tabs button:nth-child(3){transform:skewX(-12deg) rotate(-.6deg)}
-.p5-group-tabs button span{transform:skewX(9deg);white-space:nowrap}
+.p5-group-tabs button:nth-child(2),
+.p5-group-tabs button:nth-child(3){transform:none}
+.p5-group-tabs button span{transform:none;white-space:nowrap}
 .p5-group-tabs button:is(:hover,:focus-visible){
-  background:
-    linear-gradient(135deg,rgba(140,248,255,.24),rgba(0,136,245,.28))!important;
+  background:rgba(78,238,255,.14)!important;
   color:var(--holo-ice)!important;
-  border-color:var(--holo-bright)!important;
-  box-shadow:inset 0 1px 0 rgba(220,252,255,.55),0 0 18px rgba(56,236,255,.35),5px 4px 0 var(--holo-shadow)!important;
-  transform:translateY(-2px) skewX(-12deg) rotate(-1.2deg)!important;
+  border-color:rgba(160,248,255,.42)!important;
+  box-shadow:inset 0 1px 0 rgba(225,254,255,.35),0 0 14px rgba(78,238,255,.22)!important;
+  transform:none!important;
 }
 .p5-group-tabs button[aria-selected=true]{
   background:
-    linear-gradient(135deg,rgba(140,248,255,.34) 0%,rgba(0,152,255,.68) 56%,rgba(0,104,210,.78) 100%)!important;
-  color:var(--holo-ice)!important;
-  text-shadow:0 0 10px rgba(56,236,255,.75);
-  border:2px solid var(--holo-bright)!important;
-  box-shadow:inset 0 1px 0 rgba(235,254,255,.75),0 0 22px rgba(56,236,255,.52),5px 4px 0 var(--holo-shadow)!important;
-  transform:translateY(-2px) scale(1.04) skewX(-12deg) rotate(-1.5deg)!important;
+    linear-gradient(135deg,rgba(195,252,255,.3) 0%,rgba(44,198,255,.46) 55%,rgba(12,118,224,.56) 100%)!important;
+  color:#ffffff!important;
+  text-shadow:0 0 12px rgba(140,248,255,.78);
+  border:1px solid var(--holo-rim-bright)!important;
+  box-shadow:inset 0 1px 0 rgba(240,255,255,.75),0 0 20px rgba(78,238,255,.38)!important;
+  transform:none!important;
   z-index:2;
 }
 
@@ -269,201 +333,201 @@ body[data-mode=home] #menu[data-menu-group="locations"] .actions button[data-gro
   display:none!important;
 }
 
-/* Persona 5 Tab-Swap Directional Cyan Liquid-Glass Slash & Staggered Slide-In */
-@keyframes p5TabPop{
-  0%{transform:translateY(2px) scale(.92) skewX(-16deg) rotate(-3deg)}
-  58%{transform:translateY(-4px) scale(1.09) skewX(-10deg) rotate(-1deg)}
-  100%{transform:translateY(-2px) scale(1.04) skewX(-12deg) rotate(-1.5deg)}
+/* Directional Holographic Projection Swap Transitions */
+@keyframes dsTabPop{
+  0%{transform:scale(.95)}
+  60%{transform:scale(1.03)}
+  100%{transform:scale(1)}
 }
-@keyframes p5CardInFwd{
-  0%{opacity:0;transform:translate3d(48px,-10px,0) scale(.94) skewX(-18deg) rotate(-3.5deg)}
-  68%{opacity:1;transform:translate3d(-5px,1px,0) scale(1.015) skewX(-10deg) rotate(var(--p5-rot,-1.1deg))}
-  100%{opacity:1;transform:translate3d(0,0,0) scale(1) skewX(-11deg) rotate(var(--p5-rot,-1.1deg))}
+@keyframes dsHoloInFwd{
+  0%{opacity:0;transform:translate3d(24px,0,-12px) scale(.97);filter:brightness(1.25)}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1);filter:brightness(1)}
 }
-@keyframes p5CardInBack{
-  0%{opacity:0;transform:translate3d(-48px,10px,0) scale(.94) skewX(-4deg) rotate(2.5deg)}
-  68%{opacity:1;transform:translate3d(5px,-1px,0) scale(1.015) skewX(-12deg) rotate(var(--p5-rot,-1.1deg))}
-  100%{opacity:1;transform:translate3d(0,0,0) scale(1) skewX(-11deg) rotate(var(--p5-rot,-1.1deg))}
+@keyframes dsHoloInBack{
+  0%{opacity:0;transform:translate3d(-24px,0,-12px) scale(.97);filter:brightness(1.25)}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1);filter:brightness(1)}
 }
-@keyframes p5SlashSweep{
-  0%{opacity:.95;transform:translate3d(-115%,0,0) skewX(-26deg)}
-  100%{opacity:0;transform:translate3d(140%,0,0) skewX(-26deg)}
+@keyframes dsScanSweep{
+  0%{opacity:.8;transform:translate3d(-110%,0,0)}
+  100%{opacity:0;transform:translate3d(135%,0,0)}
 }
 .p5-group-tabs button.p5-tab-pop{
-  animation:p5TabPop .24s var(--p5-snap) both;
+  animation:dsTabPop .2s var(--p5-snap) both;
 }
 #menu .intro .actions{position:relative}
 #menu .intro .actions.p5-tab-swap::before{
   content:"";
   position:absolute;
-  inset:-6px -14px;
+  inset:-4px -10px;
   pointer-events:none;
   z-index:6;
-  background:linear-gradient(90deg,transparent 0%,rgba(56,236,255,.55) 44%,rgba(232,254,255,.88) 52%,rgba(0,152,255,.45) 60%,transparent 100%);
-  animation:p5SlashSweep .34s var(--p5-snap) forwards;
+  background:linear-gradient(90deg,transparent 0%,rgba(78,238,255,.35) 45%,rgba(232,254,255,.65) 50%,rgba(20,152,255,.3) 55%,transparent 100%);
+  animation:dsScanSweep .32s var(--p5-snap) forwards;
 }
 #menu[data-tab-dir="forward"] .intro .actions.p5-tab-swap button[data-group]{
-  animation:p5CardInFwd .29s var(--p5-snap) calc(var(--p5-idx,0) * 38ms) both;
+  animation:dsHoloInFwd .26s var(--p5-snap) calc(var(--p5-idx,0) * 32ms) both;
 }
 #menu[data-tab-dir="back"] .intro .actions.p5-tab-swap button[data-group]{
-  animation:p5CardInBack .29s var(--p5-snap) calc(var(--p5-idx,0) * 38ms) both;
+  animation:dsHoloInBack .26s var(--p5-snap) calc(var(--p5-idx,0) * 32ms) both;
 }
 
-/* Persona 5 × Liquid Glass Mode Action Bars */
+/* =========================================================================
+   DEAD SPACE LIQUID GLASS HOLOGRAPHIC COMMAND ROWS (Unified Hangar Glass)
+   ========================================================================= */
 #menu .intro .actions{
-  --unit:clamp(46px,6.3vh,64px);
-  gap:clamp(8px,1.05vh,12px);
-  padding-left:4px;
+  --unit:clamp(40px,5.25vh,54px);
+  gap:clamp(6px,.82vh,9px);
+  padding-left:0;
   min-height:clamp(132px,19vh,190px);
   align-content:start;
 }
 body[data-mode=pause] #menu .intro .actions{
-  --unit:clamp(42px,5.5vh,56px);
-  gap:clamp(6px,.85vh,10px);
+  --unit:clamp(36px,4.7vh,46px);
+  gap:clamp(5px,.68vh,8px);
   min-height:0;
 }
 #menu .actions button{
   position:relative;
-  border-radius:0!important;
+  border-radius:10px!important;
   background:
-    linear-gradient(128deg,rgba(165,248,255,.16) 0%,transparent 36%),
-    linear-gradient(148deg,rgba(6,34,68,.64) 0%,rgba(3,18,40,.72) 100%)!important;
-  backdrop-filter:blur(12px) saturate(145%);
-  -webkit-backdrop-filter:blur(12px) saturate(145%);
+    repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 4px),
+    linear-gradient(128deg,rgba(235,254,255,.28) 0%,rgba(130,242,255,.14) 55%,rgba(20,152,255,.2) 100%),
+    linear-gradient(155deg,rgba(10,50,94,.48),rgba(4,24,52,.58))!important;
+  backdrop-filter:blur(16px) saturate(165%);
+  -webkit-backdrop-filter:blur(16px) saturate(165%);
   color:var(--holo-ice)!important;
-  border:1.5px solid var(--holo-rim)!important;
-  border-left:4px solid var(--holo-cyan)!important;
+  border:1px solid var(--holo-rim-bright)!important;
   box-shadow:
-    inset 0 1px 0 rgba(210,252,255,.4),
-    inset 0 -1px 0 rgba(56,236,255,.18),
-    0 0 14px rgba(0,152,255,.16),
-    6px 5px 0 var(--holo-shadow)!important;
-  transform:skewX(-11deg) rotate(var(--p5-rot,-1.1deg));
-  transition:transform .17s var(--p5-snap),background .14s,color .12s,border-color .14s,box-shadow .17s var(--p5-snap)!important;
+    inset 0 1px 0 rgba(240,255,255,.65),
+    0 0 24px rgba(78,238,255,.26),
+    0 10px 24px var(--holo-shadow)!important;
+  transform:translate3d(0,0,0);
+  transition:transform .18s var(--p5-snap),background .16s,color .14s,border-color .16s,box-shadow .18s var(--p5-snap)!important;
   overflow:hidden!important;
-  letter-spacing:.06em;
-  font-size:clamp(14px,min(2.05vh,1.18vw),20px)!important;
+  letter-spacing:.07em;
+  font-size:clamp(13px,min(1.85vh,1.08vw),18px)!important;
 }
-#menu .actions button:nth-child(odd){--p5-rot:-1.3deg}
-#menu .actions button:nth-child(even){--p5-rot:.85deg}
-#menu .actions button:nth-child(3n){--p5-rot:-.55deg}
-#menu .actions button:before{display:none!important}
+#menu .actions button:nth-child(odd),
+#menu .actions button:nth-child(even),
+#menu .actions button:nth-child(3n){--p5-rot:0deg}
+/* Left RIG emitter indicator line inside glass card */
+#menu .actions button:before{
+  content:""!important;display:block!important;
+  position:absolute;left:5px;top:9px;bottom:9px;width:2px;border-radius:2px;
+  background:linear-gradient(180deg,transparent,var(--holo-cyan),transparent);
+  opacity:.78;pointer-events:none;transition:opacity .16s,box-shadow .16s;
+}
 #menu .actions button:after{
   content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(108deg,transparent 20%,rgba(215,254,255,.42) 50%,transparent 72%);
-  transform:translate3d(-140%,0,0) skewX(-22deg);
+  background:linear-gradient(108deg,transparent 20%,rgba(225,254,255,.38) 50%,transparent 72%);
+  transform:translate3d(-140%,0,0) skewX(-20deg);
   opacity:0;
 }
 #menu .actions button span,
 #menu .actions button small,
 #menu .actions button i,
 #menu .actions button>svg{
-  transform:skewX(8deg);
+  transform:none;
   position:relative;z-index:1;
 }
 #menu .actions button span{
   color:var(--holo-ice);
   font-weight:700;
   text-transform:uppercase;
-  text-shadow:0 0 10px rgba(56,236,255,.32),1px 2px 0 rgba(0,14,30,.78);
+  text-shadow:0 0 10px rgba(78,238,255,.4);
+  white-space:nowrap;
 }
 #menu .actions button small{
   color:var(--holo-muted)!important;
-  font-size:clamp(9.5px,min(1.18vh,.72vw),11.5px)!important;
-  letter-spacing:.08em;
+  font-size:clamp(9px,min(1.1vh,.68vw),11px)!important;
+  letter-spacing:.07em;
   text-transform:uppercase;
+  white-space:nowrap;
 }
 #menu .actions button i{
-  border-radius:0!important;
-  background:linear-gradient(145deg,rgba(56,236,255,.26),rgba(0,132,240,.5))!important;
+  border-radius:7px!important;
+  background:linear-gradient(145deg,rgba(78,238,255,.22),rgba(20,152,255,.34))!important;
   color:var(--holo-bright)!important;
-  border:1.5px solid var(--holo-bright)!important;
-  box-shadow:inset 0 1px 0 rgba(225,254,255,.55),0 0 12px rgba(56,236,255,.35),2px 2px 0 var(--holo-shadow)!important;
+  border:1px solid rgba(160,248,255,.58)!important;
+  box-shadow:inset 0 1px 0 rgba(235,254,255,.5),0 0 12px rgba(78,238,255,.24)!important;
 }
 #menu .actions button>svg{
   color:var(--holo-bright)!important;
-  filter:drop-shadow(0 0 5px rgba(56,236,255,.55));
+  filter:drop-shadow(0 0 5px rgba(78,238,255,.5));
 }
 
-/* Primary Free Flight / Resume CTA — Luminous Arc-Cyan Liquid Glass Anchor */
+/* Primary Action Row (Free Flight / Resume) — Identical Hangar Glass Opacity & Design */
 #menu .actions #start{
   background:
-    linear-gradient(128deg,rgba(220,254,255,.36) 0%,transparent 40%),
-    linear-gradient(138deg,rgba(28,214,255,.72) 0%,rgba(0,144,255,.78) 56%,rgba(2,78,180,.86) 100%)!important;
-  border:2px solid var(--holo-bright)!important;
-  border-left:6px solid var(--holo-ice)!important;
+    repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 4px),
+    linear-gradient(128deg,rgba(235,254,255,.28) 0%,rgba(130,242,255,.14) 55%,rgba(20,152,255,.2) 100%),
+    linear-gradient(155deg,rgba(10,50,94,.48),rgba(4,24,52,.58))!important;
+  border:1px solid var(--holo-rim-bright)!important;
   box-shadow:
-    inset 0 1px 0 rgba(240,255,255,.8),
-    0 0 28px rgba(56,236,255,.46),
-    7px 6px 0 var(--holo-shadow)!important;
-  --p5-rot:-1.7deg;
+    inset 0 1px 0 rgba(240,255,255,.65),
+    0 0 24px rgba(78,238,255,.26),
+    0 10px 24px var(--holo-shadow)!important;
+}
+#menu .actions #start::before{
+  opacity:1;
+  background:linear-gradient(180deg,transparent,#ffffff,transparent);
+  box-shadow:0 0 10px rgba(200,252,255,.85);
 }
 #menu .actions #start span{
   color:#ffffff!important;
-  text-shadow:0 0 14px rgba(180,252,255,.7),1px 2px 0 rgba(0,22,52,.65);
+  text-shadow:0 0 12px rgba(140,248,255,.55);
 }
-#menu .actions #start small{color:#e2f9ff!important}
+#menu .actions #start small{color:#dff7ff!important}
 #menu .actions #start i{
-  background:rgba(3,24,52,.78)!important;
+  background:linear-gradient(145deg,rgba(78,238,255,.28),rgba(20,152,255,.42))!important;
   color:var(--holo-bright)!important;
-  border-color:var(--holo-ice)!important;
+  border-color:var(--holo-rim-bright)!important;
 }
 
-/* Persona 5 Explosive Hover & Focus Pop + Liquid Glass Sheen Sweep */
-#menu .actions button:is(:hover,:focus-visible){
-  background:
-    linear-gradient(128deg,rgba(215,254,255,.28) 0%,transparent 42%),
-    linear-gradient(138deg,rgba(36,216,255,.68) 0%,rgba(0,140,248,.76) 58%,rgba(2,76,174,.84) 100%)!important;
-  color:#fff!important;
-  border-color:var(--holo-ice)!important;
-  box-shadow:
-    inset 0 1px 0 rgba(235,255,255,.78),
-    0 0 28px rgba(56,236,255,.52),
-    9px 7px 0 var(--holo-shadow)!important;
-  transform:translateX(14px) scale(1.032) skewX(-11deg) rotate(-1.75deg)!important;
-  z-index:4;
-}
-#menu .actions button:is(:hover,:focus-visible)::after{
-  animation:holoGlassSheen .55s var(--p5-snap) forwards;
-}
-#menu .actions button:is(:hover,:focus-visible) small{color:#eafcff!important}
-#menu .actions button:is(:hover,:focus-visible) i{
-  background:var(--holo-ice)!important;
-  color:#022244!important;
-  border-color:#fff!important;
-  box-shadow:0 0 16px rgba(180,252,255,.85)!important;
-}
+/* Holographic RIG Projection Hover / Focus Pop (Uniform with Hangar Button) */
+#menu .actions button:is(:hover,:focus-visible),
 #menu .actions #start:is(:hover,:focus-visible){
-  background:
-    linear-gradient(128deg,rgba(255,255,255,.94) 0%,rgba(195,250,255,.9) 55%,rgba(128,238,255,.88) 100%)!important;
-  color:#032242!important;
+  background:linear-gradient(138deg,rgba(78,238,255,.52),rgba(20,152,255,.62))!important;
+  color:#fff!important;
   border-color:#ffffff!important;
   box-shadow:
-    inset 0 1px 0 #fff,
-    0 0 36px rgba(92,240,255,.75),
-    8px 6px 0 rgba(0,144,255,.78),
-    12px 10px 0 var(--holo-shadow)!important;
+    inset 0 1px 0 rgba(245,255,255,.85),
+    0 0 32px rgba(78,238,255,.52),
+    0 12px 26px var(--holo-shadow)!important;
+  transform:translate3d(6px,0,12px)!important;
+  z-index:4;
 }
+#menu .actions button:is(:hover,:focus-visible)::before{
+  opacity:1;
+  box-shadow:0 0 10px var(--holo-bright);
+}
+#menu .actions button:is(:hover,:focus-visible)::after{
+  animation:holoGlassSheen .52s var(--p5-snap) forwards;
+}
+#menu .actions button:is(:hover,:focus-visible) span,
 #menu .actions #start:is(:hover,:focus-visible) span{
-  color:#021c3a!important;
-  text-shadow:none!important;
+  color:#ffffff!important;
+  text-shadow:0 0 12px rgba(210,252,255,.7)!important;
 }
-#menu .actions #start:is(:hover,:focus-visible) small{color:#0c446c!important}
+#menu .actions button:is(:hover,:focus-visible) small,
+#menu .actions #start:is(:hover,:focus-visible) small{color:#effcff!important}
+#menu .actions button:is(:hover,:focus-visible) i,
 #menu .actions #start:is(:hover,:focus-visible) i{
-  background:linear-gradient(145deg,#0098ff,#0066cc)!important;
-  color:#fff!important;
-  border-color:#032242!important;
+  background:rgba(235,254,255,.92)!important;
+  color:#03264d!important;
+  border-color:#fff!important;
+  box-shadow:0 0 16px rgba(180,252,255,.78)!important;
 }
-#menu .actions #start:is(:hover,:focus-visible)>svg{color:#007ce0!important;filter:none}
+#menu .actions #start:is(:hover,:focus-visible)>svg{color:#ffffff!important;filter:drop-shadow(0 0 5px rgba(210,252,255,.75))}
 #menu .actions button:active{
-  transform:translateX(8px) translateY(2px) scale(.985) skewX(-11deg)!important;
+  transform:translate3d(4px,1px,6px) scale(.988)!important;
 }
 
-/* Standalone Hangar Option — Frosted Ice-Cyan Liquid Glass Strip */
+/* Standalone Hangar Projection Strip — Translucent Frosted Ice-Blue Glass */
 #menu .intro #hangarSwitch{
-  margin-top:clamp(18px,2.8vh,30px);
-  padding-top:clamp(14px,2vh,20px);
-  border-top:1px solid rgba(92,240,255,.32);
+  margin-top:clamp(10px,1.5vh,18px);
+  padding-top:clamp(10px,1.4vh,15px);
+  border-top:1px solid rgba(120,240,255,.26);
   position:relative;
 }
 body.overview #menu .intro #hangarSwitch{
@@ -472,71 +536,76 @@ body.overview #menu .intro #hangarSwitch{
   border-top:0;
 }
 #menu #hangarSwitch #gallery{
-  height:clamp(46px,6.1vh,62px);
-  font-size:clamp(15px,1.95vh,22px)!important;
+  height:clamp(42px,5.4vh,54px);
+  font-size:clamp(14px,1.8vh,19px)!important;
   font-weight:800;
-  letter-spacing:.12em;
+  letter-spacing:.13em;
 }
 #menu #gallery .button-surface{
-  border-radius:0!important;
+  border-radius:10px!important;
   background:
-    linear-gradient(128deg,rgba(255,255,255,.88) 0%,rgba(192,248,255,.84) 60%,rgba(128,236,255,.8) 100%)!important;
-  border:2px solid #ffffff!important;
-  box-shadow:inset 0 1px 0 #fff,0 0 24px rgba(56,236,255,.45),6px 5px 0 rgba(0,136,245,.68),10px 9px 0 var(--holo-shadow)!important;
-  transform:skewX(-10deg) rotate(.7deg);
-  transition:transform .16s var(--p5-snap),background .14s,box-shadow .16s var(--p5-snap)!important;
+    repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 4px),
+    linear-gradient(128deg,rgba(235,254,255,.28) 0%,rgba(130,242,255,.14) 55%,rgba(20,152,255,.2) 100%),
+    linear-gradient(155deg,rgba(10,50,94,.48),rgba(4,24,52,.58))!important;
+  backdrop-filter:blur(16px) saturate(165%);
+  -webkit-backdrop-filter:blur(16px) saturate(165%);
+  border:1px solid var(--holo-rim-bright)!important;
+  box-shadow:inset 0 1px 0 rgba(240,255,255,.65),0 0 24px rgba(78,238,255,.26),0 10px 24px var(--holo-shadow)!important;
+  transform:none;
+  transition:transform .18s var(--p5-snap),background .16s,box-shadow .18s var(--p5-snap)!important;
 }
 #menu #hangarSwitch[data-active="true"] #gallery .button-surface{
-  background:linear-gradient(145deg,rgba(6,38,76,.82),rgba(3,18,40,.88))!important;
-  border:2px solid var(--holo-bright)!important;
-  box-shadow:inset 0 1px 0 rgba(205,250,255,.55),0 0 26px rgba(56,236,255,.48),6px 5px 0 rgba(0,136,245,.62),10px 9px 0 var(--holo-shadow)!important;
+  background:linear-gradient(145deg,rgba(10,50,94,.68),rgba(4,24,52,.74))!important;
+  border:1px solid var(--holo-rim-bright)!important;
+  box-shadow:inset 0 1px 0 rgba(220,252,255,.62),0 0 28px rgba(78,238,255,.42),0 10px 26px var(--holo-shadow)!important;
 }
 #menu #hangarSwitch[data-active="true"] #gallery .button-label,
 #menu #hangarSwitch[data-active="true"] #gallery .button-icon{
   color:var(--holo-ice)!important;
 }
-#menu #gallery .button-icon{color:#0082ec!important;transform:skewX(8deg)}
-#menu #gallery .button-label{color:#031e3d!important;font-weight:800;transform:skewX(8deg)}
+#menu #gallery .button-icon{color:var(--holo-bright)!important;transform:none}
+#menu #gallery .button-label{color:var(--holo-ice)!important;font-weight:800;transform:none;text-shadow:0 0 10px rgba(78,238,255,.4)}
 #menu #gallery kbd{
-  border-radius:0!important;
-  background:#042446!important;
-  border:1.5px solid var(--holo-cyan)!important;
+  border-radius:6px!important;
+  background:rgba(4,28,58,.68)!important;
+  border:1px solid var(--holo-rim)!important;
   color:var(--holo-bright)!important;
-  box-shadow:0 0 8px rgba(56,236,255,.35),2px 2px 0 rgba(0,12,28,.75)!important;
+  box-shadow:0 0 10px rgba(78,238,255,.22)!important;
   font-weight:800;
-  transform:skewX(8deg);
+  transform:none;
 }
 #menu #gallery:is(:hover,:focus-visible) .button-surface{
-  background:linear-gradient(138deg,rgba(48,224,255,.84),rgba(0,136,245,.88))!important;
+  background:linear-gradient(138deg,rgba(78,238,255,.52),rgba(20,152,255,.62))!important;
   border-color:#fff!important;
-  box-shadow:inset 0 1px 0 rgba(235,254,255,.85),0 0 32px rgba(56,236,255,.68),8px 6px 0 var(--holo-shadow)!important;
-  transform:translateX(12px) skewX(-10deg) rotate(-1.2deg)!important;
+  box-shadow:inset 0 1px 0 rgba(245,255,255,.85),0 0 32px rgba(78,238,255,.52),0 12px 26px var(--holo-shadow)!important;
+  transform:translate3d(6px,0,12px)!important;
 }
 #menu #gallery:is(:hover,:focus-visible) .button-icon,
 #menu #gallery:is(:hover,:focus-visible) .button-label{color:#fff!important}
-#menu #gallery:is(:hover,:focus-visible) kbd{background:#fff!important;color:#022040!important;border-color:#022040!important}
+#menu #gallery:is(:hover,:focus-visible) kbd{background:#fff!important;color:#022040!important;border-color:#fff!important}
 
-/* Top-Right Tools & Bottom Footer — Holographic Liquid Glass Strips */
+/* Bottom Footer & Header — Matching Hangar Translucent Liquid-Glass Buttons */
 #menu .tools button,
 #menu .inspectTools button,
 #menu #help,
 #menu #full .button-surface{
-  border-radius:0!important;
+  border-radius:10px!important;
   background:
-    linear-gradient(135deg,rgba(155,248,255,.14),transparent 45%),
-    var(--holo-glass-strong)!important;
-  backdrop-filter:blur(12px) saturate(145%);
-  -webkit-backdrop-filter:blur(12px) saturate(145%);
-  border:1.5px solid var(--holo-rim)!important;
+    repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 4px),
+    linear-gradient(128deg,rgba(235,254,255,.28) 0%,rgba(130,242,255,.14) 55%,rgba(20,152,255,.2) 100%),
+    linear-gradient(155deg,rgba(10,50,94,.48),rgba(4,24,52,.58))!important;
+  backdrop-filter:blur(16px) saturate(165%);
+  -webkit-backdrop-filter:blur(16px) saturate(165%);
+  border:1px solid var(--holo-rim-bright)!important;
   color:var(--holo-ice)!important;
-  box-shadow:inset 0 1px 0 rgba(205,252,255,.42),0 0 14px rgba(0,155,255,.2),4px 4px 0 var(--holo-shadow)!important;
-  transform:skewX(-10deg);
-  transition:transform .15s var(--p5-snap),background .14s,color .12s,border-color .14s,box-shadow .15s!important;
+  box-shadow:inset 0 1px 0 rgba(240,255,255,.65),0 0 24px rgba(78,238,255,.24),0 10px 24px var(--holo-shadow)!important;
+  transform:none;
+  transition:transform .16s var(--p5-snap),background .14s,color .12s,border-color .14s,box-shadow .16s!important;
 }
 #menu .tools button>*,
 #menu .inspectTools button>*,
 #menu #help>*,
-#menu #full .button-surface>*{transform:skewX(8deg)}
+#menu #full .button-surface>*{transform:none}
 #menu .tools button svg,
 #menu .inspectTools button svg,
 #menu #help svg{color:var(--holo-bright)!important}
@@ -544,26 +613,34 @@ body.overview #menu .intro #hangarSwitch{
 #menu .inspectTools button:is(:hover,:focus-visible),
 #menu #help:is(:hover,:focus-visible),
 #menu #full:is(:hover,:focus-visible) .button-surface{
-  background:linear-gradient(138deg,rgba(56,236,255,.72),rgba(0,132,240,.8))!important;
-  border-color:#fff!important;
+  background:linear-gradient(138deg,rgba(78,238,255,.52),rgba(20,152,255,.62))!important;
+  border-color:#ffffff!important;
   color:#fff!important;
-  box-shadow:inset 0 1px 0 rgba(240,255,255,.75),0 0 22px rgba(56,236,255,.5),6px 5px 0 var(--holo-shadow)!important;
-  transform:translateY(-2px) skewX(-10deg)!important;
+  box-shadow:inset 0 1px 0 rgba(245,255,255,.85),0 0 32px rgba(78,238,255,.52),0 12px 26px var(--holo-shadow)!important;
+  transform:translateY(-2px)!important;
 }
-#menu #help{border-left:5px solid var(--holo-cyan)!important}
+#menu #help{
+  padding:0 14px!important;
+  height:var(--edge);
+}
 #menu #help kbd{
-  border-radius:0!important;
-  background:rgba(56,236,255,.22)!important;
-  border:1.5px solid var(--holo-bright)!important;
-  color:var(--holo-ice)!important;
-  box-shadow:0 0 8px rgba(56,236,255,.32),2px 2px 0 var(--holo-shadow)!important;
+  border-radius:6px!important;
+  background:rgba(4,28,58,.68)!important;
+  border:1px solid var(--holo-rim)!important;
+  color:var(--holo-bright)!important;
+  box-shadow:0 0 10px rgba(78,238,255,.22)!important;
   font-weight:800;
 }
 #menu #help:is(:hover,:focus-visible) kbd{
-  background:#042446!important;
-  color:#fff!important;
+  background:#ffffff!important;
+  color:#022040!important;
+  border-color:#ffffff!important;
 }
-#menu #forgeBtn{border-left:4px solid var(--holo-cyan)!important}
+#menu .inspectTools button{
+  padding:0 14px;
+  gap:8px;
+  height:var(--edge);
+}
 
 /* Hangar Suit Picker — Holographic Blue Liquid Glass */
 body[data-mode=home]:not(.overview) #menu .picker{
@@ -571,129 +648,276 @@ body[data-mode=home]:not(.overview) #menu .picker{
 }
 #menu .picker #suitLabel{
   display:inline-block;
-  padding:2px 12px;
-  background:linear-gradient(135deg,rgba(56,236,255,.8),rgba(0,136,245,.88));
-  color:#021c38!important;
+  padding:3px 12px;
+  border-radius:6px;
+  background:linear-gradient(135deg,rgba(78,238,255,.32),rgba(20,152,255,.45));
+  border:1px solid var(--holo-rim-bright);
+  color:#effcff!important;
   font-weight:800;
   letter-spacing:.18em;
-  box-shadow:0 0 14px rgba(56,236,255,.48),3px 2px 0 var(--holo-shadow);
+  box-shadow:inset 0 1px 0 rgba(240,255,255,.65),0 0 16px rgba(78,238,255,.38);
 }
 #menu .picker #suitLabel:before,#menu .picker #suitLabel:after{display:none!important}
 #menu .picker strong{
   color:var(--holo-ice);
-  text-shadow:0 0 16px rgba(56,236,255,.55),3px 3px 0 rgba(0,122,220,.75),5px 5px 0 var(--holo-shadow);
+  text-shadow:0 0 18px rgba(78,238,255,.55),0 4px 12px var(--holo-shadow);
   letter-spacing:.06em;
   margin:.55vh 0 .35vh;
 }
 #menu .picker #spec{
-  color:var(--holo-amber);
+  color:var(--holo-bright);
   font-weight:700;
   letter-spacing:.18em;
 }
 body.overview #menu .picker{
-  padding:10px 22px;
+  padding:12px 24px;
+  border-radius:14px;
   background:
-    linear-gradient(135deg,rgba(155,248,255,.16),transparent 42%),
+    repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 4px),
+    linear-gradient(135deg,rgba(195,252,255,.16),transparent 42%),
     var(--holo-glass-strong);
-  backdrop-filter:blur(14px) saturate(150%);
-  -webkit-backdrop-filter:blur(14px) saturate(150%);
-  border:1.5px solid var(--holo-rim);
-  box-shadow:inset 0 1px 0 rgba(210,252,255,.45),0 0 28px rgba(0,165,255,.32),6px 5px 0 var(--holo-shadow);
-  transform:translateX(-50%) skewX(-8deg);
+  backdrop-filter:blur(16px) saturate(160%);
+  -webkit-backdrop-filter:blur(16px) saturate(160%);
+  border:1px solid var(--holo-rim);
+  box-shadow:inset 0 1px 0 rgba(235,254,255,.52),0 0 30px rgba(32,188,255,.28),0 12px 30px var(--holo-shadow);
+  transform:translateX(-50%);
   filter:none!important;
 }
 body.overview #menu .picker button{
-  border-radius:0!important;
-  background:linear-gradient(138deg,rgba(56,236,255,.68),rgba(0,132,240,.78))!important;
-  border:1.5px solid var(--holo-bright)!important;
+  border-radius:9px!important;
+  background:
+    repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 4px),
+    linear-gradient(128deg,rgba(235,254,255,.28) 0%,rgba(130,242,255,.14) 55%,rgba(20,152,255,.2) 100%),
+    linear-gradient(155deg,rgba(10,50,94,.48),rgba(4,24,52,.58))!important;
+  border:1px solid var(--holo-rim-bright)!important;
   color:#fff!important;
-  box-shadow:0 0 14px rgba(56,236,255,.35),3px 3px 0 var(--holo-shadow)!important;
+  box-shadow:inset 0 1px 0 rgba(240,255,255,.65),0 0 24px rgba(78,238,255,.26),0 10px 24px var(--holo-shadow)!important;
 }
 body.overview #menu .picker button:hover{
-  background:var(--holo-ice)!important;
-  color:#022040!important;
+  background:linear-gradient(138deg,rgba(78,238,255,.52),rgba(20,152,255,.62))!important;
+  border-color:#ffffff!important;
+  color:#ffffff!important;
 }
 body.overview #menu #equipArmor{
-  border-radius:0!important;
-  background:linear-gradient(138deg,rgba(56,236,255,.84),rgba(0,144,255,.9))!important;
-  color:#021c38!important;
-  border:2px solid #fff!important;
-  box-shadow:inset 0 1px 0 #fff,0 0 26px rgba(56,236,255,.6),6px 5px 0 var(--holo-shadow)!important;
-  transform:skewX(-10deg);
+  border-radius:10px!important;
+  background:
+    repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 4px),
+    linear-gradient(128deg,rgba(235,254,255,.28) 0%,rgba(130,242,255,.14) 55%,rgba(20,152,255,.2) 100%),
+    linear-gradient(155deg,rgba(10,50,94,.48),rgba(4,24,52,.58))!important;
+  color:var(--holo-ice)!important;
+  border:1px solid var(--holo-rim-bright)!important;
+  box-shadow:inset 0 1px 0 rgba(240,255,255,.65),0 0 24px rgba(78,238,255,.26),0 10px 24px var(--holo-shadow)!important;
+  transform:none;
+}
+body.overview #menu #equipArmor:is(:hover,:focus-visible){
+  background:linear-gradient(138deg,rgba(78,238,255,.52),rgba(20,152,255,.62))!important;
+  border-color:#ffffff!important;color:#ffffff!important;
+  box-shadow:inset 0 1px 0 rgba(245,255,255,.85),0 0 32px rgba(78,238,255,.52),0 12px 26px var(--holo-shadow)!important;
 }
 body.overview #menu #equipArmor kbd{
-  border-radius:0!important;
-  background:#042244!important;
+  border-radius:6px!important;
+  background:rgba(4,28,58,.68)!important;
   color:var(--holo-bright)!important;
-  border:1.5px solid var(--holo-bright)!important;
+  border:1px solid var(--holo-rim)!important;
 }
 .foot{bottom:2.8vh}
+
+/* Inspect Suit RIG Telemetry Readout */
+body.inspecting[data-mode=home] .intro:has(#boostStat:not(:empty)) h1{
+  width:var(--nav);
+  margin-bottom:1.3vh;
+  padding:10px 16px 11px;
+}
+body.inspecting[data-mode=home] .stats:has(#boostStat:not(:empty)){
+  margin:0 0 1.4vh;
+}
+body.inspecting[data-mode=home] .stats{
+  padding:8px 14px;
+  border-radius:10px;
+  background:
+    repeating-linear-gradient(0deg,rgba(145,248,255,.035) 0 1px,transparent 1px 4px),
+    var(--holo-glass);
+  backdrop-filter:blur(14px) saturate(155%);
+  -webkit-backdrop-filter:blur(14px) saturate(155%);
+  border:1px solid var(--holo-rim-soft);
+  box-shadow:inset 0 1px 0 rgba(220,252,255,.35),0 8px 20px var(--holo-shadow);
+}
+body.inspecting[data-mode=home] .stats>div{border-top-color:rgba(120,240,255,.22)}
+body.inspecting[data-mode=home] .stats>div:has(+ [hidden]),
+body.inspecting[data-mode=home] .stats>div:last-child{border-bottom-color:rgba(120,240,255,.22)}
+body.inspecting[data-mode=home] .stats dt{color:var(--holo-muted)}
+body.inspecting[data-mode=home] .stats dd{color:var(--holo-cyan)}
 
 /* Cohesive Liquid-Glass Dialogs: Statistics, Guide, KO, Suit Forge, Invasion Loader */
 #statistics[open],#guide[open],#suitForge[open],#settings32[open]{
   animation:holoDialogIn .28s var(--p5-snap) both;
 }
 #statistics::backdrop,#guide::backdrop,#suitForge::backdrop{
-  background:rgba(1,12,28,.72)!important;
-  backdrop-filter:blur(10px) saturate(135%);
-  -webkit-backdrop-filter:blur(10px) saturate(135%);
+  background:rgba(2,14,32,.68)!important;
+  backdrop-filter:blur(12px) saturate(140%);
+  -webkit-backdrop-filter:blur(12px) saturate(140%);
 }
 #statistics,#guide{
   background:
-    linear-gradient(135deg,rgba(150,248,255,.12),transparent 38%),
-    linear-gradient(155deg,rgba(7,38,74,.84),rgba(3,16,36,.9))!important;
-  border:1.5px solid var(--holo-rim)!important;
-  border-left:6px solid var(--holo-cyan)!important;
-  border-radius:2px!important;
+    linear-gradient(135deg,rgba(180,250,255,.14),transparent 42%),
+    linear-gradient(155deg,rgba(8,44,86,.78),rgba(4,20,44,.88))!important;
+  border:1px solid var(--holo-rim)!important;
+  border-radius:12px!important;
   color:var(--holo-ice)!important;
-  box-shadow:inset 0 1px 0 rgba(210,252,255,.45),0 0 42px rgba(0,160,255,.28),10px 10px 0 var(--holo-shadow)!important;
+  box-shadow:inset 0 1px 0 rgba(225,254,255,.48),0 0 42px rgba(20,160,255,.28),0 18px 48px rgba(0,12,32,.65)!important;
 }
 #statistics h2,#guide h2,#statsTitle{
   font-family:var(--font-display)!important;
   color:var(--holo-ice)!important;
-  text-shadow:0 0 16px rgba(56,236,255,.55)!important;
+  text-shadow:0 0 16px rgba(78,238,255,.55)!important;
 }
 #ko>div{
+  border-radius:14px!important;
   background:
-    linear-gradient(135deg,rgba(150,248,255,.16),transparent 40%),
-    linear-gradient(148deg,rgba(7,38,74,.84),rgba(3,16,36,.9))!important;
-  border:2px solid var(--holo-bright)!important;
-  border-left:7px solid var(--holo-cyan)!important;
-  box-shadow:inset 0 1px 0 rgba(220,254,255,.5),0 0 44px rgba(0,170,255,.4),10px 10px 0 var(--holo-shadow)!important;
-  transform:skewX(-4deg);
+    linear-gradient(135deg,rgba(180,250,255,.18),transparent 42%),
+    linear-gradient(148deg,rgba(8,44,86,.82),rgba(4,20,44,.9))!important;
+  border:1px solid var(--holo-rim-bright)!important;
+  box-shadow:inset 0 1px 0 rgba(235,254,255,.55),0 0 44px rgba(20,170,255,.38),0 18px 48px rgba(0,12,32,.65)!important;
+  transform:none;
 }
 #ko h2{
   font-family:var(--font-display)!important;
   color:var(--holo-ice)!important;
-  text-shadow:0 0 18px rgba(56,236,255,.7);
+  text-shadow:0 0 18px rgba(78,238,255,.7);
 }
 #ko button{
-  border-radius:0!important;
-  background:linear-gradient(138deg,rgba(56,236,255,.78),rgba(0,136,245,.86))!important;
-  border:1.5px solid #fff!important;
+  border-radius:9px!important;
+  background:linear-gradient(138deg,rgba(110,244,255,.72),rgba(20,152,255,.84))!important;
+  border:1px solid #fff!important;
   color:#021c38!important;
   font-weight:800!important;
   letter-spacing:.08em!important;
-  box-shadow:0 0 20px rgba(56,236,255,.4),4px 4px 0 var(--holo-shadow)!important;
+  box-shadow:inset 0 1px 0 #fff,0 0 22px rgba(78,238,255,.4)!important;
 }
 
 @media(max-height:680px){
-  #menu .intro .actions{--unit:clamp(38px,5.6vh,50px);gap:6px}
-  #menu .intro h1{margin-bottom:1.5vh}
+  #menu .intro .actions{--unit:clamp(38px,5.4vh,48px);gap:6px;min-height:0}
+  #menu .intro h1{margin-bottom:1.1vh;padding:10px 16px 11px}
+  #menu .intro #hangarSwitch{margin-top:10px;padding-top:10px}
 }
-@media(max-aspect-ratio:4/5){
-  .p5-slash-red,.p5-slash-white,.p5-slash-ink,.p5-halftone{display:none}
-  #menu .intro{animation:none!important}
-  #menu .intro .actions{--unit:5.4vh;gap:.6vh}
+@media(max-aspect-ratio:86/100){
+  .p5-slash-red,.p5-slash-white,.p5-slash-ink,.p5-halftone,.ds-emitter-beam,.ds-corner-grid{display:none}
+  body:not(.overview):not([data-mode=pause]):not(.touch33) #menu .intro{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:flex-start;
+    inset:calc(3vh + var(--edge) + 12px) var(--pad) calc(var(--edge) + 26px);
+    width:auto;
+    height:auto;
+    transform:none!important;
+    animation:none!important;
+    pointer-events:none;
+  }
+  body[data-mode=pause]:not(.touch33) #menu .intro{
+    inset:50% auto auto 50%;
+    width:var(--nav);
+    height:auto;
+    transform:translate(-50%,-50%)!important;
+    animation:none!important;
+  }
+  body[data-mode=pause]:not(.touch33) #menu .intro .actions{
+    position:static;
+    transform:none;
+    width:100%;
+    --unit:clamp(38px,5.1vh,46px);
+    gap:6px;
+  }
+  body[data-mode=home]:not(.overview):not(.touch33) #menu .intro h1{
+    align-self:flex-start;
+    width:min(44vw,190px);
+    padding:9px 14px 10px;
+    margin:0;
+    pointer-events:auto;
+  }
+  body[data-mode=home]:not(.overview):not(.touch33) .p5-group-tabs{
+    width:100%;
+    max-width:410px;
+    margin:auto 0 8px;
+    position:static;
+    z-index:3;
+    pointer-events:auto;
+  }
+  body[data-mode=home]:not(.overview):not(.touch33) #menu .intro .actions{
+    position:static;
+    left:auto;
+    bottom:auto;
+    transform:none;
+    width:100%;
+    max-width:410px;
+    --unit:clamp(42px,5.2vh,50px);
+    gap:6px;
+    min-height:0;
+    pointer-events:auto;
+  }
+  body[data-mode=home]:not(.overview):not(.touch33) #menu .intro #hangarSwitch{
+    position:static;
+    left:auto;
+    bottom:auto;
+    transform:none;
+    width:100%;
+    max-width:410px;
+    margin-top:8px;
+    padding-top:0;
+    border-top:0;
+    pointer-events:auto;
+  }
+  body[data-mode=home]:not(.overview):not(.touch33) #menu #hangarSwitch #gallery{
+    height:clamp(42px,5.2vh,50px);
+  }
+}
+@media(max-width:480px){
+  #menu .foot{gap:8px;bottom:14px}
+  #menu #help{
+    white-space:nowrap;
+    padding:0 10px!important;
+    gap:6px;
+    font-size:10px;
+    letter-spacing:.05em;
+  }
+  #menu .inspectTools{gap:6px}
 }
 @media(prefers-reduced-motion:reduce){
-  .p5-stage,#menu .intro,body[data-mode=pause] #menu .intro h2.paused,#menu .intro h1::after,
+  .p5-stage,#menu .intro,body[data-mode=pause] #menu .intro,body[data-mode=pause] #menu .intro h2.paused,#menu .intro h1::after,
   #menu .actions button:is(:hover,:focus-visible)::after,.p5-slash-ink,
   #statistics[open],#guide[open],#suitForge[open],#settings32[open]{animation:none!important}
-  #menu .actions button:is(:hover,:focus-visible){transform:skewX(-11deg) rotate(var(--p5-rot,-1.1deg))!important}
+  #menu .actions button:is(:hover,:focus-visible){transform:none!important}
   .p5-group-tabs button.p5-tab-pop,
   #menu .intro .actions.p5-tab-swap::before,
   #menu .intro .actions.p5-tab-swap button[data-group]{animation:none!important}
+}
+
+/* Harmonized Liquid Glass Holo Blue M51 Skin Bar */
+#menu #m51SkinBar:not([hidden]){
+  border-radius:10px!important;
+  background:
+    repeating-linear-gradient(0deg,rgba(145,248,255,.035) 0 1px,transparent 1px 4px),
+    linear-gradient(135deg,rgba(195,252,255,.16),transparent 42%),
+    var(--holo-glass-strong)!important;
+  backdrop-filter:blur(16px) saturate(160%);
+  -webkit-backdrop-filter:blur(16px) saturate(160%);
+  border:1px solid var(--holo-rim)!important;
+  box-shadow:inset 0 1px 0 rgba(235,254,255,.5),0 0 26px rgba(32,188,255,.26),0 10px 26px var(--holo-shadow)!important;
+}
+#menu #m51SkinBar button{
+  border-radius:7px!important;
+  background:rgba(8,38,74,.52)!important;
+  border:1px solid var(--holo-rim-soft)!important;
+  color:var(--holo-ice)!important;
+}
+#menu #m51SkinBar button:hover{
+  background:rgba(78,238,255,.2)!important;
+  border-color:var(--holo-rim-bright)!important;
+}
+#menu #m51SkinBar button[aria-pressed=true]{
+  background:linear-gradient(138deg,rgba(78,238,255,.48),rgba(20,152,255,.6))!important;
+  border-color:var(--holo-rim-bright)!important;
+  box-shadow:inset 0 1px 0 rgba(240,255,255,.7),0 0 16px rgba(78,238,255,.38)!important;
 }
 
 /* Compact Settings modal spacing so Benchmark & Profile Transfer are cleanly visible */
@@ -768,75 +992,76 @@ body.overview #menu #equipArmor kbd{
 
 /* Suit Forge — Holographic Blue Liquid Glass Circuit Matrix & Loadouts */
 #suitForge{
-  border-radius:2px!important;
-  border:1.5px solid var(--holo-rim)!important;
-  border-top:5px solid var(--holo-cyan)!important;
+  border-radius:14px!important;
+  border:1px solid var(--holo-rim)!important;
+  border-top:2px solid var(--holo-cyan)!important;
   background:
-    linear-gradient(135deg,rgba(140,248,255,.12),transparent 38%),
-    linear-gradient(155deg,rgba(6,34,68,.88),rgba(3,16,36,.92))!important;
-  backdrop-filter:blur(14px) saturate(145%);
-  -webkit-backdrop-filter:blur(14px) saturate(145%);
-  box-shadow:inset 0 1px 0 rgba(215,252,255,.45),0 0 42px rgba(0,165,255,.32),10px 10px 0 var(--holo-shadow)!important;
+    linear-gradient(135deg,rgba(180,250,255,.14),transparent 40%),
+    linear-gradient(155deg,rgba(8,44,86,.82),rgba(4,20,44,.9))!important;
+  backdrop-filter:blur(18px) saturate(160%);
+  -webkit-backdrop-filter:blur(18px) saturate(160%);
+  box-shadow:inset 0 1px 0 rgba(235,254,255,.52),0 0 42px rgba(20,165,255,.32),0 18px 48px var(--holo-shadow)!important;
   font-family:var(--font-ui)!important;
 }
 .forge-top h2{
   font-family:var(--font-display)!important;
   color:var(--holo-ice)!important;
-  text-shadow:0 0 16px rgba(56,236,255,.65);
+  text-shadow:0 0 16px rgba(78,238,255,.65);
 }
 .forge-loadouts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .forge-slot-btn{
-  padding:6px 12px;border-radius:0;border:1.5px solid rgba(92,240,255,.4);
-  background:rgba(6,30,58,.72);color:var(--holo-ice);font-size:11px;font-weight:700;cursor:pointer;
-  transform:skewX(-8deg);letter-spacing:.06em;
+  padding:6px 12px;border-radius:7px;border:1px solid var(--holo-rim);
+  background:rgba(8,38,74,.58);color:var(--holo-ice);font-size:11px;font-weight:700;cursor:pointer;
+  transform:none;letter-spacing:.06em;
 }
 .forge-slot-btn.active{
-  border-color:var(--holo-bright);
-  background:linear-gradient(138deg,rgba(56,236,255,.72),rgba(0,136,245,.8));
-  color:#021c38;box-shadow:0 0 16px rgba(56,236,255,.45),3px 3px 0 var(--holo-shadow);
+  border-color:var(--holo-rim-bright);
+  background:linear-gradient(138deg,rgba(92,240,255,.78),rgba(20,152,255,.84));
+  color:#021c38;box-shadow:inset 0 1px 0 #fff,0 0 18px rgba(78,238,255,.45);
 }
 .forge-grid-wrap{position:relative}
 .forge-conduits{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
-.forge-conduits line{stroke:#38ecff;stroke-width:2.5;stroke-dasharray:8 6;animation:conduitFlow 1.2s linear infinite}
+.forge-conduits line{stroke:#4eeeff;stroke-width:2.5;stroke-dasharray:8 6;animation:conduitFlow 1.2s linear infinite}
 .forge-conduits line.overclock{stroke:#ffd26a}
 @keyframes conduitFlow{to{stroke-dashoffset:-28}}
 
 /* Settings Benchmark & Profile Transfer Row */
 .s-util-row{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
 .s-util-row button{
-  flex:1;min-width:130px;padding:8px 10px;border-radius:2px;
-  border:1px solid var(--holo-rim);background:rgba(56,236,255,.12);
+  flex:1;min-width:130px;padding:8px 10px;border-radius:8px;
+  border:1px solid var(--holo-rim);background:rgba(78,238,255,.14);
   color:var(--holo-ice);font-size:12px;font-weight:700;cursor:pointer;
   letter-spacing:.05em;
 }
 .s-util-row button:hover{
-  background:rgba(56,236,255,.28);border-color:var(--holo-bright);
-  box-shadow:0 0 14px rgba(56,236,255,.32);
+  background:rgba(78,238,255,.28);border-color:var(--holo-bright);
+  box-shadow:0 0 14px rgba(78,238,255,.32);
 }
 
 /* Invasion Mode Loading Indicator (Holographic Blue Liquid Glass) */
 #invasionLoader{
   position:fixed;inset:0;z-index:90;
   display:grid;place-items:center;
-  background:rgba(2,14,32,.78);
-  backdrop-filter:blur(10px) saturate(140%);
-  -webkit-backdrop-filter:blur(10px) saturate(140%);
+  background:rgba(2,14,32,.76);
+  backdrop-filter:blur(14px) saturate(150%);
+  -webkit-backdrop-filter:blur(14px) saturate(150%);
   pointer-events:auto;
 }
 #invasionLoader[hidden]{display:none!important}
 .inv-load-card{
   display:flex;align-items:center;gap:20px;
   padding:22px 30px;
+  border-radius:14px;
   background:
-    linear-gradient(135deg,rgba(155,248,255,.16),transparent 42%),
+    repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 4px),
+    linear-gradient(135deg,rgba(195,252,255,.18),transparent 42%),
     var(--holo-glass-strong);
-  border:2px solid var(--holo-bright);
-  border-left:8px solid var(--holo-cyan);
-  box-shadow:inset 0 1px 0 rgba(220,254,255,.55),0 0 36px rgba(56,236,255,.42),9px 8px 0 rgba(0,128,235,.58),14px 13px 0 var(--holo-shadow);
-  transform:skewX(-10deg) rotate(-1deg);
+  border:1px solid var(--holo-rim-bright);
+  box-shadow:inset 0 1px 0 rgba(235,254,255,.6),0 0 38px rgba(78,238,255,.42),0 16px 40px var(--holo-shadow);
+  transform:none;
   font-family:var(--font-ui);
 }
-.inv-load-card>*{transform:skewX(8deg)}
+.inv-load-card>*{transform:none}
 .inv-spinner{
   position:relative;width:46px;height:46px;flex-shrink:0;
   border:3.5px solid rgba(92,240,255,.2);
@@ -866,4 +1091,101 @@ body.overview #menu #equipArmor kbd{
 @keyframes invSpinRev{to{transform:rotate(-360deg)}}
 @media(prefers-reduced-motion:reduce){
   .inv-spinner,.inv-spinner span{animation-duration:2.2s}
+}
+
+/* =========================================================================
+   HOLOGRAPHIC HELMET HUD — SLEEK SPEED, ALTITUDE & ARC ENERGY CLUSTER
+   Zero backdrop-filter over live WebGL canvas for crisp 60fps clarity.
+   ========================================================================= */
+#bottom .meters.holo-hud{
+  position:relative;
+  width:clamp(228px,19.5vw,310px);
+  padding:10px 14px 12px;
+  background:
+    repeating-linear-gradient(0deg,rgba(128,244,255,.04) 0 1px,transparent 1px 4px),
+    linear-gradient(142deg,rgba(6,28,58,.78) 0%,rgba(3,16,34,.62) 66%,rgba(8,40,76,.74) 100%);
+  border:1px solid rgba(110,238,255,.48);
+  box-shadow:
+    inset 0 1px 0 rgba(215,252,255,.36),
+    inset 0 -1px 0 rgba(78,238,255,.18),
+    0 0 24px rgba(18,162,255,.22),
+    0 10px 24px rgba(0,10,28,.45);
+  clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
+}
+#bottom .meters.holo-hud::before,
+#bottom .meters.holo-hud::after{
+  content:"";position:absolute;width:14px;height:14px;pointer-events:none;
+}
+#bottom .meters.holo-hud::before{
+  top:0;left:0;border-top:2px solid #8bf8ff;border-left:2px solid #8bf8ff;
+}
+#bottom .meters.holo-hud::after{
+  right:0;bottom:0;border-right:2px solid #8bf8ff;border-bottom:2px solid #8bf8ff;
+}
+.holo-hud-top{
+  display:flex;align-items:center;gap:7px;margin-bottom:7px;
+  font-size:8.5px;font-weight:800;letter-spacing:.18em;color:#8ae9ff;text-transform:uppercase;
+}
+.holo-hud-top i{
+  flex:1;height:1px;
+  background:linear-gradient(90deg,rgba(110,238,255,.55),rgba(110,238,255,.08));
+}
+.holo-hud-top span:last-child{color:#6effc8;text-shadow:0 0 8px rgba(110,255,200,.55)}
+#bottom .meters.holo-hud .velocity{
+  display:grid;grid-template-columns:1fr 1px 1fr;align-items:center;gap:12px;
+  padding:2px 0 8px;
+}
+.hud-metric{display:flex;flex-direction:column;gap:1px;min-width:0}
+.hud-metric>span{
+  font-size:8.5px;font-weight:700;letter-spacing:.18em;color:#9fdbf0;text-transform:uppercase;
+}
+.hud-metric>div{display:flex;align-items:baseline;gap:5px}
+#bottom .meters.holo-hud #km{
+  font:800 clamp(25px,3.5vh,38px)/.96 var(--font-mono)!important;
+  color:#f2fdff;
+  text-shadow:0 0 16px rgba(78,238,255,.6);
+}
+#bottom .meters.holo-hud #alt{
+  font:800 clamp(21px,2.9vh,31px)/.96 var(--font-mono)!important;
+  color:#c5f7ff;
+  text-shadow:0 0 12px rgba(78,238,255,.45);
+}
+#bottom .meters.holo-hud .hud-metric small{
+  font-size:9px;font-weight:700;letter-spacing:.14em;color:#6fe4ff;
+}
+#bottom .meters.holo-hud .divider{
+  width:1px;height:28px;margin:0;border:0;
+  background:linear-gradient(180deg,transparent,rgba(120,242,255,.62),transparent);
+}
+.hud-bar-head{
+  display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;
+  font-size:8.5px;font-weight:700;letter-spacing:.16em;color:#9fdbf0;text-transform:uppercase;
+}
+#bottom .meters.holo-hud #hpText{
+  color:#ffd578;font:800 11px/1 var(--font-mono);text-shadow:0 0 8px rgba(255,213,120,.45);
+}
+#bottom .meters.holo-hud .vital{margin-bottom:8px}
+#bottom .meters.holo-hud .track{
+  position:relative;height:7px;margin-top:0;transform:none;border-radius:2px;overflow:hidden;
+  background:rgba(3,16,34,.82);
+  border:1px solid rgba(110,238,255,.32);
+  box-shadow:inset 0 1px 3px rgba(0,8,20,.75);
+}
+#bottom .meters.holo-hud .track::after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
+  background:repeating-linear-gradient(90deg,transparent 0 11px,rgba(3,14,30,.72) 11px 13px);
+}
+#bottom .meters.holo-hud #charge{
+  background:linear-gradient(90deg,#1296ff,#4eeeff 68%,#ccfaff);
+  box-shadow:0 0 12px rgba(78,238,255,.72);
+}
+#bottom .meters.holo-hud #health{
+  background:linear-gradient(90deg,#ff762b,#ffbd52 68%,#ffe69e);
+  box-shadow:0 0 12px rgba(255,189,82,.65);
+}
+@media(max-width:655px) and (min-aspect-ratio:86/100){
+  #bottom .meters.holo-hud{width:clamp(182px,30vw,230px);padding:8px 10px 9px}
+}
+@media(max-aspect-ratio:86/100){
+  #bottom .meters.holo-hud{width:clamp(192px,54vw,260px);padding:8px 11px 10px}
 }

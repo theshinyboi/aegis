@@ -72,14 +72,15 @@ body.touch33[data-mode=play]:not(.knocked) #touch33{
 .touch33 #race{top:var(--tt);right:calc(var(--tr) + var(--edge) + 10px);font-size:12px;max-width:40vw;text-align:right}
 .touch33 #status{top:calc(var(--tt) + 36px);width:min(78vw,420px);font-size:12px;letter-spacing:.03em}
 .touch33 #bottom{bottom:var(--tb);left:var(--tl);right:auto}
-.touch33 #bottom .meters{width:clamp(107px,28vmin,140px)}
-.touch33 #hud .velocity{gap:4px}
-.touch33 #hud .meters b{font-size:22px}
-.touch33 #hud .meters #alt{font-size:17px}
-.touch33 #hud .meters small{font-size:8px;letter-spacing:.02em}
-.touch33 #hud .divider{height:11px;margin:0 3px}
-.touch33 #hud .vital{margin-bottom:5px;font-size:9px}
-.touch33 #hud .track{height:4px;margin-top:3px}
+.touch33 #bottom .meters,.touch33 #bottom .meters.holo-hud{width:clamp(156px,38vmin,204px);padding:7px 9px 8px}
+.touch33 .holo-hud-top{margin-bottom:4px;font-size:7.5px}
+.touch33 #hud .velocity{gap:7px;padding:1px 0 5px}
+.touch33 #hud .meters b,.touch33 #hud .meters.holo-hud #km{font-size:20px!important}
+.touch33 #hud .meters #alt,.touch33 #hud .meters.holo-hud #alt{font-size:17px!important}
+.touch33 #hud .meters small,.touch33 #hud .hud-bar-head,.touch33 #hud .hud-metric>span{font-size:7.5px;letter-spacing:.04em}
+.touch33 #hud .divider{height:18px;margin:0}
+.touch33 #hud .vital{margin-bottom:4px}
+.touch33 #hud .track{height:5px;margin-top:0}
 .touch33 #ride:not([hidden]){
  pointer-events:auto;z-index:7;bottom:calc(var(--tb) + 5px);
  gap:8px;padding:0 12px;border:1px solid #ffbd52aa;font-size:12px;max-width:90vw;
