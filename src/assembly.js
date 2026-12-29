@@ -60,18 +60,19 @@ export function makeAssembly(sections,armor){
     for(const {panel} of parts)panel.visible=false
     armor.energy(1)
   }
-  function update(t){
+  function update(t,fromOpen=false){
     if(!(t>=0&&t<assemblyDuration))return close()
     if(!parts.length)build()
     if(!active){
       for(const {mesh} of sections)mesh.visible=false
       active=true
     }
-    const a=MathUtils.smoothstep(t,0,.38)
+    const a=fromOpen?1:MathUtils.smoothstep(t,0,.38)
+    const arrivalSpread=fromOpen?(1+.55*(1-MathUtils.smoothstep(t,0,.28))):1
     const power=MathUtils.smoothstep(t,1.54,1.77)
-    armor.energy(1-a+power+2.3*Math.exp(-(((t-2.14)/.058)**2)))
+    armor.energy((fromOpen?0:1-a)+power+2.3*Math.exp(-(((t-2.14)/.058)**2)))
     for(const {id,side:s,panel:p} of parts){
-      p.visible=id!=='eyes'||t<.12||t>=2.095
+      p.visible=id!=='eyes'||(!fromOpen&&t<.12)||t>=2.095
       if(id==='fixed')continue
       const [start,end,x,y,z,rx,ry,rz]=tracks[id]
       const u=MathUtils.clamp((t-start)/(end-start),0,1)
@@ -85,7 +86,8 @@ export function makeAssembly(sections,armor){
         p.rotation.x=theta
         p.position.set(0,.146*(1-cs)-.068*sn+.069*k,-.068*(1-cs)-.146*sn-.043*k-.096*k*(1-k))
       }else{
-        p.position.set(s*x*k,y*k,z*k)
+        const ks=k*arrivalSpread
+        p.position.set(s*x*ks,y*ks,z*ks)
         p.rotation.set(rx*k,ry*s*k,rz*s*k,'YXZ')
       }
     }

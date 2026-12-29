@@ -67,7 +67,7 @@ import {createGantry} from './gantry.js'
 import {STARK_GARAGE_GANTRY_POS} from './stark-garage.js'
 import {createJarvisVisor} from './jarvis-visor.js'
 import {createRivalsSystem} from './rivals.js'
-import {createModel51System,cycleModel51Skin,getModel51Skin,getModel51SkinForMode,readModel51Skin,saveModel51Skin} from './model51.js'
+import {createModel51System,cycleModel51Skin,getModel51Mode,getModel51Skin,getModel51SkinForMode,readModel51Skin,saveModel51Skin} from './model51.js'
 import {createPrehensileSuit} from './prehensile.js'
 import {createAtmosphereAndUnibeam} from './atmosphere.js'
 import {createBossSystem} from './bosses.js'
@@ -167,7 +167,7 @@ async function launch(){
  let mode='home',time=0,suit=0,yaw=0,pitch=-.066,turn=0,bank=0,flying=true,landed=false
  let lmb=false,rmb=false,boost=0,aim=0,fire=0,shotDelay=0,hand=0,shockCD=0,power=1,lockedOut=false,boostCooldown=0
  let shake=0,glare=0,notice=0,hints=0,kit=suits[0],ramDelay=0,hitCount=0
- let since=0,frameCount=0,scale=1,shakeTime=0,lastfps=60
+ let since=0,frameCount=0,scale=1,shakeTime=0,lastfps=60,slowStreak=0
  let flightShake=0,cameraSpeed=0,cameraAccel=0
  let wingCarry=false
  let deckLoad=0,launchAssist=false,tracking=0,opening=0,launchChase=0,launchAge=5
@@ -313,7 +313,10 @@ async function launch(){
  let benchmarkActive=false,benchmarkTimer=0,benchmarkFrames=[],benchmarkCb=null
  function overview(on){
    if(mode!=='home')return
-   if(on)lockSuit()
+   if(on){
+     lockSuit()
+     displayYaw=2.92
+   }
    if(on&&zoomTarget)inspect()
    document.body.classList.toggle('overview',on);bay.overview(on)
    gallery.setView(on?'list':'grid')
@@ -775,7 +778,7 @@ async function launch(){
    if(floor)return startOnDeck(floor)
    // Keep the player's destruction when restarting without Restore city.
    streetStart()
-   notify('Launch deck damaged   /   Starting at street level',3.3)
+   notify('Starting at street level',3.3)
  }
  // This shortcut moves the pilot, never the world. Keep the current suit,
  // patrol health, cooldowns, battery, gate progress and all damage intact.
@@ -787,10 +790,12 @@ async function launch(){
    syncGarageIsolation(false)
    if(worldExp?.garage)worldExp.garage.root.visible=false
    if(prehensile?.active)prehensile.reset()
-   const floor=deckFloor()
-   if(!floor)return notify('Launch deck damaged   /   Pause and restore city to rebuild',3.3)
    stats.flush();clearKeys();gear.clear();clearMotion()
-   startOnDeck(floor)
+   if(!startOnStarkTower()){
+     const floor=deckFloor()
+     if(floor)startOnDeck(floor)
+     else streetStart()
+   }
    stats.anchor()
    // Discontinuous travel must not score a gate crossed by the teleport.
    if(course.active)course.update(0,eye(),camera)
@@ -1137,7 +1142,24 @@ async function launch(){
  })
  const speakLine=(line,urgent=false)=>jarvisVoice.speak(line,urgent,kit)
  powerRouter=createPowerRouter({
-   onChange:spec=>{notify(`ARC POWER   /   ${spec.label} · ${spec.desc}`,1.6)}
+   onChange:spec=>{
+     if(kit?.model51&&mode==='play'&&!prehensile?.active){
+       if(spec.id==='thrusters'){
+         sound?.latch?.(2)
+         fx?.flash?.(pos.clone().setY(pos.y+.45),getModel51Mode(model51?.mode||'assault').hex,1.6,.12)
+         notify(`MODEL 51   /   THRUSTERS · Nanotech Leg Booster deployed`,1.8)
+         return
+       }
+       if(spec.id==='weapons'){
+         sound?.latch?.(3)
+         fx?.flash?.(pos.clone().setY(pos.y+1.25),getModel51Mode(model51?.mode||'assault').hex,1.6,.12)
+         notify(`MODEL 51   /   WEAPONS · Twin Forearm Nano-Cannons deployed`,1.8)
+         return
+       }
+       sound?.latch?.(0)
+     }
+     notify(`ARC POWER   /   ${spec.label} · ${spec.desc}`,1.6)
+   }
  })
  by('powerBar')?.addEventListener('click',e=>{
    const btn=e.target.closest('[data-power-mode]')
@@ -1539,7 +1561,7 @@ async function launch(){
    prehensile.stepOut({suit,pos,vel,yaw,silent:true,onStepOut:()=>{flying=false;landed=true;diving=false}})
    if(worldExp?.garage){
      worldExp.garage.root.visible=true
-     if(!worldExp.garage.realArmorsLoaded)worldExp.garage.populateArmors?.(i=>bay.statue?.(i)??null)
+     if(!worldExp.garage.realArmorsLoaded)worldExp.garage.stepPopulateArmors?.(i=>bay.statue?.(i)??null,1)
    }
    syncGarageIsolation(true)
    hints=0;stats.anchor()
@@ -1671,6 +1693,9 @@ async function launch(){
 
  prehensile=createPrehensileSuit(scene,{
    suits,finishes,statue:i=>bay.statue?.(i)??null,hero,land,trace,fx,sound,notify,voice:speakLine,
+   onSuitSync:idx=>{
+     if(typeof idx==='number'&&idx>=0&&idx<suits.length&&idx!==suit)setSuit(idx,false,true)
+   },
    onComplete:(airborne,completedSuit)=>{
      if(typeof completedSuit==='number'&&completedSuit!==suit)setSuit(completedSuit,false,true)
      flying=!!airborne;landed=!airborne;diving=false
@@ -1782,7 +1807,6 @@ async function launch(){
      if(mode==='play'&&!actions.dead&&!overlayOpen())requestLock()
    },
    notify,sound,fx})
- worldExp?.garage?.populateArmors?.(i=>bay.statue?.(i)??null)
  if(gantry?.root)gantry.root.visible=false
  const visor=createJarvisVisor({camera,sound,notify})
  function visorOff(){if(visor.active){visor.set(false,true);if(!prehensile?.active)hero.root.visible=true}}
@@ -2969,6 +2993,33 @@ async function launch(){
      hero.update(dt,{time,suit,model51Skin,showcase:true,inspection:zoom,fly:1,assembly:suitTime})
      return
    }
+   if(prehensile?.active&&prehensile.calling){
+     hero.root.position.copy(pos)
+     hero.root.rotation.set(0,yaw+(prehensile.bodyOffsetYaw||0),0)
+     hero.root.visible=true
+     const airCall=!!prehensile.airborne
+     const activeSuitIdx=prehensile.suitIndex
+     hero.update(dt,{
+       time,
+       suit:activeSuitIdx,
+       model51Skin:suits[activeSuitIdx]?.model51?getModel51SkinForMode(model51?.mode||'assault'):model51Skin,
+       model51Mode:model51?.mode||'assault',
+       powerMode:powerRouter?.mode||'balanced',
+       showcase:false,
+       grounded:!airCall,
+       fly:airCall?1:0,
+       land:0,
+       speed:0,
+       run:0,
+       sprint:0,
+       turn:0,
+       sightPitch:pitch,
+       assembly:prehensile.assemblyTime,
+       assemblyFromOpen:true
+     })
+     shade.visible=false
+     return
+   }
    // Arm the wrist before emitting the bolt. Keep a short tap until contact.
    if(!kit?.rivals&&!kit?.model51&&!prehensile?.active&&(lmb||queuedShot)&&!rmb&&shotDelay<=0&&actions.canFire&&!winding&&mode==='play'){
      sound.prime(hand%2);actions.startAction('pulse');winding=queuedShot=true;shotDelay=.051
@@ -3010,11 +3061,11 @@ async function launch(){
    hero.update(dt,{time,transport:port.carry,deckLoad,deckAge:launchAge,kneel,flare,skate:glidePose,skateSide:glideSide,skatePrep:glidePrep,ready,windup,runwayBound,launchChase,
      glideWing:clearRun?T.MathUtils.smoothstep(launchAge,.04,.22)*(1-T.MathUtils.smoothstep(gate,8,66))*
        (1-.764*T.MathUtils.smoothstep(launchAge,.27,.54)*(1-T.MathUtils.smoothstep(gate,-64,-16))):0,
-     cover,ignition:opening,chargeLift:Math.max(deckLoad*.62,Math.min(1,preload/.105)),arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,speed:vel.length(),
+     cover,ignition:Math.max(opening,ignitionKick*.78),chargeLift:Math.max(deckLoad*.62,Math.min(1,preload/.105)),arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,speed:vel.length(),
      flapLeft:flaps.left,flapRight:flaps.right,airbrake:flaps.flare,
      shotDelay,winding,twinPulse:suit===11&&((winding?hand+1:hand)%3===0),shieldLife:gear.shieldLife,shockCD,nanoGun:nanoGunPose,nanoRockets:nanoRocketPose,crabCannon:crabPose,displacer:dispPose,rescueDrones:rescueDronePose,stealthCamo:kit?.model51?(model51?.stealthPose||0):stealthCamoPose,autoTurret:autoTurretPose,turretYaw,rivalsOverdrive:kit?.model51?(model51?.overdrivePose||0):(rivals?.overdrivePose||0),rivalsMissiles:kit?.model51?(model51?.missilePose||0):(rivals?.missilePose||0),rivalsUnibeam:kit?.model51?(model51?.beamActive?1:0):(rivals?.unibeamActive?1:0),rivalsPulse:kit?.model51?(model51?.pulsePose||0):(rivals?.pulsePose||0),rivalsUltWindup:kit?.model51?(model51?.ultWindup||0):(rivals?.ultWindup||0),tetherTarget:gear.target,pathPitch:freeFlight&&ranged?actualPitch:undefined,sightPitch:pitch,
       pathYaw:flightAngle,loop:acro.loop,cork:acro.cork,wallKick:acro.kick,liftBurst:boostLift/.22,
-     run:landed?run:0,fly:+flying,boost:Math.max(boost,flying?(kit?.model51?(model51?.overdrivePose||0):(rivals?.overdrivePose||0)):0),bank,aim:aim||(kit?.rivals&&rivals?.unibeamActive?1:0)||(kit?.model51&&model51?.beamActive?1:0)||(atmosphere?.unibeamOverdrive?1:0),fire:fire||(kit?.rivals&&(lmb||rivals?.unibeamActive)?1:0)||(kit?.model51&&(lmb||model51?.beamActive)?1:0),pitch:circuit||screw?0:fire>.1||atmosphere?.unibeamOverdrive||['chest','salvo','beam','flame'].includes(actions.state.action)?pitch:actualPitch,suit,model51Skin:kit?.model51?getModel51SkinForMode(model51?.mode||'assault'):model51Skin,model51Mode:model51?.mode||'assault',
+     run:landed?run:0,fly:+flying,boost:Math.max(boost,flying?(kit?.model51?(model51?.overdrivePose||0):(rivals?.overdrivePose||0)):0),bank,aim:aim||(kit?.rivals&&rivals?.unibeamActive?1:0)||(kit?.model51&&model51?.beamActive?1:0)||(atmosphere?.unibeamOverdrive?1:0),fire:fire||(kit?.rivals&&(lmb||rivals?.unibeamActive)?1:0)||(kit?.model51&&(lmb||model51?.beamActive)?1:0),pitch:circuit||screw?0:fire>.1||atmosphere?.unibeamOverdrive||['chest','salvo','beam','flame'].includes(actions.state.action)?pitch:actualPitch,suit,model51Skin:kit?.model51?getModel51SkinForMode(model51?.mode||'assault'):model51Skin,model51Mode:model51?.mode||'assault',powerMode:powerRouter?.mode||'balanced',
      ...actions.state,breach:brace,grounded:landed,sprint,turn,vy:vel.y,hand:winding?hand%2:Math.max(0,hand-1)%2,
      strafe,brake:braking,land:Math.max(landing,preload*.36*8),drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,dive:+diving,vertical:clamp(vel.y/20,-1,1)})
    if(preload>0){
@@ -3043,20 +3094,43 @@ async function launch(){
      heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
      const vertical=new V().crossVectors(lateral,heading)
      const st=prehensile.stats()
-     const bob=st.walkWeight*Math.abs(Math.sin(st.walkPhase*Math.PI*2))*.024
-     camera.fov=damp(camera.fov,prehensile.calling?63:60,7.5,dt)
-     camDist=damp(camDist,prehensile.calling?3.65:3.25,8,dt)
-     offset=damp(offset,.38,8,dt)
-     const base=pos.clone().addScaledVector(up,1.46+bob)
-     const delta=heading.clone().multiplyScalar(-camDist).addScaledVector(lateral,offset).addScaledVector(vertical,.24)
-     const len=delta.length();delta.normalize()
-     const wall=trace(base,delta,len,.18,true)
-     const d=wall?Math.max(.32,wall.distance-.08):len
-     camera.position.copy(base).addScaledVector(delta,d)
-     camera.position.y=Math.max(camera.position.y,land.ground(camera.position.x,camera.position.z)+.22)
-     hero.root.visible=false
-     camera.up.copy(up)
-     camera.lookAt(base.clone().addScaledVector(heading,7.5))
+     const bob=prehensile.calling?0:st.walkWeight*Math.abs(Math.sin(st.walkPhase*Math.PI*2))*.024
+     if(prehensile.calling){
+       // Heroic front-3/4 showcase sweep so the player clearly sees the menu suit-up
+       // (nanotech Arc-Reactor wavefront or mechanical hinged plates + visor) lock onto Tony Stark.
+       const u=clamp(prehensile.assemblyTime/Math.max(.1,prehensile.suitUpDuration),0,1)
+       const frontMix=T.MathUtils.smoothstep(u,0,.16)*(1-T.MathUtils.smoothstep(u,.86,1))
+       const swingAngle=frontMix*2.58
+       const orbitYaw=yaw+swingAngle
+       const camDir=new V(-Math.sin(orbitYaw),0,-Math.cos(orbitYaw))
+       const camRight=new V(Math.cos(orbitYaw),0,-Math.sin(orbitYaw))
+       camera.fov=damp(camera.fov,54,7.5,dt)
+       camDist=damp(camDist,2.85,8,dt)
+       const focusPt=pos.clone().addScaledVector(up,1.18)
+       const delta=camDir.clone().multiplyScalar(-camDist).addScaledVector(camRight,.28).addScaledVector(up,.26)
+       const len=delta.length();delta.normalize()
+       const wall=trace(focusPt,delta,len,.18,true)
+       const d=wall?Math.max(.55,wall.distance-.12):len
+       camera.position.copy(focusPt).addScaledVector(delta,d)
+       camera.position.y=Math.max(camera.position.y,land.ground(camera.position.x,camera.position.z)+.24)
+       hero.root.visible=true
+       camera.up.copy(up)
+       camera.lookAt(focusPt)
+     }else{
+       camera.fov=damp(camera.fov,60,7.5,dt)
+       camDist=damp(camDist,3.25,8,dt)
+       offset=damp(offset,.38,8,dt)
+       const base=pos.clone().addScaledVector(up,1.46+bob)
+       const delta=heading.clone().multiplyScalar(-camDist).addScaledVector(lateral,offset).addScaledVector(vertical,.24)
+       const len=delta.length();delta.normalize()
+       const wall=trace(base,delta,len,.18,true)
+       const d=wall?Math.max(.32,wall.distance-.08):len
+       camera.position.copy(base).addScaledVector(delta,d)
+       camera.position.y=Math.max(camera.position.y,land.ground(camera.position.x,camera.position.z)+.22)
+       hero.root.visible=false
+       camera.up.copy(up)
+       camera.lookAt(base.clone().addScaledVector(heading,7.5))
+     }
      if(shake>.001){
        camera.rotation.x+=shake*Math.sin(shakeTime*83)*.03
        camera.rotation.z+=shake*Math.cos(shakeTime*95)*.025
@@ -3162,7 +3236,7 @@ async function launch(){
        return
      }
      camera.position.addScaledVector(lateral,vibX).addScaledVector(up,vibY).addScaledVector(heading,vibZ)
-     hero.root.visible=d>.78&&!prehensile?.active
+     hero.root.visible=d>.78&&(!prehensile?.active||prehensile.calling)
      camera.rotation.set(pitch-rise-0.0405*runwayLens+shake*Math.sin(shakeTime*83)*.047+vibY*.72,yaw+vibX*.7,rollAngle,'YXZ')
      if(pass>.001){
        const saved=camera.quaternion.clone()
@@ -3553,11 +3627,11 @@ async function launch(){
  setSuit(0,true);menu()
  pose(.8);cameraFrame(.01);view.showcase(bay.scene)
  function preflight(){
-   const extraRoots=[worldExp?.arcticMapGroup,worldExp?.cityGroup,bay.scene,gantry?.root,carrier?.root,suitSigs?.root,dynamicEvents?.root].filter(Boolean)
+   const extraRoots=[bay.scene,suitSigs?.root,dynamicEvents?.root].filter(Boolean)
    const prevList=scene.userData.flightPrograms||[]
    scene.userData.flightPrograms=Array.from(new Set([...prevList,...extraRoots]))
    return view.warm?.(hero.root,()=>mode==='home',deck,
-     ()=>touch.enabled?[]:[deckFight.preflight(),...invasion.prepare()])
+     ()=>touch.enabled?[]:[deckFight.preflight()])
  }
  if(!stepping)preflight()
  by('start').disabled=false;by('start').firstElementChild.textContent='Free flight'
@@ -3578,21 +3652,34 @@ async function launch(){
    const raw=Math.max(.0001,(stamp-prev)*.001);prev=stamp
    pad.poll(raw)
    drawMeter(raw)
-   if(!stepping&&mode==='play'&&model.video.adaptive&&!view.isSoftwareGl&&!document.hidden){
+   if(!stepping&&mode==='play'&&model.video.adaptive&&!view.isSoftwareGl&&!document.hidden&&stutter<=0){
      since+=Math.min(.1,raw);frameCount++
-     if(since>=0.9){
+     if(since>=3.0){
        lastfps=frameCount/since
-       recovery=lastfps>=57?recovery+1:0
-       const floor=Math.min(1,Math.max(0.62,55/model.video.resolution))
-       if(lastfps<50&&scale>floor)scale=Math.max(floor,scale-(lastfps<34?.15:.08))
-       else if(recovery>=3&&scale<1){scale=Math.min(1,scale+.05);recovery=0}
-       view.scale(scale)
+       const floor=Math.min(1,Math.max(0.65,55/model.video.resolution))
+       const prevScale=scale
+       if(lastfps<44&&scale>floor){
+         slowStreak++;recovery=0
+         if(slowStreak>=2){
+           scale=Math.max(floor,Math.round((scale-.1)*10)/10)
+           slowStreak=0
+         }
+       }else if(lastfps>=57&&scale<1){
+         recovery++;slowStreak=0
+         if(recovery>=4){
+           scale=Math.min(1,Math.round((scale+.1)*10)/10)
+           recovery=0
+         }
+       }else{
+         slowStreak=0;recovery=0
+       }
+       if(Math.abs(scale-prevScale)>=0.05)view.scale(scale)
        frameCount=since=0
      }
    }
-   // Motion is substepped at 60 Hz. Keep the time of slow frames, but
-   // never integrate an entire background-tab suspension on return.
-   const dt=Math.min(.2,raw)*(stutter>0?.11:1)*(photoMode.active?photoMode.timeScale:1)*(skillWheel?.isOpen?.25:1)
+   // Motion is substepped at 60 Hz. Cap dt to ~67ms (4 substeps max) so a
+   // single slow frame never triggers a physics/raycast death-spiral freeze.
+   const dt=Math.min(.067,raw)*(stutter>0?.11:1)*(photoMode.active?photoMode.timeScale:1)*(skillWheel?.isOpen?.25:1)
    if(mode==='play')stutter=Math.max(0,stutter-raw)
    if(mode!=='pause'){
      if(photoMode.active&&photoMode.timeScale===0){
@@ -3658,8 +3745,8 @@ async function launch(){
        gear.tick(dt);updateNanoWeapons(dt);projectiles.update(dt);missiles.update(dt);rounds.update(dt)
        actions.update(dt,stepState)
        if(!prehensile?.active){yaw=stepState.yaw;pitch=stepState.pitch}
-       let left=dt
-       while(left>1e-6){
+       let left=dt,substeps=0
+       while(left>1e-6&&substeps++<4){
          const step=Math.min(left,nearRides?1/100:1/60)
          if(nearRides){
            pier.update(step,pos,+view.dusk)
@@ -3815,7 +3902,7 @@ async function launch(){
        const inGarageNow=activeMap==='city'&&!!worldExp?.garage?.isInside?.(pos)
        syncGarageIsolation(inGarageNow)
        if(inGarageNow){
-         if(!worldExp.garage.realArmorsLoaded)worldExp.garage.populateArmors?.(i=>bay.statue?.(i)??null)
+         if(!worldExp.garage.realArmorsLoaded)worldExp.garage.stepPopulateArmors?.(i=>bay.statue?.(i)??null,1)
          worldExp.garage.update(dt,time,pos,true)
          if(worldExp.garage.atExitBay?.(pos)){
            launchFromGarageExit()

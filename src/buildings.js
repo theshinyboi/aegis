@@ -8,7 +8,10 @@ import {astoriaLot,astoriaFace,astoriaLOD,stamp19} from './astoria19.js';
 import {createSalvage} from './collapse.js';
 import {castConcrete,slab,curtainWall,remnants,rubbleScale} from './ruins.js';
 import {installTower,drawTower,towerFace,towerLOD} from './tower20.js';
-import {isDeck,installDeck,drawDeck,attachTrusses,runway,severedBays} from './runway.js';
+import {isDeck as isAegisDeckLot,installDeck,drawDeck,attachTrusses,runway,severedBays} from './runway.js';
+// Remove the AEGIS Tower A (big glowing "A" crown & tunnel runway) from the city map;
+// Stark Tower at (52, 0) remains the sole iconic skyscraper landmark.
+const isDeck=()=>false;
 import * as THREE from 'three';
 import {cutVolume,hitBay,finishFields,prepareShell,buildShell,refineShell,queryShell,rupturePlan,floorBreaks,tornPlant} from './fracture.js';
 import {impactTraces} from './impact-traces.js';
@@ -587,6 +590,7 @@ const palettes=[
 ];
 function design(lot) {
   const hotel=lot.x===32&&lot.z===248;
+  if(isAegisDeckLot(lot)){lot={...lot,floors:14,style:2}}
   if(hotel){lot.style=1;lot.floors=10}
   const nearby=Math.hypot(lot.x,lot.z-320);
   const {x,z,w,d,floors,style:s}=lot, random=rnd(lot.seed||lot.id+27);
@@ -674,8 +678,10 @@ function draw(batch,t,parts=t.blocks,roof=true) {
     if(y===0&&u>=4){
       // A detached upper floor exposes the dusty membrane. A full-width
       // cornice on top of it would instead cap the entire ruin in plaster.
-      if(u>4)ridge(x,3.74,z,w+.8,.42,d+.8,ledge);
-      else {
+      if(u>4){
+        ridge(x,3.74,z,w+.8,.42,d+.8,ledge);
+        if(!t.hotel&&!isDeck(t)&&!t.astoria&&u>=36&&(t.x*t.x+t.z*t.z)<320*320)ridge(x,0,z,w+.32,.36,d+.32,dark);
+      }else {
         for(const side of [0,2])for(const end of [0,3]){
           if(a[side+end]!==b[side+end])continue;
           const c=b[side+end]+(end?.15:-.15);
@@ -684,22 +690,32 @@ function draw(batch,t,parts=t.blocks,roof=true) {
         }
       }
     }
-    if(!t.hotel&&!isDeck(t)&&(s===1||s===3||s===4||(s===0&&t.ribs<.35))) {
-      const stride=s===1?8:t.ribs>.6?12:t.ribs>.2?8:4;
+    const isHeroTower=!t.hotel&&!isDeck(t)&&!t.astoria&&(t.x*t.x+t.z*t.z)<360*360;
+    if(!t.hotel&&!isDeck(t)&&(s===1||s===3||s===4||(s===0&&t.ribs<.35&&isHeroTower))) {
+      const stride=s===1?8:t.ribs>.6?12:8;
       for(let i=0;i<4;i++) if(surface[i]===s) {
         const span=i<2?d:w, start=i<2?k:l;
         const inset= i<2?a[2]:a[0];
         for(let at=inset+max(0,ceil((start-inset)/stride))*stride;at<start+span-.15;at+=stride) {
-          const width=s===1?.68:stride===4?.24:.44;
+          const width=s===1?.68:.44;
           if(i<2)ridge(i===0?r:l,y,at+.18,.43,u-y,width,ledge);
           else ridge(at+.18,y,i===2?j:k,width,u-y,.43,ledge);
         }
       }
     }
-    if(s===0||s===4) {
-      const band=t.ribs>.76?16:40;
+    // Crisp structural corner pilasters on prominent downtown skyscrapers
+    if(isHeroTower&&u-y>=28){
+      const pw=s===1?.78:.54;
+      if(r===a[3]&&j===a[5])ridge(r,y,j,pw,u-y,pw,ledge);
+      if(l===a[0]&&j===a[5])ridge(l,y,j,pw,u-y,pw,ledge);
+      if(r===a[3]&&k===a[2])ridge(r,y,k,pw,u-y,pw,ledge);
+      if(l===a[0]&&k===a[2])ridge(l,y,k,pw,u-y,pw,ledge);
+    }
+    if(s===0||s===3||s===4) {
+      const band=t.ribs>.72?16:36;
       for(let h=ceil((y+1)/band)*band;h<u-1;h+=band) {
-        ridge(x,h,z,w+.46,.64,d+.46,t.ribs>.76?light:dark);
+        ridge(x,h,z,w+.46,.64,d+.46,t.ribs>.72?light:dark);
+        if(isHeroTower&&u-y>=36&&h%band===0)ridge(x,h+.64,z,w+.22,1.15,d+.22,dark);
       }
     }
   }

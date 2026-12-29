@@ -60,7 +60,14 @@ body[data-mode=pause] #menu{
 body[data-mode=home].overview #menu{
   background:linear-gradient(0deg,rgba(2,14,30,.9) 0%,transparent 24%,transparent 82%,rgba(2,16,36,.78) 100%)!important;
 }
-body[data-mode=home].overview .p5-stage{opacity:0;transition:opacity .24s var(--p5-snap)}
+body[data-mode=home].overview .p5-stage,
+body.overview .p5-stage{
+  display:none!important;
+  opacity:0!important;
+  visibility:hidden!important;
+  animation:none!important;
+  pointer-events:none!important;
+}
 
 /* Kinetic Menu & Pause Entrance Animations */
 @keyframes holoStageIn{

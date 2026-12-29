@@ -1111,9 +1111,10 @@ export function createSceneOptimizer(scene, {
     if (!camera) return stats
     frameCounter++
 
-    const camMoved = activeMap !== lastMap ||
-      camera.position.distanceToSquared(lastCamPos) > 0.25 ||
-      Math.abs(camera.quaternion.dot(lastCamQuat)) < 0.9999
+    const mapChanged = activeMap !== lastMap
+    const camMoved = mapChanged ||
+      camera.position.distanceToSquared(lastCamPos) > 0.36 ||
+      Math.abs(camera.quaternion.dot(lastCamQuat)) < 0.9996
 
     if (camMoved || frameCounter <= 2) {
       lastMap = activeMap
@@ -1123,8 +1124,11 @@ export function createSceneOptimizer(scene, {
       // 1. Update 6-plane frustum
       frustum.updateCamera(camera)
 
-      // 2. Rasterize conservative Hi-Z skyscraper occlusion buffer
-      stats.rasterizedOccluders = occlusion.update(camera, activeMap)
+      // 2. Rasterize conservative Hi-Z skyscraper occlusion buffer at most every 3rd frame
+      const updateHiZ = mapChanged || frameCounter <= 2 || (frameCounter % 3 === 0)
+      if (updateHiZ) {
+        stats.rasterizedOccluders = occlusion.update(camera, activeMap)
+      }
 
       // 3. Combined Frustum + Hi-Z Occlusion culling pass on registered targets
       let fCulled = 0
@@ -1139,7 +1143,7 @@ export function createSceneOptimizer(scene, {
           fCulled++
           continue
         }
-        if (t.allowOcclusion && stats.rasterizedOccluders > 0 && occlusion.isSphereOccluded(t.center, t.radius, camera)) {
+        if (updateHiZ && t.allowOcclusion && stats.rasterizedOccluders > 0 && occlusion.isSphereOccluded(t.center, t.radius, camera)) {
           t.object.visible = false
           oCulled++
           continue

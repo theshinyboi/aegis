@@ -90,8 +90,8 @@ function moduleFor(joint,geometry,mat,parent){
     }
     // Same carriage and latch as the original mask / left and right chest.
     const start=head?1.57:.96,end=head?1.98:1.38
-    const a=Math.min(1,t/.38),u=Math.max(0,Math.min(1,(t-start)/(end-start)))
-    const k=a*a*(3-2*a)*(1-u*u*(2.25-1.25*u))+.024*Math.sin(Math.max(0,(t-end)/.085)*Math.PI)
+    const a=state?.assemblyFromOpen?1:Math.min(1,t/.38),u=Math.max(0,Math.min(1,(t-start)/(end-start)))
+    const k=(state?.assemblyFromOpen?1:a*a*(3-2*a))*(1-u*u*(2.25-1.25*u))+.024*Math.sin(Math.max(0,(t-end)/.085)*Math.PI)
     if(head){
       const theta=.93*k,s=Math.sin(theta),c=Math.cos(theta)
       panels[0].rotation.x=theta
@@ -162,7 +162,8 @@ function equipment23(suit,bones,modules,rgb,mat){
     const rest=[-1.304,-1.36,-1.426][j-1]
     function driver(_mesh,_side,k,state){
       const t=state.assembly||0
-      const lift=ease(t/.38)*(1-ease((t-end+span)/span))
+      const openFactor=state.assemblyFromOpen?(t>=0?1:0):ease(t/.38)
+      const lift=openFactor*(1-ease((t-end+span)/span))
       mesh.position.set(0,0,0)
       mesh.rotation.set(0,0,0,'YXZ')
       if(wing){

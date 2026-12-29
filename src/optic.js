@@ -463,8 +463,10 @@ export function optics(renderer){
   frameInfo.calls=ri.calls;frameInfo.triangles=ri.triangles;frameInfo.points=ri.points;frameInfo.lines=ri.lines;frameInfo.frame=ri.frame
   const inGarage=!!scene.userData.inGarage
   if(u.rtEnabled.value&&!isSoftwareGl&&!inGarage){
-    const movedMask=camera.position.distanceToSquared(lastMaskPos)>1.5||Math.abs(camera.quaternion.dot(lastMaskQuat))<0.9998
-    if(movedMask||((++maskFrame&1)===0)){
+    maskFrame++
+    const movedMask=camera.position.distanceToSquared(lastMaskPos)>2.25||Math.abs(camera.quaternion.dot(lastMaskQuat))<0.9994
+    const maskDue=lastMaskPos.x>1e5||(movedMask&&(maskFrame%3===0))||(maskFrame%6===0)
+    if(maskDue){
       lastMaskPos.copy(camera.position)
       lastMaskQuat.copy(camera.quaternion)
       renderReflectMask(scene,camera)
@@ -482,8 +484,10 @@ export function optics(renderer){
     u.hazeColor.value.copy(scene.fog.color)
     u.atmos.value.set(climate.storm.value,climate.rain.value,climate.mist.value)
     if(clouds){
-      const moved=camera.position.distanceToSquared(lastCloudPos)>4.0||Math.abs(camera.quaternion.dot(lastCloudQuat))<0.9996
-      const shouldUpdate=lastCloudTime<0||moved||(++cloudFrame&1)===0||(time-lastCloudTime)>0.18
+      cloudFrame++
+      const moved=camera.position.distanceToSquared(lastCloudPos)>6.25||Math.abs(camera.quaternion.dot(lastCloudQuat))<0.9992
+      const cloudElapsed=time-lastCloudTime
+      const shouldUpdate=lastCloudTime<0||cloudElapsed>0.22||(moved&&(cloudFrame%3===0)&&cloudElapsed>0.04)
       if(shouldUpdate){
         lastCloudTime=time
         lastCloudPos.copy(camera.position)

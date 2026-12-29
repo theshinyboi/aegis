@@ -243,8 +243,9 @@ function flightPack(index,{limbs,spine},part){
         m.rotation.set(0,0,0)
         drive(m,k)
         const t=state.assembly
-        if(t>0&&t<end){
-          const u=T.MathUtils.smoothstep(t,0,.38)*(1-T.MathUtils.smoothstep(t,end-(cap?.46:boot?.45:.4),end))
+        if(t>=0&&t<end){
+          const a=state.assemblyFromOpen?1:T.MathUtils.smoothstep(t,0,.38)
+          const u=a*(1-T.MathUtils.smoothstep(t,end-(cap?.46:boot?.45:.4),end))
           m.position.x+=s*u*(cap?.264:back?.12:boot?.07:.14)
           m.position.y+=u*(cap?.17:back?.08:boot?-.12:-.04)
           m.position.z+=u*(cap?.064:back?.28:boot?.19:.16)

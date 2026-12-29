@@ -1,5 +1,6 @@
 import {MathUtils as M,Quaternion,Vector3} from 'three'
 import {makeMotionLayers} from './motion32.js'
+import {computeMotiveKinematics,computeMotiveLimbPose,computeMotiveFlapTarget} from './motive-motion.js'
 
 const {lerp,clamp,smoothstep:fade}=M
 const {cos,sin,atan2,acos,hypot,max,min,abs,PI}=Math
@@ -380,7 +381,7 @@ export function makeMotion(rig){
   }
   let aimRoll=0,travelYaw=0,palmAim=0
   for(const l of limbs)l.lock={on:false}
-  let phase=0,paceSpeed=0,prone=0,flying=0,boost=0,strafe=0,vertical=0,brake=0,lastFly=0
+  let phase=0,paceSpeed=0,prone=0,flying=0,boost=0,strafe=0,vertical=0,brake=0,airbrakeSmooth=0,lastFly=0
   let run=0,side=0,ahead=1,drift=0,dive=0,launch=0,landing=0,accelerate=0
   let cutX=0,cutZ=0,stopping=0,plantCut=0,cut=0,priorSpeed=0,priorHeading=0
   let sprint=0,guard=0,bank=0,fall=0,heading=0,show=0,wasMenu=true
@@ -470,6 +471,7 @@ export function makeMotion(rig){
     strafe=damping(strafe,state.strafe||0,11)
     vertical=damping(vertical,state.vertical||0,12)
     brake=damping(brake,(state.brake||0)*fly,13)
+    airbrakeSmooth=damping(airbrakeSmooth,clamp(max(state.airbrake||0,state.brake||0),0,1)*fly,14)
     bank=damping(bank,state.bank||0,14)
     guard=damping(guard,(state.stance||0)*(1-.48*flying),11)
     const plant=clamp(state.kneel||0,0,1)*(1-show)*(1-fly)
@@ -610,11 +612,17 @@ export function makeMotion(rig){
     height=lerp(height,.688+.208*fold,gather)
     height=lerp(height,.671,springLoad)
     height=lerp(height,1.035+.356*(1-fly)*spreadArms+.038*sin(solar*12)-.067*sweepLoad,rotor)
+    const motive=computeMotiveKinematics({
+      time:t,speed,boost,prone,hover,bank,strafe,vertical,
+      airbrake:airbrakeSmooth,dive,ignition:state.ignition||0,turn,
+      grounded,walk,sprint,stopRun,plant,show,
+      deploying:max(deploying,tuck,spiral,breach,squat)
+    })
     pivot.position.set(.24*cutX*walk+.021*weightShift+weight+.037*strafe*hover+.113*dodge*dodgeSide-.116*kick+.128*skate*skateSide+.061*fold,
-       lerp(height,.219,ko),.24*cutZ*walk+.066*softLand-.029*walk-.061*strike+.032*coil-.053*toss+.02*plant)
+       lerp(height+motive.pivotLiftY*(1-plant)*(1-squat),.219,ko),.24*cutZ*walk+.066*softLand-.029*walk-.061*strike+.032*coil-.053*toss+.02*plant)
     pivot.position.y-=clip.drop*(1-plant)*(1-squat)
     pivot.position.z+=clip.weight*clip.recoil*(.058+.042*fly)*(1-prone*.49)
-    pivot.rotation.set(lean*(1-plant)+flipAngle+.049*show+ko*1.50,heading+yawSlip,roll,'ZXY')
+    pivot.rotation.set((lean+motive.pivotPitchDelta)*(1-plant)+flipAngle+.049*show+ko*1.50,heading+yawSlip,roll+motive.pivotRollDelta*(1-plant),'ZXY')
     if(follow>.001&&abs(roll)>.001&&abs(flightPitch)>.001&&!circuit){
       // Carry the bank around the actual climb path. A fixed world roll
       // would swing the helmet off the path in a steep turn.
@@ -689,8 +697,8 @@ export function makeMotion(rig){
       clip.yaw+.113*brace-.052*bound
     const shouldersZ=.082*leanInto+.142*slip-.052*set-.143*plant-.246*cut*walk+.023*trim+.34*weight-(.036+.066*windup)*weightShift+(.037-.025*(state.inspection||0))*show-.263*bank*walk+
       clip.roll+.099*bound
-    spine.rotation.set(lerp(lerp(hunch,-.418,skate),-.524-.372*fold,gather),
-       lerp(lerp(shoulders,.516*skateSide,skate),-.17,gather),shouldersZ+.224*skateSide*skate+.153*fold,'YXZ')
+    spine.rotation.set(lerp(lerp(hunch+motive.spinePitchDelta,-.418,skate),-.524-.372*fold,gather),
+       lerp(lerp(shoulders+motive.spineYawDelta,.516*skateSide,skate),-.17,gather),shouldersZ+motive.spineRollDelta+.224*skateSide*skate+.153*fold,'YXZ')
     // Resize only the shell, including detached assembly panels. A
     // non-uniform parent scale would stretch arms as the torso pitches.
     const build=.071*heavy-.031*sport
@@ -702,8 +710,9 @@ export function makeMotion(rig){
     const glance=sin(t*.72)*sin(t*.93)*.126*(1-walk)*(1-brace)*(1-deploying)
     const gaze=lerp(-.277*plant+.644*pitch*(1-flare)+.052*hover-.73*hunch+.039*compress-.14*stop,
       1.174,prone)
-    head.rotation.set(gaze-.16*windup-.26*loadBack-.31*driveDown-.31*fan-.31*breach-.36*airDrive+.072*fit-.014*speedPulse-.261*tuck-(.045+.068*(state.inspection||0))*show+.125*hurt,
-      clamp(-.009*float+.154*slip-shoulders*.78-.61*heading+.26*turn+glance*(1-.82*show)+show*(.049-.074*(state.inspection||0)),-.89,.89),-roll*.344-.57*shouldersZ)
+    head.rotation.set(gaze+motive.headPitchDelta-.16*windup-.26*loadBack-.31*driveDown-.31*fan-.31*breach-.36*airDrive+.072*fit-.014*speedPulse-.261*tuck-(.045+.068*(state.inspection||0))*show+.125*hurt,
+      clamp(-.009*float+.154*slip-shoulders*.78-.61*heading+.26*turn+motive.headYawDelta+glance*(1-.82*show)+show*(.049-.074*(state.inspection||0)),-.92,.92),
+      -roll*.344-.57*shouldersZ+motive.headRollDelta)
     head.rotation.y+=.18*leanInto
     head.rotation.x+=.048*loaded-.056*flareBack
     head.rotation.x=lerp(lerp(head.rotation.x,.394,skate),.142-.596*fold,gather)
@@ -750,12 +759,15 @@ export function makeMotion(rig){
       })
       // Raise the inside knee and stagger the feet as load builds.
       // Keep space between the boot shells in a hover and on boosted turns.
+      const mp=computeMotiveLimbPose(motive,s,{time:t,boost,plant,walk,sprint,show})
+      const airFree=(1-grounded)*(1-tuck)*(1-spiral)*(1-fold)
       const bendLoad=.144*leanInto*s+.124*loaded*(1+.58*s)+.101*flareBack*(1-.44*s)
       // Only free legs receive the offset. Ground contacts stay in IK.
       const drive=(1-grounded)*(1-tuck)*(clip.pose[(s===clip.side)?4:5]*clip.weight+clip.flight[i?4:5]*clip.wing)
-      leg.thigh.rotation.x+=bendLoad+.146*liftOff*s+drive
-      leg.knee.rotation.x-=1.22*bendLoad+.078*liftOff+1.32*drive
-      leg.thigh.rotation.z+=s*((suit===20?.059:.023)*follow+.027*abs(leanInto)+.053*flareBack)
+      leg.thigh.rotation.x+=bendLoad+.146*liftOff*s+drive+mp.thighX*airFree
+      leg.knee.rotation.x-=1.22*bendLoad+.078*liftOff+1.32*drive-mp.kneeX*airFree
+      leg.thigh.rotation.z+=s*((suit===20?.059:.023)*follow+.027*abs(leanInto)+.053*flareBack)+mp.thighZ*airFree
+      leg.boot.rotation.x+=mp.bootX*airFree
       // Knees pull to either side of the chest while the boots clear
       // the ground. Keep one shin slightly ahead through the rotation.
       if(fold>0){
@@ -807,6 +819,15 @@ export function makeMotion(rig){
         leg.arm.position.z+=(.022-.005*s)*windup*bound
       }
       arms(leg,i,act,loc,p)
+      // Layer EA Motive-inspired athletic hover stabilization, canyon-carve aileron
+      // arm trim, airbrake retro-thrust flare, and weighted 3-point hero landing.
+      const armFree=(1-clamp(leg.shot||0,0,1))*(1-tuck)*(1-spiral)*(1-breach)
+      if(armFree>.001){
+        leg.arm.rotation.x+=mp.armX*armFree
+        leg.arm.rotation.z+=mp.armZ*armFree
+        leg.elbow.rotation.x=max(.04,leg.elbow.rotation.x+mp.elbowX*armFree)
+        leg.wrist.rotation.x+=mp.wristX*armFree
+      }
       // Let the shoulders relax after the brake. The standard boot has
       // less lateral plating than the reinforced shin sets.
       leg.arm.rotation.z-=.031*s*restTrim
@@ -877,7 +898,12 @@ export function makeMotion(rig){
       // Opposite surfaces open by different amounts during a bank. A
       // small lag prevents the brake panels jumping at boost transitions.
       const surface=prone*clamp(bank*s+.32*strafe*s,0,1)
-      const want=clamp(.56*heat+.19*slide+.689*rotor+.584*skate+.609*prep+.86*spread+.98*catchAir+.633*lower+.38*surface+.128*windup+.072*prone+.19*hover*(1-show)+.24*launch+.9*stop+.45*drift+.4*spiral+.3*chest+.6*salvo,0,1)
+      const motiveFlap=computeMotiveFlapTarget({
+        speed,bank,airbrake:airbrakeSmooth,dive,boost,
+        ignition:state.ignition||0,
+        flapHint:s<0?(state.flapLeft||0):(state.flapRight||0),s
+      })
+      const want=clamp(max(motiveFlap,.56*heat+.19*slide+.689*rotor+.584*skate+.609*prep+.86*spread+.98*catchAir+.633*lower+.38*surface+.128*windup+.072*prone+.19*hover*(1-show)+.24*launch+.9*stop+.45*drift+.4*spiral+.3*chest+.6*salvo),0,1)
       const open=leg.louver=damping(leg.louver??0,want,want>.6?17:11)
       blade.rotation.set(-.11-.62*open,0,s*(.015+.25*sport+.75*open))
       blade.scale.set(.72+.38*open+heavy*.45,.68+sport*.67+heavy*.11+open*.59,.87+heavy*.22)

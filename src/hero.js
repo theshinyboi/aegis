@@ -1888,7 +1888,7 @@ export function createHero(scene) {
       nanotechSuitUp.update(state.assembly,suits[suit],pal,state.time||0,useRivalsGlb?rivalsEndgame.wrapper:null);
     }else{
       nanotechSuitUp.close();
-      assembly.update(state.assembly);
+      assembly.update(state.assembly,!!state.assemblyFromOpen);
     }
     if(useRivalsGlb){
       const rendered=rivalsEndgame.update(dt,state);

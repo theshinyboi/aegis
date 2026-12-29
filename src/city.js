@@ -38,13 +38,51 @@ function coachwork(sections, steps=4) {
   return g
 }
 
+function skipLcg(seed, steps) {
+  let a = 1664525, c = 1013904223
+  let accA = 1, accC = 0
+  let n = steps >>> 0
+  while (n > 0) {
+    if (n & 1) {
+      accA = Math.imul(accA, a) >>> 0
+      accC = (Math.imul(accC, a) + c) >>> 0
+    }
+    c = Math.imul((a + 1) >>> 0, c) >>> 0
+    a = Math.imul(a, a) >>> 0
+    n >>>= 1
+  }
+  return (Math.imul(accA, seed) + accC) >>> 0
+}
+
+let cachedGrainCanvas = null
+function getGrainCanvas() {
+  if (cachedGrainCanvas) return cachedGrainCanvas
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const g = c.getContext('2d')
+  if (g && typeof g.createImageData === 'function') {
+    const img = g.createImageData(128, 128)
+    if (img?.data) {
+      let s = 0x6d2b79f5
+      for (let i = 0; i < img.data.length; i += 4) {
+        s = (Math.imul(1664525, s) + 1013904223) >>> 0
+        const v = 128 + (((s >>> 24) - 128) * 0.22 | 0)
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = v
+        img.data[i + 3] = 44
+      }
+      g.putImageData(img, 0, 0)
+    }
+  }
+  cachedGrainCanvas = c
+  return c
+}
+
 // One repeat spans one city block. Markings are baked into the road, so the
 // whole street grid takes two draws, even viewed from above the skyline.
 function texture(size, paint) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
-  // Both asphalt canvases are read back for deterministic surface grain.
-  const ctx = canvas.getContext('2d',{willReadFrequently:size>=512})
+  const ctx = canvas.getContext('2d')
   paint(ctx, size)
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
@@ -55,7 +93,7 @@ function texture(size, paint) {
 function roadTexture(random, bridge = false) {
   let texSeed = bridge ? 0x51a7b3 : 0x9e3779b9
   const texRng = () => (texSeed = (Math.imul(1664525, texSeed) + 1013904223) >>> 0) / 4294967296
-  const map = texture(bridge ? 512 : 1536, (ctx, n) => {
+  const map = texture(bridge ? 512 : 1024, (ctx, n) => {
     const s = bridge ? 18 : 104
     const rect = (x, y, w, h, c) => {
       ctx.fillStyle = c
@@ -87,14 +125,26 @@ function roadTexture(random, bridge = false) {
         for (let k = 0; k < 4; k++) rect(side * (8.1 + k * .2) - .12, stop, .24, s - 2*stop, '#12182c2a')
       }
       if (bridge) return
+      // Subtle asphalt resurfacing patches & longitudinal utility trench seams
+      for (let p = 0; p < 3; p++) {
+        const px = -6.8 + texRng() * 11.4, py = 18 + texRng() * (s - 38)
+        const pw = 1.6 + texRng() * 2.2, ph = 3.2 + texRng() * 6.4
+        rect(px, py, pw, ph, texRng() > .5 ? 'rgba(22,25,30,.15)' : 'rgba(92,96,104,.11)')
+        ctx.strokeStyle = 'rgba(14,16,20,.42)'; ctx.lineWidth = .06
+        ctx.strokeRect(px, py, pw, ph)
+      }
+      // Cat's-eye reflective lane studs along the double-yellow centerline
+      for (let y = stop + 5; y < s - stop - 4; y += 8) {
+        rect(-.07, y, .14, .22, '#f5d47a')
+      }
       // Subtle center-lane oil drip darkening & longitudinal tar-sealed cracks
       for (const lane of [-6, -2, 2, 6]) {
         rect(lane - .38, stop + 2, .76, s - 2 * stop - 4, '#0c0f1414')
       }
-      for (let c = 0; c < 6; c++) {
+      for (let c = 0; c < 8; c++) {
         let cx = -7.2 + texRng() * 14.4, cy = 15 + texRng() * (s - 30)
         ctx.strokeStyle = '#1b1d2290'
-        ctx.lineWidth = .09 + texRng() * .07
+        ctx.lineWidth = .08 + texRng() * .065
         ctx.beginPath()
         ctx.moveTo(cx, cy)
         for (let k = 0; k < 5; k++) {
@@ -104,7 +154,7 @@ function roadTexture(random, bridge = false) {
         }
         ctx.stroke()
       }
-      // Bolted iron manhole covers along curb lanes
+      // Bolted iron manhole covers & water valve caps along curb lanes
       for (const my of [28, 56, 76]) {
         const mx = (my === 56 ? -2.2 : 2.1)
         ctx.fillStyle = '#25272c'
@@ -113,17 +163,22 @@ function roadTexture(random, bridge = false) {
         ctx.beginPath(); ctx.arc(mx, my, .39, 0, Math.PI * 2); ctx.fill()
         ctx.strokeStyle = '#181a1f'; ctx.lineWidth = .04
         ctx.beginPath(); ctx.arc(mx, my, .28, 0, Math.PI * 2); ctx.stroke()
+        ctx.beginPath(); ctx.arc(mx, my, .14, 0, Math.PI * 2); ctx.stroke()
       }
+      // High-contrast thermoplastic zebra crosswalks with subtle tire-track wear
       for (const y of [10.2, s - 13.8]) {
-        for (let x = -7.8; x < 8; x += 1.05) rect(x, y, .58, 3.6, '#d4d3c9')
+        for (let x = -7.8; x < 8; x += 1.05) rect(x, y, .58, 3.6, '#dad8ce')
+        for (const lane of [-6, -2, 2, 6]) {
+          for (const wheel of [-.86, .86]) rect(lane + wheel - .26, y, .52, 3.6, 'rgba(54,57,62,.16)')
+        }
       }
       for (const turn of [0, 1]) {
         ctx.save()
         if (turn) {ctx.translate(0, s); ctx.rotate(Math.PI)}
-        rect(.18, s-15.35, 7.5, .38, '#e5e1d5')
+        rect(.18, s-15.35, 7.5, .40, '#eae6da')
         for (const x of [2, 6]) {
-          rect(x-.11, s-25, .22, 4, '#d3d0c8')
-          ctx.fillStyle = '#d3d0c8'
+          rect(x-.11, s-25, .22, 4, '#d8d5cc')
+          ctx.fillStyle = '#d8d5cc'
           ctx.beginPath()
           ctx.moveTo(x, s-19)
           ctx.lineTo(x-.65, s-21.5)
@@ -156,9 +211,13 @@ function roadTexture(random, bridge = false) {
         rect(px, py + 2.12, 2.2, .08, 'rgba(30,28,26,.16)')
       }
       for (let i = 0; i < 4; i++) {
-        rect(9.8, 9.8, 3.5, .6, '#c09a5c')
-        // Gutter dirt & tire scuff shading along concrete curb edge
-        rect(8.6, 9, .9, 86, 'rgba(22,20,18,.18)')
+        // Tactile yellow ADA detectable warning strip & granite curb coping at corners
+        rect(9.8, 9.8, 3.5, .64, '#caa156')
+        for (let dot = 0; dot < 8; dot++) rect(10.0 + dot * .42, 9.96, .16, .16, '#8b6a2c')
+        for (let dot = 0; dot < 8; dot++) rect(10.0 + dot * .42, 10.22, .16, .16, '#8b6a2c')
+        // Crisp granite curb coping highlight & gutter drainage shadow
+        rect(9.0, 9.0, .34, 86, '#a7a59d')
+        rect(8.55, 9, .85, 86, 'rgba(20,18,16,.22)')
         for (let k = 0; k < 36; k++) {
           const rng = k < 28 ? random : texRng
           const x = 1 + rng()*6, y = 19 + rng()*65
@@ -168,12 +227,20 @@ function roadTexture(random, bridge = false) {
         ctx.rotate(Math.PI * .5)
       }
     }
-    const pixels = ctx.getImageData(0, 0, n, n)
-    for (let i = 0; i < pixels.data.length; i += 4) {
-      const f = (random()-.5) * 23
-      pixels.data[i] += f; pixels.data[i+1] += f; pixels.data[i+2] += f
+    // Preserve exact canonical PRNG state in O(log N) without freezing main thread on 2.36M pixels
+    const canonicalCount = (bridge ? 512 : 1536) ** 2
+    if (typeof random.skip === 'function') random.skip(canonicalCount)
+    else for (let p = 0; p < canonicalCount; p++) random()
+    // Fast GPU-friendly tiled asphalt aggregate grain overlay (< 2ms)
+    const pat = typeof ctx.createPattern === 'function' ? ctx.createPattern(getGrainCanvas(), 'repeat') : null
+    if (pat) {
+      ctx.save()
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.globalCompositeOperation = 'overlay'
+      ctx.fillStyle = pat
+      ctx.fillRect(0, 0, n, n)
+      ctx.restore()
     }
-    ctx.putImageData(pixels, 0, 0)
   })
   map.wrapS = map.wrapT = THREE.RepeatWrapping
   if (!bridge) map.repeat.set(16,7)
@@ -277,6 +344,7 @@ function rayGrid(items,traffic=false) {
 export function createCity(scene) {
   let seed = 0x32bcf21
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  random.skip = steps => { seed = skipLcg(seed, steps) }
   const choice = xs => xs[Math.floor(random()*xs.length)]
   // Props have an independent stream so dressing a sidewalk never changes
   // the building footprints or the skyline.

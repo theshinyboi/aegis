@@ -57,7 +57,7 @@ export async function makeView(canvas,video) {
   scene.userData.isSoftwareGl=isSoftwareGl
   scene.userData.isDesktop=platform.isDesktop
   renderer.toneMapping=T.ACESFilmicToneMapping
-  renderer.toneMappingExposure=1.05
+  renderer.toneMappingExposure=1.08
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   renderer.shadowMap.autoUpdate=false
@@ -90,18 +90,19 @@ export async function makeView(canvas,video) {
     pmrem.dispose();radiance.dispose()
     source.width=source.height=1
   }
-  scene.environmentIntensity=.87
+  scene.environmentIntensity=.92
   scene.environmentRotation.y=2.1
-  scene.fog=new T.FogExp2(0x9eaec2,.00058)
+  scene.fog=new T.FogExp2(0x9eb7cc,.00046)
   const lightDir=new V(-.44,.96,.58).normalize()
-  const sun=new T.DirectionalLight(0xffe3bd,3.65)
+  const sun=new T.DirectionalLight(0xffe9cf,4.15)
   sun.castShadow=true
-  sun.shadow.mapSize.set(1536,1536)
-  Object.assign(sun.shadow.camera,{left:-96,right:96,top:96,bottom:-96,near:1,far:630})
+  const smSize=isSoftwareGl?1024:1536
+  sun.shadow.mapSize.set(smSize,smSize)
+  Object.assign(sun.shadow.camera,{left:-104,right:104,top:104,bottom:-104,near:1,far:640})
   sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.bias=-.00018;sun.shadow.normalBias=.055
-  const rim=new T.DirectionalLight(0xa6cfff,.57);rim.position.set(1,1,-2)
-  const hemi=new T.HemisphereLight(0xc4dfff,0xffdbbb,1.12)
+  sun.shadow.bias=-.00014;sun.shadow.normalBias=.042
+  const rim=new T.DirectionalLight(0xa6cfff,.62);rim.position.set(1,1,-2)
+  const hemi=new T.HemisphereLight(0xc2dfff,0xf5d6ba,1.08)
   scene.add(sun,sun.target,rim,hemi)
   const dusk={value:0}
   const weather=seasonalLight(scene,sun,rim,hemi,lightDir,dusk)
@@ -423,14 +424,14 @@ export async function makeView(canvas,video) {
       renderer.shadowMap.needsUpdate=!!size
       lastShadow=-Infinity;dirty=true
     }
-    shadowInterval=isSoftwareGl?([1,.32,.26,.22,.18,.18][tier]??.26):([1,.26,.18,.14,.11,.09][tier]??.18)
+    shadowInterval=isSoftwareGl?([1,.45,.38,.32,.28,.25][tier]??.38):([1,.34,.28,.22,.18,.15][tier]??.28)
     reflections=Math.max(0,Math.min(2,Number(v.reflections??1)|0))
-    reflectionHz=isSoftwareGl?6:reflections===2?12:8
+    reflectionHz=isSoftwareGl?2:reflections===2?8:5
     stamp=-Infinity
-    const rw=isSoftwareGl?192*(reflections||1):reflections===2?(platform.isDesktop?768:576):320
-    const rh=isSoftwareGl?108*(reflections||1):reflections===2?(platform.isDesktop?432:324):180
+    const rw=isSoftwareGl?192*(reflections||1):reflections===2?(platform.isDesktop?640:512):320
+    const rh=isSoftwareGl?108*(reflections||1):reflections===2?(platform.isDesktop?360:288):180
     reflected.setSize(rw,rh)
-    applyAnisotropy(v.anisotropy??8)
+    applyAnisotropy(v.anisotropy??4)
     fx.configure(v,{isDesktop:platform.isDesktop})
     const nextRes=Number(v.resolution)||90
     if(resolutionSetting!==nextRes||ratio!==1){
@@ -472,30 +473,38 @@ export async function makeView(canvas,video) {
     // The deck starts in reflection range. Schedule shadows before the
     // first city draw, including the mirror pass, so a PCF sampler never
     // sees an uninitialized fallback texture on the first frame.
-    if(!inGarage&&((dirty&&(time-lastShadow>=shadowInterval||time<=lastShadow))||last.distanceToSquared(where)>32*32)){
+    // Enforce shadowInterval cooldown on movement as well so high-speed flight
+    // never stalls the GPU by re-rendering the city shadow map repeatedly.
+    const moveShadowDist=speed>.35?68:44
+    if(!inGarage&&(time<=lastShadow||((dirty||last.distanceToSquared(where)>moveShadowDist*moveShadowDist)&&time-lastShadow>=shadowInterval))){
       lastShadow=time
       last.copy(where);sun.target.position.copy(where);sun.position.copy(where).addScaledVector(lightDir,335)
       renderer.shadowMap.needsUpdate=true;dirty=false
     }
-    refStrength.value=inGarage||!reflections||scene.userData.inTunnel?0:1-T.MathUtils.smoothstep(Math.abs(where.z),110,225)
+    const altFade=1-T.MathUtils.smoothstep(where.y,115,152)
+    refStrength.value=inGarage||!reflections||scene.userData.inTunnel?0:(1-T.MathUtils.smoothstep(Math.abs(where.z),110,225))*altFade
     if(!inGarage&&scene.userData.optimizer){
       scene.userData.optimizer.update(camera,inArctic?'arctic':'city')
     }
-    if(refStrength.value===0)stamp=-Infinity
-    else if(time<stamp||((time-stamp>=1/reflectionHz)&&(
-      camera.position.distanceToSquared(refEye)>2.25||Math.abs(camera.quaternion.dot(refAngle))<.9992||
-      Math.abs(camera.fov-lastFov)>1.0||mirror.aspect!==camera.aspect))){
+    const effectiveRefHz=speed>.45?Math.min(reflectionHz,7):reflectionHz
+    if(refStrength.value<0.02||(isSoftwareGl&&reflections<2))stamp=-Infinity
+    else if(time<stamp||((time-stamp>=1/effectiveRefHz)&&(
+      camera.position.distanceToSquared(refEye)>24||Math.abs(camera.quaternion.dot(refAngle))<.994||
+      Math.abs(camera.fov-lastFov)>2.0||mirror.aspect!==camera.aspect))){
       stamp=time;lastFov=camera.fov;refEye.copy(camera.position);refAngle.copy(camera.quaternion)
       camera.getWorldDirection(dir)
       camUp.set(0,1,0).applyQuaternion(camera.quaternion)
       mirror.position.copy(camera.position);mirror.position.y=water.position.y*2-camera.position.y
       dir.y*=-1;camUp.y*=-1
       mirror.up.copy(camUp);mirror.lookAt(dir.add(mirror.position))
-      mirror.fov=camera.fov+4;mirror.aspect=camera.aspect;mirror.near=.2;mirror.far=9200
+      mirror.fov=camera.fov+4;mirror.aspect=camera.aspect;mirror.near=.4;mirror.far=2600
       mirror.updateProjectionMatrix();mirror.updateMatrixWorld()
       reflection.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
       skybox.position.copy(mirror.position);skybox.updateMatrix()
+      const prevShadowUpdate=renderer.shadowMap.needsUpdate
+      renderer.shadowMap.needsUpdate=false
       water.visible=false;renderer.setRenderTarget(reflected);renderer.render(scene,mirror);renderer.setRenderTarget(null)
+      renderer.shadowMap.needsUpdate=prevShadowUpdate
       skybox.position.copy(camera.position);skybox.updateMatrix();water.visible=true
     }
     if(!inGarage&&scene.userData.rain)scene.userData.rain.render(renderer,camera,skybox,water,where,reflections)
@@ -528,7 +537,12 @@ export async function makeView(canvas,video) {
   let preparing
   function warm(lead,active,deck,preload){
     if(preparing)return preparing
-    const next=()=>new Promise(done=>requestAnimationFrame(done))
+    if(isSoftwareGl){
+      scene.userData.warmStats={compiled:0,hiddenRevealed:0,parallel:false,skipped:true}
+      preparing=Promise.resolve(scene.userData.warmStats)
+      return preparing
+    }
+    const next=()=>new Promise(done=>setTimeout(()=>requestAnimationFrame(done),16))
     const queue=async()=>{
       await next()
       const extra=[...(scene.userData.flightPrograms||[]),...(preload?.()||[])].filter(Boolean)
@@ -555,12 +569,13 @@ export async function makeView(canvas,video) {
           for(const node of hidden)node.visible=false
           for(const root of extra){
             await next()
+            if(!active())break
             for(const node of hidden)node.visible=true
             renderer.compile(root,camera,scene)
             for(const node of hidden)node.visible=false
             compiled++
           }
-          if(lead&&lead.parent!==scene){
+          if(lead&&lead.parent!==scene&&active()){
             await next()
             for(const node of hidden)node.visible=true
             renderer.compile(lead,camera,scene)
@@ -576,10 +591,9 @@ export async function makeView(canvas,video) {
       }
       scene.userData.warmStats={compiled,hiddenRevealed:hidden.length,parallel:hasKhr}
       if(!active())return scene.userData.warmStats
-      // KHR finishes program compilation, but VAOs and instance buffers
-      // are still lazy. Exercise the launch views offscreen, one per RAF.
-      const probe=new T.PerspectiveCamera(83,1.78,.2,9200)
-      for(const [x,y,z,fall] of [[deck.x,deck.top+2,deck.spawnZ+3,0],[deck.x,deck.top+3,deck.exit,-12],[0,9,306,-4]]){
+      // Exercise only the primary launch view offscreen to prime VAOs without freezing startup.
+      const probe=new T.PerspectiveCamera(83,1.78,.2,2600)
+      for(const [x,y,z,fall] of [[deck.x,deck.top+2,deck.spawnZ+3,0],[deck.x,deck.top+3,deck.exit,-12]]){
         await next()
         if(!active())break
         probe.position.set(x,y,z);probe.lookAt(x,y+fall,z-80)
@@ -642,5 +656,5 @@ export async function makeView(canvas,video) {
     }
     dirty=true
   }
-  return {scene,camera,renderer,render,configure,sunset,setArcticMode,warm,afterDraw,primePark,weather,platform,get isDesktop(){return platform.isDesktop},get isSoftwareGl(){return isSoftwareGl},get dusk(){return dusk.value===1},get arctic(){return inArctic},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(s!==ratio){ratio=s;resize()}}}
+  return {scene,camera,renderer,render,configure,sunset,setArcticMode,warm,afterDraw,primePark,weather,platform,get isDesktop(){return platform.isDesktop},get isSoftwareGl(){return isSoftwareGl},get dusk(){return dusk.value===1},get arctic(){return inArctic},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(Math.abs(s-ratio)>=0.04){ratio=s;resize()}}}
 }

@@ -1,12 +1,14 @@
 import * as T from 'three'
 import {createTonyNpc} from './hall.js'
 import {cycleTonyOutfit,loadTonyOutfitId,saveTonyOutfitId} from './stark-outfits.js'
+import {assemblyDuration,latches} from './assembly.js'
+import {isNanotechSuitUp,NANOTECH_DURATION,NANOTECH_TICKS} from './nanotech-suitup.js'
 
 const V=T.Vector3,{sin,cos,PI,max,min}=Math
 
-// Open-City Civilian Tony Stark & Prehensile Remote Suit-Up (Ctrl + X)
-// + Broken-Suit Emergency Eject (press Enter for a random suit to fly in and cover Tony)
-// + Stark Tower Balcony Launch Mid-Air Suit-Up (armor pieces visibly fly onto Tony mid-air)
+// Open-City Civilian Tony Stark & Integrated Menu Suit-Up (Ctrl + X / Enter)
+// + Broken-Suit Emergency Eject (press Enter for a backup suit to assemble onto Tony)
+// + Stark Tower Balcony Launch Mid-Air Suit-Up (real menu assembly / nanotech wraps Tony mid-air)
 const PART_DEFS=[
   {name:'Left Boot',     kind:'boot',   target:[ -.13, .22, 0 ], slot:2, delay:.00},
   {name:'Right Boot',    kind:'boot',   target:[  .13, .22, 0 ], slot:2, delay:.05},
@@ -68,7 +70,7 @@ function buildModuleGeometry(kind){
 }
 
 export function createPrehensileSuit(scene,{
-  suits,finishes,statue,hero,land,trace,fx,sound,notify,voice,onComplete
+  suits,finishes,statue,hero,land,trace,fx,sound,notify,voice,onSuitSync,onComplete
 }){
   const root=new T.Group()
   root.name='Open-City Tony & Prehensile Armor'
@@ -89,6 +91,7 @@ export function createPrehensileSuit(scene,{
   root.add(tonyHolder,sentryHolder,piecesGroup)
 
   let active=false,calling=false,callTime=0,latchCount=0
+  let suitUpMode='assembly',suitUpDuration=assemblyDuration,suitUpTicks=latches,tickIdx=0
   let brokenMode=false,airborneLaunch=false,silentEnter=false
   let walkPhase=0,walkWeight=0,runBlend=0,bodyOffsetYaw=0,turnRate=0
   const sentryPos=new V()
@@ -116,10 +119,14 @@ export function createPrehensileSuit(scene,{
   function stepOut({suit,pos,vel,yaw,onStepOut,broken=false,silent=false,keepVelocity=false}){
     if(active)return false
     active=true
-    calling=false;callTime=0;latchCount=0
+    calling=false;callTime=0;latchCount=0;tickIdx=0
     brokenMode=!!broken;airborneLaunch=false;silentEnter=!!silent
     suitIndex=suit
     walkPhase=0;walkWeight=0;runBlend=0;bodyOffsetYaw=0;turnRate=0
+    tonyHolder.visible=true
+    tonyHolder.scale.setScalar(1)
+    hero?.assembly?.close?.()
+    hero?.nanotechSuitUp?.close?.()
     clearPieces()
 
     if(!broken){
@@ -203,82 +210,58 @@ export function createPrehensileSuit(scene,{
     }
     airborneLaunch=!!opts.airborneLaunch
     const wasBroken=brokenMode
+    const suitDef=suits[suitIndex]
+    const isNano=isNanotechSuitUp(suitDef)
+    suitUpMode=isNano?'nanotech':'assembly'
+    suitUpDuration=isNano?NANOTECH_DURATION:assemblyDuration
+    suitUpTicks=isNano?NANOTECH_TICKS:latches
+    tickIdx=0
     calling=true
     callTime=0
     latchCount=0
-    sentryHolder.visible=false
     clearPieces()
 
-    const pal=finishes[suitIndex]||finishes[0]
-    const tintHex=suits[suitIndex]?.color??0x68e8ff
-    const shellMat=new T.MeshStandardMaterial({color:pal[2],metalness:.88,roughness:.19})
-    const accentMat=new T.MeshStandardMaterial({color:pal[4],metalness:.9,roughness:.17})
-    const glowMat=new T.MeshStandardMaterial({color:tintHex,emissive:tintHex,emissiveIntensity:2.6,metalness:.2,roughness:.15})
-    activePlumeMat=makePrehensilePlumeMat(tintHex)
-    const plumeGeo=new T.CylinderGeometry(.018,.068,.42,10,1,true)
-    plumeGeo.rotateX(PI*.5)
-    plumeGeo.translate(0,0,.24)
-
-    const distToSentry=wasBroken?99:sentryPos.distanceTo(playerPos)
-    const sy=sin(yaw),cy=cos(yaw)
-    PART_DEFS.forEach((def,idx)=>{
-      const g=new T.Group()
-      const piece=new T.Mesh(buildModuleGeometry(def.kind),def.slot===4?accentMat:shellMat)
-      piece.castShadow=true
-      g.add(piece)
-      if(def.reactor){
-        const core=new T.Mesh(new T.CylinderGeometry(.058,.058,.03,16),glowMat)
-        core.rotation.x=PI*.5;core.position.z=-.105
-        g.add(core)
-      }
-      if(def.kind==='helmet'){
-        const visor=new T.Mesh(new T.TorusGeometry(.088,.014,6,14,PI*.75),glowMat)
-        visor.position.set(0,.02,-.095);visor.rotation.z=PI*.125
-        g.add(visor)
-      }
-      const plume=new T.Mesh(plumeGeo,activePlumeMat)
-      g.add(plume)
-
-      const start=(!wasBroken&&!airborneLaunch&&distToSentry>4.5)
-        ?sentryPos.clone().add(new V(def.target[0]*1.5,def.target[1]+.4,def.target[2]))
-        :new V(
-          playerPos.x+sy*(12+idx*2.0)+cy*((idx%2?1:-1)*(5.5+idx*.8)),
-          playerPos.y+(airborneLaunch?10:7)+idx*1.6,
-          playerPos.z+cy*(12+idx*2.0)-sy*((idx%2?1:-1)*(5.5+idx*.8))
-        )
-      const apex=new V(
-        (start.x+playerPos.x)*.5+((idx%2?1:-1)*(3.2+idx*.4)),
-        max(start.y,playerPos.y)+2.6+(idx%3)*1.1,
-        (start.z+playerPos.z)*.5
-      )
-      g.position.copy(start)
-      piecesGroup.add(g)
-      flyingPieces.push({
-        def,mesh:g,plume,
-        start,apex,
-        latched:false
-      })
-    })
+    const tintHex=suitDef?.color??0x68e8ff
+    if(sentryHolder.visible){
+      fx?.flash?.(sentryPos.clone().setY(sentryPos.y+1.1),tintHex,1.8,.12)
+      fx?.wave?.(sentryPos.clone().setY(sentryPos.y+1.0),3.2)
+    }
+    sentryHolder.visible=false
+    // Immediately hide Tony Stark the instant suit-up begins so civilian mesh never clips through the assembling armor
+    tonyHolder.visible=false
+    tonyHolder.scale.setScalar(1)
+    if(typeof onSuitSync==='function')onSuitSync(suitIndex)
+    else hero?.setSuit?.(suitIndex)
+    hero?.assembly?.close?.()
+    hero?.nanotechSuitUp?.close?.()
+    if(hero?.root)hero.root.visible=true
 
     sound?.click?.()
     if(airborneLaunch){
-      voice?.('Deploying armor for balcony intercept. Mid-air suit-up engaged.',true)
-      notify?.(`BALCONY SUIT-UP   /   ${suits[suitIndex]?.title||'Armor'} plates locking mid-air!`,2.0)
+      voice?.(isNano?'Deploying nanotech housing for balcony intercept. Mid-air suit-up engaged.':'Deploying armor for balcony intercept. Mid-air suit-up engaged.',true)
+      notify?.(`BALCONY SUIT-UP   /   ${suitDef?.title||'Armor'} ${isNano?'nanotech':'assembly'} locking mid-air!`,2.0)
     }else if(wasBroken){
-      voice?.(`Summoning backup armor: ${suits[suitIndex]?.title||'Iron Man'}.`,true)
-      notify?.(`BACKUP SUIT INBOUND   /   ${suits[suitIndex]?.title||'Armor'} locking onto Tony Stark!`,2.0)
+      voice?.(`Summoning backup armor: ${suitDef?.title||'Iron Man'}.`,true)
+      notify?.(`BACKUP SUIT INBOUND   /   ${suitDef?.title||'Armor'} assembling onto Tony Stark!`,2.0)
+    }else if(isNano){
+      voice?.(`Nanotech housing deployed. ${suitDef?.title||'Armor'} wrapping Tony Stark.`,true)
+      notify?.(`NANOTECH SUIT-UP   /   ${suitDef?.title||'Armor'} deploying from Arc Reactor!`,1.8)
     }else{
-      voice?.('Prehensile propulsion online. Deploying remote armor modules.',true)
-      notify?.(`Prehensile Suit-Up   /   Summoning ${suits[suitIndex]?.title||'Armor'} modules!`,1.7)
+      voice?.(`Armor assembly online. Locking ${suitDef?.title||'Armor'} plates onto Tony Stark.`,true)
+      notify?.(`SUIT-UP ASSEMBLY   /   ${suitDef?.title||'Armor'} locking onto Tony Stark!`,1.8)
     }
     return true
   }
 
   function reset(){
     if(!active)return
-    active=false;calling=false;callTime=0;brokenMode=false;airborneLaunch=false
+    active=false;calling=false;callTime=0;latchCount=0;tickIdx=0;brokenMode=false;airborneLaunch=false
     clearPieces()
+    tonyHolder.visible=true
+    tonyHolder.scale.setScalar(1)
     root.visible=false
+    hero?.assembly?.close?.()
+    hero?.nanotechSuitUp?.close?.()
     if(hero?.root)hero.root.visible=true
   }
 
@@ -419,7 +402,7 @@ export function createPrehensileSuit(scene,{
       if(soloTimer<=0)soloGauntlet.visible=false
     }
     if(!active)return false
-    if(hero?.root)hero.root.visible=false
+    if(hero?.root)hero.root.visible=calling
     if(sentryNeedsRivalsSwap&&sentryHolder.visible&&suits[suitIndex]?.rivalsEndgameModel&&hero?.rivalsEndgame?.isReady?.()){
       const cloned=hero.rivalsEndgame.createStandingClone?.()
       if(cloned){
@@ -521,66 +504,56 @@ export function createPrehensileSuit(scene,{
       walkPhase=(walkPhase+(horizSpd*dt)/(1.38+1.15*runBlend))%1
     }
 
+    if(calling){
+      // Align Tony cleanly with the assembling Iron Man armor heading
+      const alignDiff=Math.atan2(sin(-bodyOffsetYaw),cos(-bodyOffsetYaw))
+      bodyOffsetYaw+=alignDiff*(1-Math.exp(-dt*12))
+    }
+
     tonyHolder.position.copy(pos)
     tonyHolder.rotation.set(0,yaw,0)
     tony.pose({
       phase:walkPhase,
-      weight:walkWeight,
-      run:runBlend,
+      weight:calling?0:walkWeight,
+      run:calling?0:runBlend,
       time,
       bodyYaw:PI+bodyOffsetYaw,
-      lookYaw:-bodyOffsetYaw*.65,
-      lookPitch:pitch,
-      turnRate,
-      callArm:calling?min(1,callTime*5):0
+      lookYaw:calling?0:-bodyOffsetYaw*.65,
+      lookPitch:calling?0:pitch,
+      turnRate:calling?0:turnRate,
+      callArm:calling?min(1,callTime*4.5)*(1-T.MathUtils.smoothstep(callTime,suitUpDuration*.45,suitUpDuration*.75)):0
     })
 
     if(calling){
       const effDt=slowMoOrbit?dt*.42:dt
       callTime+=effDt
       orbitAngle+=dt*1.9
-      if(activePlumeMat)activePlumeMat.uniforms.clock.value=time
-      const flightDur=airborneLaunch?.54:.60
-      let allLatched=true
-      for(let i=0;i<flyingPieces.length;i++){
-        const p=flyingPieces[i]
-        const [tx,ty,tz]=p.def.target
-        targetWorld.set(
-          pos.x+cy*tx+sy*tz,
-          pos.y+ty,
-          pos.z-sy*tx+cy*tz
-        )
-        const u=T.MathUtils.clamp((callTime-p.def.delay)/flightDur,0,1)
-        if(u<1){
-          allLatched=false
-          const inv=1-u
-          curvePt.set(
-            inv*inv*p.start.x+2*inv*u*p.apex.x+u*u*targetWorld.x,
-            inv*inv*p.start.y+2*inv*u*p.apex.y+u*u*targetWorld.y,
-            inv*inv*p.start.z+2*inv*u*p.apex.z+u*u*targetWorld.z
-          )
-          p.mesh.position.copy(curvePt)
-          p.mesh.lookAt(targetWorld)
-          p.plume.visible=u>0
-        }else{
-          p.mesh.position.copy(targetWorld)
-          p.mesh.rotation.set(0,yaw+bodyOffsetYaw,0)
-          p.plume.visible=false
-          if(!p.latched){
-            p.latched=true
-            latchCount++
-            sound?.latch?.(latchCount-1)
-            fx?.flash?.(targetWorld,suits[suitIndex]?.color??0x68e8ff,.95,.07)
-            if(latchCount%2===0)fx?.wave?.(targetWorld,2.6)
-          }
-        }
+      const isNano=suitUpMode==='nanotech'
+      // Keep Tony Stark completely hidden while the armor plates / nanotech assemble
+      tonyHolder.visible=false
+      tonyHolder.scale.setScalar(1)
+
+      while(tickIdx<suitUpTicks.length&&callTime>=suitUpTicks[tickIdx]){
+        const step=tickIdx++
+        latchCount=tickIdx
+        sound?.latch?.(isNano?(step%4):step)
+        const sparkY=isNano
+          ?(1.22+((step%2?1:-1)*min(.62,.12+step*.06)))
+          :(0.22+min(1.52,(step/max(1,suitUpTicks.length-1))*1.55))
+        targetWorld.set(pos.x,pos.y+sparkY,pos.z)
+        fx?.flash?.(targetWorld,suits[suitIndex]?.color??0x68e8ff,isNano?1.15:.92,.07)
       }
-      if(allLatched&&callTime>=(airborneLaunch?1.02:1.08)){
+
+      if(callTime>=suitUpDuration){
         const finishedAir=airborneLaunch||!onGroundNow
         const finishedSuit=suitIndex
-        active=false;calling=false;brokenMode=false;airborneLaunch=false
+        active=false;calling=false;callTime=0;tickIdx=0;brokenMode=false;airborneLaunch=false
         clearPieces()
+        tonyHolder.visible=true
+        tonyHolder.scale.setScalar(1)
         root.visible=false
+        hero?.assembly?.close?.()
+        hero?.nanotechSuitUp?.close?.()
         if(hero?.root)hero.root.visible=true
         fx?.wave?.(pos.clone().setY(pos.y+1.1),6.5)
         fx?.flash?.(pos.clone().setY(pos.y+1.2),suits[finishedSuit]?.color??0x68e8ff,2.4,.14)
@@ -599,12 +572,18 @@ export function createPrehensileSuit(scene,{
     get active(){return active},
     get calling(){return calling},
     get broken(){return brokenMode},
+    get airborne(){return airborneLaunch},
     get suitIndex(){return suitIndex},
+    get suitUpMode(){return suitUpMode},
+    get suitUpDuration(){return suitUpDuration},
+    get assemblyTime(){return calling?callTime:-1},
+    get bodyOffsetYaw(){return bodyOffsetYaw},
     get latchedPieces(){return latchCount},
     get outfit(){return tony.outfit},
     get gadget(){return TONY_GADGETS[selectedGadgetIdx]},
     get decoyPos(){return decoyTimer>0?decoyGroup.position:null},
     get slowMoOrbit(){return slowMoOrbit},
-    stats:()=>({active,calling,broken:brokenMode,suitIndex,latchedPieces:latchCount,walkPhase,walkWeight,outfit:tony.outfit.id,gadget:TONY_GADGETS[selectedGadgetIdx].id})
+    get tonyVisible(){return tonyHolder.visible},
+    stats:()=>({active,calling,broken:brokenMode,suitIndex,suitUpMode,assemblyTime:calling?callTime:-1,latchedPieces:latchCount,tonyVisible:tonyHolder.visible,walkPhase,walkWeight,outfit:tony.outfit.id,gadget:TONY_GADGETS[selectedGadgetIdx].id})
   }
 }

@@ -9,6 +9,7 @@ import {
   suitWeaponStyle
 } from './nano-weapons.js'
 import {getModel51Skin,getModel51Mode} from './model51-data.js'
+import {attachModel51PowerMods} from './model51-power-mods.js'
 
 // Smooth subframe reads of the two Blender control curves.
 function releaseCurve(cue,phase){
@@ -28,7 +29,7 @@ function mark50Modules({limbs,spine},modules,label='Mark 50',comic=false,finish=
   buildNanotechSuite({limbs,spine},modules,label,finish,resolvedStyle)
 }
 
-export function rig30(id,{head,spine,limbs},{modules,mat,rgb,finish,title}){
+export function rig30(id,{head,spine,hip,limbs},{modules,mat,rgb,finish,title}){
   const models={}
   function attach(name,parent,s,x,y,z,driver){
     let g=models[name]
@@ -622,6 +623,9 @@ export function rig30(id,{head,spine,limbs},{modules,mat,rgb,finish,title}){
     buildSpecialtyWristBlades({
       limbs,modules,label:prefix+' chronovium blade',finish:finish||rgb,style:'chronovium'
     })
+    if(isM51){
+      attachModel51PowerMods({hip,spine,limbs},modules)
+    }
   }
   // Attach suit-matched deployable forearm Nano Shield to every suit that doesn't
   // already mount mark50Modules (which builds its own forearm nanoshield) or Stealth (attached above).

@@ -25,23 +25,23 @@ export function paving(scene){
   }
   let x=Infinity,z=0,y=0,last
   return function update(view,ground){
-    if(!view||Math.abs(x-view.x)+Math.abs(z-view.z)+Math.abs(y-view.y)<9&&last===ground.revision)return
+    if(!view||Math.abs(x-view.x)+Math.abs(z-view.z)+Math.abs(y-view.y)<18&&last===ground.revision)return
     x=view.x;y=view.y;z=view.z;last=ground.revision
     for(const a of Object.values(layers))a.count=0
     function add(name,U,W,vertical,s,len){
       const X=vertical?W:U,Z=vertical?U:W
-      if((X-x)**2+(Z-z)**2+y*y>87**2||Math.abs(X)>831||Math.abs(Z)<93||Z>819||Z< -1235||
+      if((X-x)**2+(Z-z)**2+y*y>88**2||Math.abs(X)>831||Math.abs(Z)<93||Z>819||Z< -1235||
         Z< -1037&&X> -407&&X< -9)return
       for(let d=-len;d<=len;d+=.45)if(ground(X+(vertical?0:d),Z+(vertical?d:0))<-.012)return
       m.makeRotationY((vertical?Math.PI/2:0)+(s<0?Math.PI:0)).setPosition(X,name==="tactile"?.013:0,Z)
       const mesh=layers[name]
       if(mesh.count<mesh.instanceMatrix.count)mesh.setMatrixAt(mesh.count++,m)
     }
-    if(y<90)for(const vertical of [false,true])for(const side of [-1,1]){
+    if(y<82)for(const vertical of [false,true])for(const side of [-1,1]){
       const ax=vertical?side*92:0,az=vertical?0:side*92
       const u=vertical?z:x,w=vertical?x:z
-      for(let i=Math.floor((u-ax-90)/104);i<=Math.floor((u-ax+90)/104);i++)
-      for(let j=Math.ceil((w-az-100)/104);j<=Math.floor((w-az+100)/104);j++){
+      for(let i=Math.floor((u-ax-92)/104);i<=Math.floor((u-ax+92)/104);i++)
+      for(let j=Math.ceil((w-az-96)/104);j<=Math.floor((w-az+96)/104);j++){
         const a=i*104+ax,b=j*104+az
         if(side*(vertical?a+52:b)<92)continue
         for(const s of [-1,1]){

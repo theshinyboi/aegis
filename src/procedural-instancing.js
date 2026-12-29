@@ -171,6 +171,7 @@ export function buildProceduralInstancing({
   arcticMapGroup,cityGroup,
   arcticTerrainHeight,
   phX=52,phZ=0,
+  includeStarkTower=true,
   materials={}
 }={}){
   const dummy=new T.Object3D()
@@ -322,58 +323,62 @@ export function buildProceduralInstancing({
     buoyBase.frustumCulled=false;buoyLamp.frustumCulled=false
     cityGroup.add(buoyBase,buoyLamp)
 
-    // 2. Solar collector panels on Stark Plaza
-    const sn=cityData.solar.length
-    const panelGeo=qGeo(new T.BoxGeometry(2.8,.12,1.9).rotateX(-0.34).translate(0,.7,0))
-    const panelMat=new T.MeshPhysicalMaterial({color:0x102845,metalness:.82,roughness:.16,clearcoat:.9,clearcoatRoughness:.08})
-    const panels=new T.InstancedMesh(panelGeo,panelMat,sn)
-    panels.name='Instanced Solar Arrays'
-    for(let i=0;i<sn;i++){
-      const p=cityData.solar[i]
-      dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(0,p.yaw,0);dummy.scale.setScalar(p.scale)
-      dummy.updateMatrix()
-      panels.setMatrixAt(i,dummy.matrix)
-    }
-    panels.instanceMatrix.needsUpdate=true
-    panels.computeBoundingSphere()
-    cityGroup.add(panels)
-
-    // 3. Stark Plaza perimeter architectural bollards / stanchions
-    const stn=cityData.stanchions.length
-    if(stn>0){
-      const sGeo=qGeo(new T.CylinderGeometry(.12,.16,1.05,8).translate(0,.525,0))
-      const sMat=new T.MeshStandardMaterial({color:0x607288,metalness:.88,roughness:.24})
-      const stanchions=new T.InstancedMesh(sGeo,sMat,stn)
-      stanchions.name='Stark Plaza Instanced Stanchions'
-      for(let i=0;i<stn;i++){
-        const p=cityData.stanchions[i]
-        dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(0,0,0);dummy.scale.setScalar(1)
+    if(includeStarkTower){
+      // 2. Solar collector panels on Stark Plaza
+      const sn=cityData.solar.length
+      const panelGeo=qGeo(new T.BoxGeometry(2.8,.12,1.9).rotateX(-0.34).translate(0,.7,0))
+      const panelMat=new T.MeshPhysicalMaterial({color:0x102845,metalness:.82,roughness:.16,clearcoat:.9,clearcoatRoughness:.08})
+      const panels=new T.InstancedMesh(panelGeo,panelMat,sn)
+      panels.name='Instanced Solar Arrays'
+      for(let i=0;i<sn;i++){
+        const p=cityData.solar[i]
+        dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(0,p.yaw,0);dummy.scale.setScalar(p.scale)
         dummy.updateMatrix()
-        stanchions.setMatrixAt(i,dummy.matrix)
+        panels.setMatrixAt(i,dummy.matrix)
       }
-      stanchions.instanceMatrix.needsUpdate=true
-      stanchions.computeBoundingSphere()
-      cityGroup.add(stanchions)
-    }
+      panels.instanceMatrix.needsUpdate=true
+      panels.computeBoundingSphere()
+      cityGroup.add(panels)
 
-    // 4. Ambient drifting atmospheric motes around Stark Tower (zero-GC animation)
-    const mn=cityData.motes.length
-    const mGeo=qGeo(new T.OctahedronGeometry(.5,0))
-    const mMat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.58,blending:T.AdditiveBlending,depthWrite:false})
-    moteMesh=new T.InstancedMesh(mGeo,mMat,mn)
-    moteMesh.name='Stark Tower Atmospheric Motes'
-    moteMesh.frustumCulled=false
-    for(let i=0;i<mn;i++){
-      const p=cityData.motes[i]
-      dummy.position.set(phX+p.x,p.y,phZ+p.z);dummy.scale.setScalar(p.scale);dummy.updateMatrix()
-      moteMesh.setMatrixAt(i,dummy.matrix)
-      color.setHex(p.cyan?0x72eeff:0xffcf78)
-      moteMesh.setColorAt(i,color)
+      // 3. Stark Plaza perimeter architectural bollards / stanchions
+      const stn=cityData.stanchions.length
+      if(stn>0){
+        const sGeo=qGeo(new T.CylinderGeometry(.12,.16,1.05,8).translate(0,.525,0))
+        const sMat=new T.MeshStandardMaterial({color:0x607288,metalness:.88,roughness:.24})
+        const stanchions=new T.InstancedMesh(sGeo,sMat,stn)
+        stanchions.name='Stark Plaza Instanced Stanchions'
+        for(let i=0;i<stn;i++){
+          const p=cityData.stanchions[i]
+          dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(0,0,0);dummy.scale.setScalar(1)
+          dummy.updateMatrix()
+          stanchions.setMatrixAt(i,dummy.matrix)
+        }
+        stanchions.instanceMatrix.needsUpdate=true
+        stanchions.computeBoundingSphere()
+        cityGroup.add(stanchions)
+      }
+
+      // 4. Ambient drifting atmospheric motes around Stark Tower (zero-GC animation)
+      const mn=cityData.motes.length
+      const mGeo=qGeo(new T.OctahedronGeometry(.5,0))
+      const mMat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.58,blending:T.AdditiveBlending,depthWrite:false})
+      moteMesh=new T.InstancedMesh(mGeo,mMat,mn)
+      moteMesh.name='Stark Tower Atmospheric Motes'
+      moteMesh.frustumCulled=false
+      for(let i=0;i<mn;i++){
+        const p=cityData.motes[i]
+        dummy.position.set(phX+p.x,p.y,phZ+p.z);dummy.scale.setScalar(p.scale);dummy.updateMatrix()
+        moteMesh.setMatrixAt(i,dummy.matrix)
+        color.setHex(p.cyan?0x72eeff:0xffcf78)
+        moteMesh.setColorAt(i,color)
+      }
+      moteMesh.instanceMatrix.needsUpdate=true
+      if(moteMesh.instanceColor)moteMesh.instanceColor.needsUpdate=true
+      cityGroup.add(moteMesh)
+      animated.push({buoyBase,buoyLamp,moteMesh})
+    }else{
+      animated.push({buoyBase,buoyLamp})
     }
-    moteMesh.instanceMatrix.needsUpdate=true
-    if(moteMesh.instanceColor)moteMesh.instanceColor.needsUpdate=true
-    cityGroup.add(moteMesh)
-    animated.push({buoyBase,buoyLamp,moteMesh})
   }
 
   let buoyTimer=0

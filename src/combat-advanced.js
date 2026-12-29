@@ -267,9 +267,6 @@ export function createAdvancedCombatFlight(scene,{
     paintedTargets:[],
     paintTick:0,
     cobraTimer:0,
-    wallRunTimer:0,
-    wallRunNormal:new V(),
-    wallRunCooldown:0,
     hydroCombo:1,
     hydroTimer:0,
     hydroSprayCD:0,
@@ -556,7 +553,6 @@ export function createAdvancedCombatFlight(scene,{
     }
     state.guardActiveTimer=max(0,state.guardActiveTimer-dt)
     state.lastParryAge+=dt
-    state.wallRunCooldown=max(0,state.wallRunCooldown-dt)
     state.shatterCD=max(0,state.shatterCD-dt)
     state.satBoostCD=max(0,state.satBoostCD-dt)
     state.hydroSprayCD=max(0,state.hydroSprayCD-dt)
@@ -645,33 +641,6 @@ export function createAdvancedCombatFlight(scene,{
         state.windRechargeBonus=wt.rechargeBonus
         vel.y+=wt.updraft*dt
         vel.addScaledVector(lateral,sin(time*11)*wt.turbulence*dt)
-      }
-      // Item 15: Smart Wall-Run & Facade Kick-Off (grazing wall while holding Shift + W)
-      const nearWall=(hitL&&hitL.distance<2.3)?hitL:(hitR&&hitR.distance<2.3)?hitR:null
-      if(nearWall&&pressed?.('ShiftLeft','ShiftRight')&&pressed?.('KeyW')&&state.wallRunCooldown<=0){
-        if(state.wallRunTimer<=0){
-          state.wallRunTimer=2.0
-          state.wallRunNormal.copy(nearWall.normal)
-          showShimmer('FACADE WALL-RUN',1.1)
-        }
-      }
-    }
-    if(state.wallRunTimer>0){
-      state.wallRunTimer-=dt
-      if(pressed?.('KeyW')&&pressed?.('ShiftLeft','ShiftRight')){
-        vel.y=max(vel.y,8.5)
-        if(state.wallRunTimer<=0.05){
-          // Kick off upward boost at end of 2s wall-run
-          vel.addScaledVector(state.wallRunNormal,22)
-          vel.y+=18
-          fx?.wave?.(pos,6.5)
-          sound?.trick?.('dash')
-          showShimmer('FACADE KICK-OFF BOOST!',1.2)
-          onStuntScore?.(160,'WALL-RUN KICK')
-          state.wallRunCooldown=1.2
-        }
-      }else{
-        state.wallRunTimer=0
       }
     }
 

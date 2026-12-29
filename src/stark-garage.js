@@ -924,31 +924,51 @@ export function createStarkGarage(scene) {
 
   // Replace fallback mannequins with REAL full-detail cloned Iron Man armors from the Hangar/Bay!
   let realArmorsLoaded = false
+  let nextArmorPodIndex = 0
+  function populateSingleArmorPod(i, statueFn, indices = HALL_DISPLAY_SUITS) {
+    if (i < 0 || i >= armorPods.length || typeof statueFn !== 'function') return false
+    const suitIndex = indices[i] ?? i
+    const clone = statueFn(suitIndex)
+    if (!clone) return false
+    const slot = armorPods[i]
+    while (slot.children.length) slot.remove(slot.children[0])
+    // AEGIS hero/statue rigs face -Z locally; rotate Math.PI so all 7 suits face +Z toward the player!
+    clone.rotation.y = Math.PI
+    const box = new T.Box3().setFromObject(clone)
+    const h = Math.max(0.5, box.max.y - box.min.y)
+    const scale = 2.08 / h
+    clone.scale.setScalar(scale)
+    clone.updateMatrixWorld(true)
+    const scaledBox = new T.Box3().setFromObject(clone)
+    const cx = (scaledBox.min.x + scaledBox.max.x) * 0.5
+    const cz = (scaledBox.min.z + scaledBox.max.z) * 0.5
+    clone.position.set(-cx, -scaledBox.min.y, -cz)
+    slot.add(clone)
+    return true
+  }
   function populateArmors(statueFn, indices = HALL_DISPLAY_SUITS) {
     if (typeof statueFn !== 'function') return 0
     let count = 0
     for (let i = 0; i < armorPods.length; i++) {
-      const suitIndex = indices[i] ?? i
-      const clone = statueFn(suitIndex)
-      if (!clone) continue
-      const slot = armorPods[i]
-      while (slot.children.length) slot.remove(slot.children[0])
-      // AEGIS hero/statue rigs face -Z locally; rotate Math.PI so all 7 suits face +Z toward the player!
-      clone.rotation.y = Math.PI
-      const box = new T.Box3().setFromObject(clone)
-      const h = Math.max(0.5, box.max.y - box.min.y)
-      const scale = 2.08 / h
-      clone.scale.setScalar(scale)
-      clone.updateMatrixWorld(true)
-      const scaledBox = new T.Box3().setFromObject(clone)
-      const cx = (scaledBox.min.x + scaledBox.max.x) * 0.5
-      const cz = (scaledBox.min.z + scaledBox.max.z) * 0.5
-      clone.position.set(-cx, -scaledBox.min.y, -cz)
-      slot.add(clone)
-      count++
+      if (populateSingleArmorPod(i, statueFn, indices)) count++
     }
-    if (count > 0) realArmorsLoaded = true
+    if (count > 0) {
+      nextArmorPodIndex = armorPods.length
+      realArmorsLoaded = true
+    }
     return count
+  }
+  function stepPopulateArmors(statueFn, budget = 1, indices = HALL_DISPLAY_SUITS) {
+    if (realArmorsLoaded || typeof statueFn !== 'function') return 0
+    let built = 0
+    while (nextArmorPodIndex < armorPods.length && built < budget) {
+      const ok = populateSingleArmorPod(nextArmorPodIndex, statueFn, indices)
+      if (!ok) return built
+      nextArmorPodIndex++
+      built++
+    }
+    if (nextArmorPodIndex >= armorPods.length) realArmorsLoaded = true
+    return built
   }
 
   // CENTERPIECE: Recessed multi-tier circular steel-grated gantry platform
@@ -1224,7 +1244,8 @@ export function createStarkGarage(scene) {
 
   function openElevator(currentFloor, onSelect, {onReleaseLock, onClose} = {}) {
     if (Date.now() < elevBusyUntil) return false
-    elevCallback = onSelect
+    elevBusyUntil = 0
+    elevCallback = typeof onSelect === 'function' ? onSelect : null
     elevCloseCallback = onClose || null
     elevFloor = currentFloor || 'garage'
     elevOpen = true
@@ -1360,6 +1381,7 @@ export function createStarkGarage(scene) {
     isInside,
     atExitBay,
     populateArmors,
+    stepPopulateArmors,
     prompt,
     interact,
     openElevator,

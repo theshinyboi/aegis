@@ -148,9 +148,9 @@ function bindShell(rig,shutters,sections,armor,parts) {
       select(state.statue?0:state.showcase||state.assembly>=0?2:1)
     },
     assembly:{
-      update(t){
+      update(t,fromOpen=false){
         const built=active.count
-        active.update(t)
+        active.update(t,fromOpen)
         // The first classic assembly after leaving Titan creates its own
         // panels after pose(). Give them this frame's suit proportions too.
         if(!built&&active.count)for(const m of rig.spine.children){

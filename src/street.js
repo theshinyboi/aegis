@@ -72,26 +72,32 @@ export async function makeRain(scene,city){
       float factor=clamp((.123+.565*fres)*blend*wet*pad.x*pad.y,0.,.54);
       factor*=clamp(1.05-roughRock*.24,.6,1.);
       outgoingLight=mix(outgoingLight,glance*vec3(.92,.93,.97),factor);
-      vec3 reflectedDir=reflect(-axis,normalize(vec3(slopes.x*.48,1.,slopes.y*.48)));
-      outgoingLight+=diffuseStreet*pow(max(0.,dot(sunDir,reflectedDir)),42.)*(.38*wetMask*wetness*pools*isRoad)*(1.-rain);
+      vec3 roadNorm=normalize(vec3(slopes.x*.48,1.,slopes.y*.48));
+      vec3 reflectedDir=reflect(-axis,roadNorm);
+      // Dry asphalt sun-grazing aggregate & wheel-polished lane sheen + crisp wet puddle sun glint
+      float drySheen=pow(max(0.,dot(sunDir,reflectedDir)),18.)*(.045+.075*abrasion*tires)*(1.-roughRock*.42)*isRoad*(1.-rain);
+      float wetGlint=pow(max(0.,dot(sunDir,reflectedDir)),52.)*(.46*wetMask*wetness*pools*isRoad)*(1.-rain);
+      float curbFres=pow(max(1.-axis.y,0.),3.)*isRoad*(1.-roughRock*.45)*.055*(1.-rain*.6);
+      outgoingLight+=diffuseStreet*(drySheen+wetGlint)+vec3(.68,.78,.92)*curbFres*(.35+.65*abrasion);
       #include <opaque_fragment>`)
    }
  }
+ let lastRainRef=0,lastRefW=0,lastRefH=0
  function render(renderer,camera,sky,water,where,reflections=2){
-   if(!reflections){active.value=0;return}
-   target.setSize(448*reflections,256*reflections)
+   if(!reflections||scene.userData.isSoftwareGl){active.value=0;return}
+   const rw=384*reflections,rh=216*reflections
+   if(rw!==lastRefW||rh!==lastRefH){lastRefW=rw;lastRefH=rh;target.setSize(rw,rh)}
    active.value=(1-T.MathUtils.smoothstep(where.y,20,78))*T.MathUtils.smoothstep(climate.wetness.value,.02,.22)
    if(camera.position.y<.03||Math.abs(where.z)<61||active.value<.001){active.value=0;return}
+   const now=performance.now()
+   if(now-lastRainRef<125)return
+   lastRainRef=now
    mirror.position.copy(camera.position);mirror.position.y=-camera.position.y
    forward.copy(camera.getWorldDirection(forward));forward.y*=-1
    vertical.set(0,1,0).applyQuaternion(camera.quaternion);vertical.y*=-1
    mirror.up.copy(vertical);mirror.lookAt(forward.add(mirror.position))
-   mirror.fov=Math.min(camera.fov+7,120);mirror.aspect=camera.aspect;mirror.near=.2;mirror.far=9200
+   mirror.fov=Math.min(camera.fov+7,120);mirror.aspect=camera.aspect;mirror.near=.2;mirror.far=900
    mirror.updateProjectionMatrix();mirror.updateMatrixWorld()
-   // Reflect around the asphalt. Using the reflected camera's oblique near
-   // plane clips the submerged half-space in hardware and shares shader
-   // programs with the main pass. No second family of per-material clipping
-   // shaders is needed just to render puddles.
    plane.normal.set(0,1,0);plane.constant=-.008
    plane.applyMatrix4(mirror.matrixWorldInverse)
    const m=mirror.projectionMatrix.elements
@@ -102,11 +108,14 @@ export async function makeRain(scene,city){
    m[2]=c.x*factor;m[6]=c.y*factor;m[10]=c.z*factor+1;m[14]=plane.constant*factor
    mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert()
    tilt.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
+   const prevNeed=renderer.shadowMap.needsUpdate
+   renderer.shadowMap.needsUpdate=false
    for(const mat of materials)mat.visible=false
    sky.position.copy(mirror.position);water.visible=false
    renderer.setRenderTarget(target);renderer.render(scene,mirror);renderer.setRenderTarget(null)
    sky.position.copy(camera.position);water.visible=true
    for(const mat of materials)mat.visible=true
+   renderer.shadowMap.needsUpdate=prevNeed
  }
  return {render}
 }

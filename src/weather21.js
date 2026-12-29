@@ -222,21 +222,21 @@ export function seasonalLight(scene,sun,rim,hemi,sunDir,dusk){
     // closed cloud layer. Leave enough contrast for a red suit in a canyon.
     const soft=Math.min(1,.9*cloud+.34*fog),cut=1-.76*cloud-.34*fog
     const shift=.986+.014*Math.cos(elapsed*.223)
-    sun.color.setHex(late?0xffaf73:0xffe6c8).lerp(key.setHex(late?0xffd0ae:0xc2dcf7),soft*.93)
-    sun.intensity=(late?4.47:4.09)*Math.max(.125,cut)*shift
-    sun.shadow.intensity=1-.47*soft
-    sun.shadow.radius=1.28+cloud*2.7
-    rim.color.setHex(late?0xffdaa4:0xc0e0ff).lerp(fill.setHex(0x9bc4eb),soft)
-    rim.intensity=(late?.41:.52)+.18*cloud
-    scene.environmentIntensity=(late?.675:.91)-.146*soft-.128*water
-    hemi.color.setHex(late?0xa9bbf3:0xc8e1ff).lerp(sky.setHex(0xb4c9e2),soft)
-    hemi.groundColor.setHex(late?0xf8a67e:0xf3d6c1).lerp(ground.setHex(0xa6b8c5),soft)
-    hemi.intensity=(late?1.12:1.04)+.42*soft-.21*water
-    scene.fog.color.setHex(late?0xc99c8b:0x9eb7ca)
+    sun.color.setHex(late?0xffb275:0xffebd2).lerp(key.setHex(late?0xffd2b0:0xc4dff9),soft*.93)
+    sun.intensity=(late?4.68:4.36)*Math.max(.13,cut)*shift
+    sun.shadow.intensity=1-.45*soft
+    sun.shadow.radius=1.15+cloud*2.6
+    rim.color.setHex(late?0xffdca8:0xbce0ff).lerp(fill.setHex(0x9bc4eb),soft)
+    rim.intensity=(late?.48:.58)+.18*cloud
+    scene.environmentIntensity=(late?.74:.96)-.14*soft-.12*water
+    hemi.color.setHex(late?0xa8bcf6:0xc2dfff).lerp(sky.setHex(0xb4c9e2),soft)
+    hemi.groundColor.setHex(late?0xf7a47c:0xf2d4be).lerp(ground.setHex(0xa6b8c5),soft)
+    hemi.intensity=(late?1.08:1.00)+.42*soft-.21*water
+    scene.fog.color.setHex(late?0xcb9e8c:0x9eb8cc)
       .lerp(atmosphere.setHex(late?0x967f85:0x8b9faf),soft)
       .lerp(atmosphere.setHex(0x657d91),water*.93)
       .lerp(atmosphere.setHex(late?0xc8ada4:0xb4bec4),fog*.91)
-    scene.fog.density=(late?.00062:.00054)+.00020*cloud+.00058*water+.00145*fog
+    scene.fog.density=(late?.00054:.00044)+.00020*cloud+.00056*water+.00142*fog
     direction.set(-.44,late?.22:.885,late?-.8:.62).normalize()
     wind.value.set(-2.9,-1.14)
     if(sunDir.distanceToSquared(direction)>1.e-9){sunDir.copy(direction);return true}
