@@ -1,0 +1,277 @@
+// Pure Marvel's Avengers-inspired Iron Man combat rules:
+// - Hold RMB: over-the-shoulder aim mode (no auto-beam)
+// - RMB + LMB: aimed repulsor fire
+// - LMB (without RMB): expanded melee combo + short-range target-lock jet-dash strike
+
+export const SHORT_MELEE_DASH_MAX_RANGE = 22
+export const SHORT_MELEE_DASH_MIN_RANGE = 2.6
+
+export const MELEE_MOVE_SPECS = Object.freeze({
+  punch: Object.freeze({
+    id: 'punch',
+    label: 'Repulsor Jab',
+    clip: 'punch',
+    dur: 0.34,
+    hitAt: 0.34,
+    dmg: 30,
+    reach: 2.85,
+    knock: 13,
+    lift: 1.5,
+    radius: 1.55,
+    hitstop: 0.036,
+    palmBlast: false,
+    jetDash: false,
+    spin: false,
+    slam: false
+  }),
+  cross: Object.freeze({
+    id: 'cross',
+    label: 'Power Cross',
+    clip: 'cross',
+    dur: 0.40,
+    hitAt: 0.38,
+    dmg: 40,
+    reach: 3.05,
+    knock: 17,
+    lift: 2.0,
+    radius: 1.75,
+    hitstop: 0.044,
+    palmBlast: false,
+    jetDash: false,
+    spin: false,
+    slam: false
+  }),
+  spinKick: Object.freeze({
+    id: 'spinKick',
+    label: 'Jet Spin Kick',
+    clip: 'kick',
+    dur: 0.48,
+    hitAt: 0.44,
+    dmg: 52,
+    reach: 3.35,
+    knock: 23,
+    lift: 3.5,
+    radius: 2.15,
+    hitstop: 0.056,
+    palmBlast: false,
+    jetDash: false,
+    spin: true,
+    slam: false
+  }),
+  uppercut: Object.freeze({
+    id: 'uppercut',
+    label: 'Thruster Uppercut',
+    clip: 'uppercut',
+    dur: 0.48,
+    hitAt: 0.40,
+    dmg: 56,
+    reach: 3.05,
+    knock: 22,
+    lift: 12.5,
+    radius: 1.95,
+    hitstop: 0.058,
+    palmBlast: false,
+    jetDash: false,
+    spin: false,
+    slam: false
+  }),
+  repulsorPalm: Object.freeze({
+    id: 'repulsorPalm',
+    label: 'Repulsor Palm Blast',
+    clip: 'pulse',
+    dur: 0.52,
+    hitAt: 0.36,
+    dmg: 68,
+    reach: 5.4,
+    knock: 32,
+    lift: 4.0,
+    radius: 2.9,
+    hitstop: 0.068,
+    palmBlast: true,
+    jetDash: false,
+    spin: false,
+    slam: false
+  }),
+  jetRam: Object.freeze({
+    id: 'jetRam',
+    label: 'Jet Ram Strike',
+    clip: 'punch',
+    dur: 0.50,
+    hitAt: 0.42,
+    dmg: 64,
+    reach: 3.65,
+    knock: 28,
+    lift: 4.5,
+    radius: 2.4,
+    hitstop: 0.064,
+    palmBlast: false,
+    jetDash: true,
+    spin: false,
+    slam: false
+  }),
+  helmSmash: Object.freeze({
+    id: 'helmSmash',
+    label: 'Hammer Slam',
+    clip: 'uppercut',
+    dur: 0.56,
+    hitAt: 0.48,
+    dmg: 74,
+    reach: 3.65,
+    knock: 26,
+    lift: -11,
+    radius: 2.85,
+    hitstop: 0.072,
+    palmBlast: false,
+    jetDash: false,
+    spin: false,
+    slam: true
+  })
+})
+
+export const GROUND_MELEE_CHAIN = Object.freeze([
+  'punch',
+  'cross',
+  'spinKick',
+  'uppercut',
+  'repulsorPalm'
+])
+
+export const AIR_MELEE_CHAIN = Object.freeze([
+  'punch',
+  'cross',
+  'spinKick',
+  'repulsorPalm',
+  'helmSmash'
+])
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+
+function readXYZ(raw, fallbackYOffset = 0) {
+  if (!raw) return null
+  const p = raw.pos || raw.position || raw
+  if (Array.isArray(p) && p.length >= 3) {
+    const x = Number(p[0])
+    const y = Number(p[1]) + fallbackYOffset
+    const z = Number(p[2])
+    if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) return { x, y, z }
+    return null
+  }
+  if (typeof p === 'object') {
+    const x = Number(p.x)
+    const y = Number(p.y) + fallbackYOffset
+    const z = Number(p.z)
+    if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) return { x, y, z }
+  }
+  return null
+}
+
+/**
+ * Resolves mouse combat intent for Marvel's Avengers-style Iron Man controls:
+ * - Holding RMB alone enters Over-the-Shoulder Aim Mode (does NOT fire beam/repulsor).
+ * - Holding RMB + pressing/holding LMB fires aimed repulsors at the crosshair.
+ * - Clicking LMB while NOT holding RMB triggers melee attacks.
+ */
+export function resolveMouseCombatIntent({
+  lmb = false,
+  rmb = false,
+  lmbJustPressed = false,
+  canFire = true,
+  canMelee = true
+} = {}) {
+  const aiming = Boolean(rmb)
+  const fireRepulsor = Boolean(aiming && lmb && canFire)
+  const triggerMelee = Boolean(!aiming && lmbJustPressed && canMelee)
+  return { aiming, fireRepulsor, triggerMelee }
+}
+
+/**
+ * Picks the next melee attack in Iron Man's expanded moveset based on combo index,
+ * flight/ground state, sprint, directional input, and target-lock dash state.
+ */
+export function pickNextMeleeMove({
+  chainIndex = 0,
+  grounded = true,
+  flying = false,
+  sprinting = false,
+  holdingBack = false,
+  dashing = false
+} = {}) {
+  if (dashing) {
+    return {
+      move: MELEE_MOVE_SPECS.jetRam,
+      nextChainIndex: 1
+    }
+  }
+  if (flying && !grounded && holdingBack) {
+    return {
+      move: MELEE_MOVE_SPECS.helmSmash,
+      nextChainIndex: 0
+    }
+  }
+  if (grounded && sprinting && chainIndex === 0) {
+    return {
+      move: MELEE_MOVE_SPECS.jetRam,
+      nextChainIndex: 1
+    }
+  }
+  const chain = grounded ? GROUND_MELEE_CHAIN : AIR_MELEE_CHAIN
+  const safeIdx = ((chainIndex % chain.length) + chain.length) % chain.length
+  const moveId = chain[safeIdx]
+  return {
+    move: MELEE_MOVE_SPECS[moveId] || MELEE_MOVE_SPECS.punch,
+    nextChainIndex: (safeIdx + 1) % chain.length
+  }
+}
+
+/**
+ * Determines whether Iron Man should jet-dash / fly into a target-locked enemy
+ * to close the gap for a melee strike. Strictly limited to short distances
+ * (minRange < dist <= maxRange) so distant locks never pull the player across the map.
+ */
+export function resolveMeleeDashTarget({
+  origin,
+  lockedTarget,
+  maxRange = SHORT_MELEE_DASH_MAX_RANGE,
+  minRange = SHORT_MELEE_DASH_MIN_RANGE
+} = {}) {
+  const from = readXYZ(origin)
+  const yOffset = typeof lockedTarget?.yOffset === 'number' ? lockedTarget.yOffset : 0
+  const to = readXYZ(lockedTarget, yOffset)
+  if (!from || !to) {
+    return { shouldDash: false, distance: Infinity, targetPoint: null, dashSpeed: 0, dashDuration: 0 }
+  }
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  const dz = to.z - from.z
+  const distance = Math.hypot(dx, dy, dz)
+  if (!Number.isFinite(distance) || distance > maxRange || distance <= minRange) {
+    return { shouldDash: false, distance, targetPoint: to, dashSpeed: 0, dashDuration: 0 }
+  }
+  const dashSpeed = clamp(32 + distance * 0.85, 34, 48)
+  const travel = Math.max(0.5, distance - 1.55)
+  const dashDuration = clamp(travel / dashSpeed, 0.09, 0.46)
+  return {
+    shouldDash: true,
+    distance,
+    targetPoint: to,
+    dashSpeed,
+    dashDuration
+  }
+}
+
+/**
+ * Computes Marvel's Avengers over-the-shoulder aiming camera targets blended by aim [0..1].
+ */
+export function computeOverShoulderAimFraming(aim = 0, { flying = false, boost = 0 } = {}) {
+  const a = clamp(aim, 0, 1)
+  const smooth = a * a * (3 - 2 * a)
+  return {
+    blend: smooth,
+    targetDist: flying ? (2.12 + clamp(boost, 0, 1) * 0.24) : 1.92,
+    targetFov: flying ? 48.5 : 46.0,
+    targetLateral: flying ? 0.78 : 0.74,
+    targetHeight: flying ? 1.50 : 1.54,
+    shakeScale: 1 - smooth * 0.86,
+    rollScale: 1 - smooth * 0.82
+  }
+}

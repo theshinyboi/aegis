@@ -2,21 +2,29 @@ import * as T from 'three'
 import {makeIncidents} from './incidents.js'
 import {specials} from './specials.js'
 import {SKILL_TARGET_LOCK_RANGE} from './target-lock.js'
+import {
+  MELEE_MOVE_SPECS,
+  SHORT_MELEE_DASH_MAX_RANGE,
+  SHORT_MELEE_DASH_MIN_RANGE,
+  pickNextMeleeMove,
+  resolveMeleeDashTarget
+} from './avengers-combat.js'
 const V=T.Vector3,down=new V(0,-1,0),up=new V(0,1,0)
 const clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp,by=id=>document.getElementById(id)
-const duration={idle:1,pulse:.244,punch:.365,cross:.435,kick:.58,uppercut:.593,parry:.405,somersault:1.04,dodge:.46,backroll:.91,block:.35,hurt:.34,ko:1.04,
+const duration={idle:1,pulse:.244,punch:.34,cross:.40,kick:.46,spinKick:.48,uppercut:.48,repulsorPalm:.52,jetRam:.50,helmSmash:.56,parry:.405,somersault:1.04,dodge:.46,backroll:.91,block:.35,hurt:.34,ko:1.04,
   shock:.63,fracture:1.02,launch:.5,slam:.6,chest:1.1,salvo:1.25,sweep:1.65,nanoblade:.68,flame:.63,beam:.34,lift:.62,carry:.3,throw:.55,airdrop:.94}
-const combo=['punch','cross','kick','uppercut']
-const names={somersault:'Jet rebound',sweep:'Solar sweep',nanoblade:'Nanoblades',chest:'Core burst',salvo:'Salvo',flame:'Fire jets',dodge:'Evade',backroll:'Back roll',parry:'Riposte',lift:'Lift',carry:'Carry',throw:'Throw',airdrop:'Air drop',block:'Guard',hurt:'Hit',uppercut:'Uppercut',cross:'Cross',punch:'Jab',kick:'Kick',ko:'Offline'}
+const combo=['punch','cross','kick','spinKick','uppercut','repulsorPalm','jetRam','helmSmash']
+const names={somersault:'Jet rebound',sweep:'Solar sweep',nanoblade:'Nanoblades',chest:'Core burst',salvo:'Salvo',flame:'Fire jets',dodge:'Evade',backroll:'Back roll',parry:'Riposte',lift:'Lift',carry:'Carry',throw:'Throw',airdrop:'Air drop',block:'Guard',hurt:'Hit',uppercut:'Thruster uppercut',cross:'Power cross',punch:'Repulsor jab',kick:'Jet kick',spinKick:'Jet spin kick',repulsorPalm:'Repulsor palm',jetRam:'Jet ram strike',helmSmash:'Hammer slam',ko:'Offline'}
 const moveSkills=['chest','salvo','flame','sweep']
-export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city,hero,pos,vel,heading,lateral,eye,pressed,breakAt,debris,kick,knocked,onArmorBreak,rebound,interceptHit,externalFight,externalRay,externalTarget,getLockedTarget,damageBoss,consumeAmbush}){
- const evadeDir=new V(),tmpV=new V(),palmA=new V(),palmB=new V()
+export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city,hero,pos,vel,heading,lateral,eye,pressed,breakAt,debris,kick,knocked,onArmorBreak,rebound,interceptHit,externalFight,externalRay,externalTarget,getLockedTarget,damageBoss,consumeAmbush,onJetDashTakeoff}){
+ const evadeDir=new V(),tmpV=new V(),palmA=new V(),palmB=new V(),dashTargetVec=new V()
  let hp=100,elapsed=0,phase=0,action='idle',stance=0,dodgeSide=1,chain=0,chainLife=0,invuln=0,parry=0
  let age=0,attackDelivered=false,clears=0,target=null,focused=false,queued=false,bruised=0,comboBonus=0
  let carrying=false,launched=false,liftOrigin=new V(),cargoPos=new V(),cargoDir=new V(),spin=0,flight=0
  let kit,focusPoint=null,air=false,grace=0,cd={chest:0,salvo:0,flame:0,sweep:0,nanoblade:0,dodge:0},commands=0
  let kneeDrive=false,connected=false,flameMin=.29
  let intercept=null,windTime=0,airWind=0,airDrive=0,airReturn=0,airHits=0,jetFired=false
+ let dashActive=false,dashSpeed=0,dashTimer=0,dashFlashCD=0
  const recoil=new V()
  const assist=(from,dir,len,cone)=>getLockedTarget?.(from,dir,len,cone)??(incidents.active?incidents.target(pos,dir,len,cone):externalTarget?.(from,dir,len,cone)??null)
  const incidents=makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alarm})
@@ -54,6 +62,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
  function change(a){
    action=a;phase=elapsed=0;attackDelivered=false;commands++
    intercept=target=null;jetFired=kneeDrive=connected=false
+   dashActive=false;dashSpeed=0;dashTimer=0;dashFlashCD=0
    windTime=airWind=airDrive=airReturn=0;recoil.setScalar(0)
  }
  function drop(){
@@ -110,35 +119,84 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
    }
    return loss
  }
- function jab(){
-   const which=chain===2&&pressed('KeyW')?'uppercut':combo[chain]
-   change(which)
-   if(air){
-      intercept=incidents.intercept(pos,heading)
-      kneeDrive=which==='kick'&&!!intercept&&!!rebound&&pressed('KeyS')
-      if(intercept){
-         target=intercept.point
-         // Stretch only the anticipation. Contact and follow-through retain
-         // the original animation timing, even on a long first approach.
-         windTime=clamp((target.distanceTo(eye())-3.1)/39,0,.42)
-      }
-   }else target=assist(eye(),heading,6.6,-.24)
-   chain=(chain+1)%3;chainLife=.94+windTime
-   queued=false;sound.combat(which)
+ function jab(opts={}){
+   const origin=eye()
+   const lockedPt=opts.lockedTarget||getLockedTarget?.(origin,heading,SHORT_MELEE_DASH_MAX_RANGE,-1)||null
+   const dashInfo=resolveMeleeDashTarget({
+     origin,
+     lockedTarget:lockedPt,
+     maxRange:SHORT_MELEE_DASH_MAX_RANGE,
+     minRange:SHORT_MELEE_DASH_MIN_RANGE
+   })
+   const sprinting=Boolean(opts.sprinting||pressed('ShiftLeft','ShiftRight'))
+   const holdingBack=Boolean(opts.holdingBack||pressed('KeyS'))
+   const {move,nextChainIndex}=pickNextMeleeMove({
+     chainIndex:chain,
+     grounded:!air,
+     flying:air,
+     sprinting,
+     holdingBack,
+     dashing:dashInfo.shouldDash
+   })
+   change(move.id)
+   if(dashInfo.shouldDash){
+     dashActive=true
+     dashSpeed=dashInfo.dashSpeed
+     dashTimer=dashInfo.dashDuration
+     dashTargetVec.set(dashInfo.targetPoint.x,dashInfo.targetPoint.y,dashInfo.targetPoint.z)
+     target=dashTargetVec
+     windTime=dashInfo.dashDuration
+     if(!air&&dashTargetVec.y>pos.y+1.45)onJetDashTakeoff?.()
+     jetFired=true
+     sound.trick('intercept')
+     for(const foot of hero.feet)fx.flash(foot.getWorldPosition(new V()),kit?.color||0x66e6ff,1.65,.14)
+     fx.wave(pos,2.2)
+   }else if(air){
+     intercept=incidents.intercept(pos,heading)
+     kneeDrive=(move.id==='kick'||move.id==='spinKick')&&!!intercept&&!!rebound&&holdingBack
+     if(intercept&&intercept.point.distanceTo(origin)<=SHORT_MELEE_DASH_MAX_RANGE){
+       target=intercept.point
+       windTime=clamp((target.distanceTo(origin)-2.9)/39,0,.38)
+     }else intercept=null
+   }else{
+     target=lockedPt&&origin.distanceTo(lockedPt)<=6.4?lockedPt:assist(origin,heading,5.6,-.24)
+   }
+   chain=nextChainIndex
+   chainLife=1.22+windTime
+   queued=false
+   sound.combat(move.clip||'punch')
+ }
+ function meleeAttack(opts={}){
+   if(hp<=0||carrying)return false
+   if(free()){
+     jab(opts)
+     return true
+   }
+   if(combo.includes(action)&&phase>.24){
+     queued=true
+     return true
+   }
+   return false
  }
  function airStrike(){
-   if(!air){intercept=target=null;windTime=airWind=airDrive=airReturn=0;recoil.setScalar(0);return}
-   if(intercept&&!attackDelivered){
+   if(!air&&!dashActive){intercept=target=null;windTime=airWind=airDrive=airReturn=0;recoil.setScalar(0);return}
+   if(dashActive&&!attackDelivered){
+     const fresh=getLockedTarget?.(eye(),heading,SHORT_MELEE_DASH_MAX_RANGE+4,-1)
+     if(fresh){dashTargetVec.copy(fresh);target=dashTargetVec}
+   }else if(intercept&&!attackDelivered){
       intercept=incidents.intercept(pos,heading,intercept)
       target=intercept?.point??null
    }
-   if(action==='kick'&&intercept&&phase<.26&&pressed('KeyS')&&rebound)kneeDrive=true
+   if((action==='kick'||action==='spinKick')&&intercept&&phase<.26&&pressed('KeyS')&&rebound)kneeDrive=true
    const gap=target?eye().distanceTo(target):0
-   // Release the wind-up when the target moves into reach or behind cover.
-   if(gap<2.8)windTime=Math.min(windTime,Math.max(0,elapsed-.18*duration[action]))
+   // Release the wind-up when the target moves into melee reach.
+   if(gap<(dashActive?2.25:2.8)){
+     windTime=Math.min(windTime,Math.max(0,elapsed-.18*duration[action]))
+     if(dashActive&&gap<2.25){dashActive=false;dashTimer=0}
+   }
    const ramp=T.MathUtils.smoothstep
    airWind=target&&windTime>0?ramp(elapsed,0,.062)*(1-ramp(elapsed,.078,.164)):0
-   airDrive=target&&!attackDelivered?ramp(gap,1.9,5.5)*ramp(elapsed,.063,.149)*(1-ramp(phase,.32,.475)):0
+   airDrive=target&&!attackDelivered?ramp(gap,1.8,5.0)*ramp(elapsed,.04,.13)*(1-ramp(phase,.34,.5)):0
    airReturn=recoil.lengthSq()?ramp(phase,.48,.635)*(1-ramp(phase,.7,.98)):0
    if(airDrive>.46&&!jetFired){
       jetFired=true;sound.trick('intercept')
@@ -151,13 +209,25 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
    dest.multiplyScalar(.048)
    if(!attackDelivered&&target){
      const d=target.clone().sub(eye())
-     const gap=d.length()-(kneeDrive?.958:1.36)
-     const burst=windTime>0?T.MathUtils.smoothstep(elapsed,.06,.139):1
-     const speed=clamp(gap*12,-3,40)*burst
+     const stopGap=dashActive?1.45:(kneeDrive?.958:1.36)
+     const gap=d.length()-stopGap
+     const burst=dashActive?1:(windTime>0?T.MathUtils.smoothstep(elapsed,.06,.139):1)
+     const maxSpd=dashActive?dashSpeed:40
+     const speed=clamp(gap*14,-2,maxSpd)*burst
      dest.addScaledVector(d.normalize(),speed)
-     dest.y+=airWind*1.76
+     if(dashActive&&!air&&d.y<.35)dest.y=Math.max(dest.y,1.1)
+     else dest.y+=airWind*1.76
+     if(dashActive){
+       dashTimer=Math.max(0,dashTimer-dt)
+       dashFlashCD-=dt
+       if(dashFlashCD<=0){
+         dashFlashCD=.055
+         for(const foot of hero.feet)fx.flash(foot.getWorldPosition(new V()),kit?.color||0x66e6ff,1.25,.08)
+       }
+       if(dashTimer<=0||gap<.55){dashActive=false;windTime=0}
+     }
    }else if(attackDelivered)dest.addScaledVector(recoil,airReturn)
-   vel.lerp(dest,1-Math.exp(-dt*20))
+   vel.lerp(dest,1-Math.exp(-dt*(dashActive?28:20)))
  }
  function input(k,yaw,grounded=false,fromWheel=false){
     if(hp<=0)return false
@@ -242,15 +312,18 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
         vel.lerp(dest,Math.min(1,dt*22))
       }else if(phase<.55)dest.addScaledVector(heading,7.5*Math.sin(Math.PI*phase))
    }else if(combo.includes(action)){
-      if(air&&(intercept||windTime||recoil.lengthSq())){pursuit(dest,dt);return}
+      if(dashActive||(air&&(intercept||windTime||recoil.lengthSq()))){pursuit(dest,dt);return}
       dest.multiplyScalar(.23)
       if(target&&phase<.48){
         const d=target.clone().sub(eye())
         if(!air)d.y=0
-        const reach=Math.min(15,Math.max(0,d.length()-1.28)*10)
+        const reach=Math.min(18,Math.max(0,d.length()-1.28)*11)
         dest.addScaledVector(d.normalize(),reach)
-        vel.lerp(dest,Math.min(1,dt*21))
-      }else if(!target)dest.addScaledVector(heading,2.4*Math.sin(Math.PI*phase))
+        vel.lerp(dest,Math.min(1,dt*22))
+      }else if(!target){
+        const lunge=action==='jetRam'?8.5:action==='spinKick'?4.6:action==='repulsorPalm'?3.2:2.8
+        dest.addScaledVector(heading,lunge*Math.sin(Math.PI*phase))
+      }
    }else if(action==='airdrop'&&air){
       dest.multiplyScalar(.21)
       // Let the jets lift the load, then push the pilot off the release path.
@@ -299,7 +372,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
        else if(pressed('KeyK'))change('block')
        else if(state.beam)change('beam')
     }
-    if(combo.includes(action)&&(intercept||windTime||recoil.lengthSq()))airStrike()
+    if(combo.includes(action)&&(dashActive||intercept||windTime||recoil.lengthSq()))airStrike()
     const nearby=focused||(incidents.active||externalFight?.())&&assist(eye(),heading,11,-1)
     stance=lerp(stance,+!!(nearby||combo.includes(action)||action==='nanoblade'||action==='block'),1-Math.exp(-dt*9))
     focusPoint=focused?assist(eye(),heading,SKILL_TARGET_LOCK_RANGE,.05):null
@@ -313,31 +386,69 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
     }
  }
  function punch(){
-   const i=combo.indexOf(action),glove=i===2?1:(kit.gauntlet??1)
+   const spec=MELEE_MOVE_SPECS[action]||MELEE_MOVE_SPECS.punch
+   const glove=spec.spin?1:(kit.gauntlet??1)
    const ambush=consumeAmbush?.()||1
-   const range=i>=2?2.94:2.55+(glove-1)*.52
-   const pt=intercept?.point??assist(eye(),heading,range,.13)
+   const dmg=spec.dmg*kit.damage*glove*ambush
+   const range=spec.reach+(glove-1)*.45
+   const pt=target??intercept?.point??assist(eye(),heading,range,.12)
    const d=pt?pt.clone().sub(eye()).normalize():heading.clone()
-   const h=aimTrace(eye(),d,range,.17)
-   if(!h)return
-   if(h.boss){
-     damageBoss?.(h.point,1.8,[24,30,51,54][i]*kit.damage*glove*ambush)
-   }else if(h.enemy){
-     const loss=incidents.damage(h.enemy,[24,30,51,54][i]*kit.damage*glove*ambush,d,action,h.point)
-     if(air&&loss>0){
-       airHits++;connected=true
-       if(i>=2){
-         // Leave a clear horizontal gap even when hitting a jet above us.
-         recoil.copy(d).lerp(heading,.43).setY(0).normalize().multiplyScalar(-6.2)
-         recoil.y=2.3-1.1*d.y
-       }
+   const impactCenter=eye().addScaledVector(d,Math.min(range*.72,2.55))
+
+   // Point-blank Repulsor Palm Blast finisher: twin glowing palm shockwave cone!
+   if(spec.palmBlast){
+     const blastEnd=pt&&pt.distanceTo(eye())<=range+1?pt:eye().addScaledVector(d,range)
+     for(const palm of hero.palms){
+       const p=palm.getWorldPosition(new V())
+       fx.flash(p,kit.color,2.3,.14)
+       fx.shot(p,blastEnd,false)
+     }
+     fx.wave(blastEnd,4.2)
+     fx.flash(blastEnd,kit.color,2.4,.14)
+     if(incidents.active)incidents.area(blastEnd,spec.radius+1.2,dmg,d,'pulse')
+     const bossHit=(damageBoss?.(blastEnd,spec.radius+1.2,dmg)||0)>0
+     const h=aimTrace(eye(),d,range,.28)
+     if(h&&!h.enemy&&!h.boss&&breakAt(h.point,3.4*kit.damage*ambush,d,false,'',h,bossHit))debris.hit(h.point,h.normal,.7)
+     sound.shot(false,1,range)
+     sound.combat('hit','uppercut')
+     kick(.118,.11,spec.hitstop)
+     return
+   }
+
+   // Wide area hits for Jet Spin Kick, Jet Ram Strike, and Hammer Slam!
+   let areaLanded=false
+   if(spec.spin||spec.jetDash||spec.slam){
+     const center=pt&&pt.distanceTo(eye())<=range+1.2?pt:impactCenter
+     if(incidents.active)areaLanded=incidents.area(center,spec.radius,dmg,d,action)>0
+     if((damageBoss?.(center,spec.radius,dmg)||0)>0)areaLanded=true
+     fx.wave(center,spec.slam?4.1:spec.jetDash?3.4:2.8)
+     fx.flash(center,kit.color,spec.slam?2.1:1.75,.12)
+     if(spec.spin||spec.jetDash){
+       for(const foot of hero.feet)fx.flash(foot.getWorldPosition(new V()),kit.color,1.4,.10)
      }
    }
-   else if(breakAt(h.point,[1.34,1.59,2.5,2.32][i]*kit.damage*Math.sqrt(glove)*ambush,d))debris.hit(h.point,h.normal,.35)
-   fx.hit(h.point,h.normal,.32*glove);fx.flash(h.point,kit.color,1.62*glove,.12)
-   if(glove>1||ambush>1)fx.wave(h.point,2.4*ambush)
-   else if(i>=2)fx.wave(h.point,1.84)
-   sound.combat('hit',action);kick(i>=2?.114:.066,.065,i>=2?.052:.026)
+
+   const h=aimTrace(eye(),d,range,.22)
+   if(!h&&!areaLanded)return
+   if(h){
+     if(h.boss){
+       if(!areaLanded)damageBoss?.(h.point,1.9,dmg)
+     }else if(h.enemy){
+       const loss=areaLanded?1:incidents.damage(h.enemy,dmg,d,action,h.point)
+       if(air&&loss>0){
+         airHits++;connected=true
+         if(spec.dmg>=50){
+           recoil.copy(d).lerp(heading,.43).setY(0).normalize().multiplyScalar(-5.8)
+           recoil.y=2.2-1.0*d.y
+         }
+       }
+     }else if(breakAt(h.point,(spec.dmg/20)*kit.damage*Math.sqrt(glove)*ambush,d))debris.hit(h.point,h.normal,.42)
+     fx.hit(h.point,h.normal,.35*glove);fx.flash(h.point,kit.color,1.65*glove,.12)
+     if(glove>1||ambush>1)fx.wave(h.point,2.4*ambush)
+     else if(spec.dmg>=50&&!spec.spin&&!spec.jetDash&&!spec.slam)fx.wave(h.point,2.1)
+   }
+   sound.combat('hit',spec.clip||action)
+   kick(spec.dmg>=50?.116:.068,.072,spec.hitstop||.035)
  }
  function bladeSlash(){
    const ambush=consumeAmbush?.()||1
@@ -433,7 +544,8 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
  }
  function render(dt,yaw){
     if(!hp){indicators();return}
-    if(combo.includes(action)&&!attackDelivered&&phase>=.48){punch();attackDelivered=true}
+    const meleeHitPhase=MELEE_MOVE_SPECS[action]?.hitAt??.46
+    if(combo.includes(action)&&!attackDelivered&&phase>=meleeHitPhase){punch();attackDelivered=true}
     if(action==='nanoblade'&&!attackDelivered&&phase>=.34){bladeSlash();attackDelivered=true}
     carryFrame(dt,yaw)
     effects.update(dt,{action,phase,camera,heading,kit,time:age})
@@ -454,11 +566,11 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
        if(item.lastElementChild.textContent!==digit)item.lastElementChild.textContent=digit
     }
  }
- return {incidents,aimTrace,sight,assist,hit,hurt,heal,setHp,input,update,move,render,start,reset,clear,startAction,
+ return {incidents,aimTrace,sight,assist,hit,hurt,heal,setHp,input,meleeAttack,update,move,render,start,reset,clear,startAction,
    setFocused(v){focused=!!v;return focused},
    get state(){return {action,phase,kneeDrive,stance,dodgeSide,airWind,airDrive,airReturn}},get dead(){return hp<=0},get label(){return names[action]},
    get canFire(){return hp>0&&['idle','pulse','beam','launch'].includes(action)},
    get rangedFire(){return action==='beam'||moveSkills.includes(action)},
    get busy(){return !free()||carrying||action==='block'},get holding(){return carrying},
-   stats:()=>({action,phase,hp,cd:{...cd},focused,commands,carrying,launched,kneeDrive,airHits,airWind,airDrive,airReturn,...effects.stats(),patrol:incidents.stats()})}
+   stats:()=>({action,phase,hp,cd:{...cd},focused,commands,carrying,launched,kneeDrive,airHits,airWind,airDrive,airReturn,dashActive,...effects.stats(),patrol:incidents.stats()})}
 }

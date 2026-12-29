@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {computeOverShoulderAimFraming} from './avengers-combat.js'
 
 // Normalize camera vibration by actual flight load. Aim suppresses shake but
 // never removes the sense of speed completely.
@@ -130,16 +131,24 @@ export function computeRivalsIronManCamera({
       +(diving?-.10:0)
 
     // Steady hero-shooter horizon during hover/Unibeam; dynamic jet banking during Hyper-Velocity
-    const rollAngle=bank*(.045+hyper*.135+drift*.12)*(1-precision*.85)
+    let rollAngle=bank*(.045+hyper*.135+drift*.12)*(1-precision*.85)
       +rollBoost*.42*(1-precision*.8)
       -slip*.09*(1-precision)
+
+    const ots=computeOverShoulderAimFraming(a,{flying,boost:b})
+    if(ots.blend>.001){
+      fov=T.MathUtils.lerp(fov,ots.targetFov,ots.blend)
+      dist=T.MathUtils.lerp(dist,ots.targetDist,ots.blend)
+      lateralOffset=T.MathUtils.lerp(lateralOffset,ots.targetLateral,ots.blend)
+      rollAngle*=ots.rollScale
+    }
 
     return {
       fov,
       dist,
       lateralOffset,
-      baseHeight,
-      verticalOffset,
+      baseHeight:ots.blend>.001?T.MathUtils.lerp(baseHeight,ots.targetHeight,ots.blend):baseHeight,
+      verticalOffset:ots.blend>.001?T.MathUtils.lerp(verticalOffset,.13,ots.blend):verticalOffset,
       rollAngle
     }
   }
@@ -213,16 +222,26 @@ export function computeRivalsIronManCamera({
     -precision*.08
     +(diving?-.12:0)
 
-  const rollAngle=bank*(.12+hyper*.12+drift*.18)
+  let rollAngle=bank*(.12+hyper*.12+drift*.18)
     +rollBoost*.75
     -slip*.18*(1-a)
+
+  const ots=!hb?computeOverShoulderAimFraming(a,{flying,boost:b}):null
+  const finalBaseHeight=ots&&ots.blend>.001?T.MathUtils.lerp(baseHeight,ots.targetHeight,ots.blend):baseHeight
+  const finalVerticalOffset=ots&&ots.blend>.001?T.MathUtils.lerp(verticalOffset,.13,ots.blend):verticalOffset
+  if(ots&&ots.blend>.001){
+    fov=T.MathUtils.lerp(fov,ots.targetFov,ots.blend)
+    dist=T.MathUtils.lerp(dist,ots.targetDist,ots.blend)
+    lateralOffset=T.MathUtils.lerp(lateralOffset,ots.targetLateral,ots.blend)
+    rollAngle*=ots.rollScale
+  }
 
   return {
     fov,
     dist,
     lateralOffset,
-    baseHeight,
-    verticalOffset,
+    baseHeight:finalBaseHeight,
+    verticalOffset:finalVerticalOffset,
     rollAngle
   }
 }

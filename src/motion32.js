@@ -176,6 +176,10 @@ export function makeMotionLayers(){
       if(state.winding&&state.shotDelay!==undefined)p=Math.min(.21,Math.max(p,(.051-state.shotDelay)*.21/.051))
     }else if(name==='beam'&&suit===26&&state.shotDelay!==undefined)name='rotary'
     else if(name==='nanoblade')name='sweep'
+    else if(name==='spinKick')name='kick'
+    else if(name==='repulsorPalm')name='twin'
+    else if(name==='jetRam')name='punch'
+    else if(name==='helmSmash')name='uppercut'
     else if(name==='carry')p=(t*.63)%1
 
     const gate=!disabled&&gates[name]

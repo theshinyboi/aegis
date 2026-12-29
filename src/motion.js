@@ -1,4 +1,4 @@
-import {MathUtils as M,Quaternion,Vector3} from 'three'
+import {MathUtils as M,Matrix4,Quaternion,Vector3} from 'three'
 import {makeMotionLayers} from './motion32.js'
 import {computeMotiveKinematics,computeMotiveLimbPose,computeMotiveFlapTarget} from './motive-motion.js'
 
@@ -193,12 +193,16 @@ function solveLeg(leg,body,st,loc,air){
 function moments(state,guard,landing,hand){
   const p=clamp(state.phase||0,0,1), a=state.action||'idle'
   const gate=(name,start,full,hold,end)=>a===name?bell(p,start,full,hold,end):0
-  const isStrike=a==='punch'||a==='cross'||a==='uppercut'||a==='kick'
+  const isStrike=a==='punch'||a==='cross'||a==='uppercut'||a==='kick'||a==='spinKick'||a==='repulsorPalm'||a==='jetRam'||a==='helmSmash'
   const strikingSide=a==='cross'?-1:1
   const melee=isStrike?bell(p,0,.19,.64,.97):0
   const coil=isStrike?bell(p,0,.17,.22,.435):0
   const strike=isStrike?bell(p,.217,.472,.522,.812):0
-  const kick=gate('kick',.025,.245,.663,.944)
+  const kick=max(gate('kick',.025,.245,.663,.944),gate('spinKick',.05,.24,.68,.95))
+  const spinKick=gate('spinKick',.02,.18,.74,.96)
+  const repulsorPalm=gate('repulsorPalm',.02,.20,.68,.95)
+  const jetRam=gate('jetRam',.02,.16,.72,.96)
+  const helmSmash=gate('helmSmash',.02,.18,.74,.96)
   const uppercut=gate('uppercut',.01,.167,.674,.943)
   const hurt=gate('hurt',-.02,.13,.24,.92)
   const block=a==='block'?fade(p,-.02,.191):0
@@ -223,7 +227,7 @@ function moments(state,guard,landing,hand){
   const fan=gate('airdrop',.487,.71,.744,.988)
   const carry=a==='carry'?1:a==='lift'?fade(p,.281,.962):
     a==='throw'?1-fade(p,.191,.436):a==='airdrop'?1-fade(p,.302,.52):0
-  return {a,p,grab,toss,carry,loadBack,driveDown,fan,melee,coil,strike,kick,uppercut,strikingSide,hurt,block,parry,dodge,chest,load,beam,
+  return {a,p,grab,toss,carry,loadBack,driveDown,fan,melee,coil,strike,kick,spinKick,repulsorPalm,jetRam,helmSmash,uppercut,strikingSide,hurt,block,parry,dodge,chest,load,beam,
     salvo,burn,shock,fracture,pulse,ko,slam,guard,landing,hand}
 }
 
@@ -316,8 +320,12 @@ function arms(leg,i,act,loc,pose){
   const single=clip.name==='pulse'||clip.name==='orb'
   const emitter=clip.ranged&&(!single||i===hand)
   const alternate=act.a==='pulse'&&!pose.special?fire*(i===hand?.402:fade(act.p,.43,.815)):0
-  const charge=clip.name==='rotary'?0:max(burn,fracture,aim,act.beam,
-    act.a==='idle'&&!pose.special?fire:0,i===hand||clip.name==='twin'?pulse:0,alternate)
+  // Marvel's Avengers over-the-shoulder aim: holding RMB raises the right aiming arm
+  // cleanly toward the crosshair while the off-hand stays in an athletic combat guard
+  // unless firing an alternating left-hand repulsor shot or a dual-hand beam.
+  const aimThisArm=aim>0?(i===1?aim:(act.a==='pulse'&&hand===0?max(aim*fire,pulse):0)):0
+  const charge=clip.name==='rotary'?0:max(burn,fracture,aimThisArm,act.beam,act.repulsorPalm*.95,
+    act.a==='idle'&&!pose.special&&i===1?fire:0,i===hand||clip.name==='twin'?pulse:0,alternate)
   const shooting=leg.shot=pose.snap?charge:decay(leg.shot||0,charge,charge>leg.shot?58:21,pose.dt)
   if(clip.weight){
     const row=clip.pose
@@ -331,11 +339,36 @@ function arms(leg,i,act,loc,pose){
     poseArm(blend,row[slot]+reach,s*row[slot+1]+yaw,s*row[slot+2],
       row[slot+3],row[slot+4],s*row[slot+5],s*row[slot+6],row[slot+7])
   }
-  // An alternating pair begins priming the free palm while the first is
-  // still recovering. Preserve its reticle line until its own clip starts.
+  // Off-hand athletic guard while aiming over the right shoulder with RMB.
+  if(aim>.01&&i===0&&shooting<.35&&!act.melee){
+    poseArm(aim*(1-clamp(shooting*2,0,1)),-.22,-.18,-.34,.72,-.38,-1.18,-.14,.68)
+  }
+  // An alternating pair or RMB-aimed right hand primes its open palm cleanly along sightline.
   if(shooting>.001&&!emitter){
     const prime=shooting*(clip.ranged?1:1-clip.weight)
-    poseArm(prime,1.505+pose.pitch-tilt,-heading+s*.128,s*.04,.145,-1.632,.017*s,2.93*s,.068)
+    poseArm(prime,1.505+pose.pitch-tilt,-heading+s*.09,s*.03,.12,-1.632,.017*s,2.93*s,.055)
+  }
+  // Expanded melee move arm choreography:
+  if(act.repulsorPalm>.001){
+    // Point-blank twin-palm repulsor blast thrust forward with wide open palms.
+    const thrustOut=bell(act.p,.16,.38,.66,.92)
+    poseArm(act.repulsorPalm,lerp(0.85,1.58,thrustOut)+pose.pitch*.55-tilt*.6,s*(.24-.22*thrustOut),s*(.36-.28*thrustOut),
+      lerp(1.15,.08,thrustOut),-1.62,s*.04,s*2.88,.04)
+  }
+  if(act.jetRam>.001){
+    // High-speed jet-powered superman punch / shoulder ram strike!
+    const impact=fade(act.p,.22,.46)
+    if(s===1){
+      poseArm(act.jetRam,lerp(1.15,1.66,impact)-tilt*.45,-.06,.05,lerp(.85,.12,impact),-.18,1.52,.04,.98)
+    }else{
+      poseArm(act.jetRam,-.62,-.24,-.48,.62,-.45,-1.25,-.18,.82)
+    }
+  }
+  if(act.helmSmash>.001){
+    // Double-fist overhead hammer wind-up -> crushing downward slam!
+    const smash=fade(act.p,.40,.58)
+    poseArm(act.helmSmash,lerp(2.72,.34,smash)-tilt*.5,s*lerp(-.28,-.14,smash),s*lerp(.12,.22,smash),
+      lerp(.52,.36,smash),-.24,s*1.38,0,.98)
   }
   poseArm(act.springLoad,-.562-.26*s,.147*s,.45*s,1.097+.281*s,-.165,1.36*s,.12*s,.704)
   poseArm(act.springAir,.175+1.016*s,.102*s,s*(.751-.108*s),.453-.299*s,-1.03,.62*s,.026*s,.092)
@@ -363,6 +396,9 @@ export function makeMotion(rig){
   const reachAxis=new Quaternion(),sightAxis=new Quaternion()
   const palmForward=new Vector3(),spanAxis=new Vector3(),toward=new Vector3()
   const pullDir=new Vector3(0,-1,0),pullRotation=new Quaternion()
+  const aimShoulderPos=new Vector3(),aimDirVec=new Vector3(),aimRefUp=new Vector3(0,1,0)
+  const aimArmX=new Vector3(),aimArmY=new Vector3(),aimArmZ=new Vector3(),aimXAxis=new Vector3(1,0,0)
+  const aimMat=new Matrix4(),aimQuat=new Quaternion(),aimParentInv=new Quaternion()
   let pull=0
   // Flight load follows actual airspeed. The pelvis recoils first, then
   // the shoulders and boots catch up. Times are seconds, independent of FPS.
@@ -499,7 +535,7 @@ export function makeMotion(rig){
     const sweepLoad=rotor*(1-spreadArms)*(1-fade(solar,.18,.4))
     const squat=max(gather,skate,rotor,springLoad)
     act.plant=plant
-    const {melee,kick,strike,coil,uppercut,strikingSide,chest,load,salvo,shock,
+    const {melee,kick,spinKick,repulsorPalm,jetRam,helmSmash,strike,coil,uppercut,strikingSide,chest,load,salvo,shock,
       fracture,dodge,block,parry,hurt,ko,slam,grab,carry,toss,loadBack,driveDown,fan}=act
     const airWind=state.airWind||0,airDrive=state.airDrive||0,airReturn=state.airReturn||0
     const fit=state.assembly>=0?bell(state.assembly,0,.37,1.51,2.1):0
@@ -677,6 +713,17 @@ export function makeMotion(rig){
         lerp(pivot.rotation.z,0,rotor),'ZXY')
       pivot.quaternion.premultiply(spin.setFromAxisAngle(line.set(0,1,0),TAU*turnCycle))
     }
+    if(spinKick>.001){
+      pivot.quaternion.premultiply(spin.setFromAxisAngle(line.set(0,1,0),-TAU*fade(act.p,.06,.76)*spinKick))
+      pivot.rotation.x-=.18*spinKick
+    }
+    if(jetRam>.001){
+      pivot.rotation.x-=.62*jetRam*(1-prone*.7)
+      pivot.position.z-=.16*jetRam
+    }
+    if(repulsorPalm>.001){
+      pivot.position.z-=.12*repulsorPalm
+    }
     hip.rotation.set(0,-.213*rotor+.121*pump+.036*trim-.054*show+clip.yaw*.291*melee+.064*set-.23*skateSide*skate,0)
     if(bound){
       hip.rotation.y+=bound*(.235+.092*extend)
@@ -725,11 +772,24 @@ export function makeMotion(rig){
       head.rotation.x=lerp(head.rotation.x,.08*sweepLoad-.082*spreadArms,rotor)
       head.rotation.y=lerp(head.rotation.y,.37*spreadArms*sin(turnCycle*Math.PI),rotor)
     }
+    if(helmSmash>.001){
+      const smash=fade(act.p,.40,.58)
+      spine.rotation.x+=lerp(.24,-.56,smash)*helmSmash
+    }
+    const aimTrack=clamp(max(aim,act.beam,act.a==='pulse'?act.pulse:0),0,1)*(1-tuck)*(1-dive)*(1-spiral)*(1-melee)*(1-show)
+    const hasAimPoint=!!(state.aimWorldPoint&&aimTrack>.005)
     const lock=ranged*prone*(1-tuck)*(1-dive)*(1-spiral)
-    // The palms also track a stationary or hovering reticle. The full
-    // shoulder solve is reserved for a banked, prone pilot.
-    palmAim=state.sightPitch!==undefined&&clip.ranged?max(lock,clip.weight):lock
-    if(lock>.001){
+    // Enable full world-space crosshair palm aiming on ground, hover, AND flight while RMB is held!
+    palmAim=max(lock,aimTrack,state.sightPitch!==undefined&&clip.ranged?clip.weight:0)
+    if(hasAimPoint){
+      root.updateMatrixWorld(true)
+      head.getWorldPosition(aimShoulderPos)
+      aimDirVec.subVectors(state.aimWorldPoint,aimShoulderPos).normalize()
+      spine.getWorldQuaternion(aimParentInv).invert()
+      aimDirVec.applyQuaternion(aimParentInv).normalize()
+      head.rotation.x=lerp(head.rotation.x,clamp(atan2(aimDirVec.y,-aimDirVec.z),-1.08,1.15),aimTrack)
+      head.rotation.y=lerp(head.rotation.y,clamp(-Math.asin(clamp(aimDirVec.x,-1,1)),-.92,.92),aimTrack)
+    }else if(lock>.001){
       sightAxis.multiplyQuaternions(pivot.quaternion,spine.quaternion).invert()
       sightAxis.multiply(spin.setFromAxisAngle(line.set(1,0,0),state.sightPitch||0))
       line.set(0,0,-1).applyQuaternion(sightAxis)
@@ -792,6 +852,13 @@ export function makeMotion(rig){
         leg.knee.rotation.x=lerp(leg.knee.rotation.x,-.794-.427*s-.495*tuck,springAir)
         leg.boot.rotation.x=lerp(leg.boot.rotation.x,-.36,springAir)
       }
+      if(spinKick>.001&&s===1){
+        const whip=bell(act.p,.14,.42,.64,.90)
+        leg.thigh.rotation.x=lerp(leg.thigh.rotation.x,1.62,whip*spinKick)
+        leg.thigh.rotation.z=lerp(leg.thigh.rotation.z,.42,whip*spinKick)
+        leg.knee.rotation.x=lerp(leg.knee.rotation.x,-.18,whip*spinKick)
+        leg.boot.rotation.x=lerp(leg.boot.rotation.x,-.32,whip*spinKick)
+      }
       if(rotor){
         const lift=s===1?1:.17
         leg.thigh.rotation.x=lerp(leg.thigh.rotation.x,.143+spreadArms*(.91*lift-.11),rotor)
@@ -832,7 +899,27 @@ export function makeMotion(rig){
       // less lateral plating than the reinforced shin sets.
       leg.arm.rotation.z-=.031*s*restTrim
       leg.thigh.rotation.z-=.019*s*restTrim
-      if(lock>.001&&leg.shot>.02){
+      if(hasAimPoint&&leg.shot>.04&&!pull){
+        // Exact 3D world-space crosshair arm tracking on ground, hover, and flight:
+        // points the extended arm directly from the shoulder to the crosshair's 3D target!
+        leg.arm.parent.updateMatrixWorld(true)
+        leg.arm.getWorldPosition(aimShoulderPos)
+        aimDirVec.subVectors(state.aimWorldPoint,aimShoulderPos)
+        if(aimDirVec.lengthSq()>1e-4){
+          aimDirVec.normalize()
+          leg.arm.parent.getWorldQuaternion(aimParentInv).invert()
+          aimDirVec.applyQuaternion(aimParentInv).normalize()
+          aimArmY.copy(aimDirVec).negate()
+          if(abs(aimArmY.y)>.985)aimRefUp.set(0,0,aimArmY.y>0?-1:1)
+          else aimRefUp.set(0,1,0)
+          aimArmX.crossVectors(aimRefUp,aimArmY).normalize()
+          aimArmZ.crossVectors(aimArmX,aimArmY).normalize()
+          aimMat.makeBasis(aimArmX,aimArmY,aimArmZ)
+          aimQuat.setFromRotationMatrix(aimMat)
+          aimQuat.multiply(spin.setFromAxisAngle(aimXAxis,-.5*leg.elbow.rotation.x))
+          leg.arm.quaternion.slerp(aimQuat,aimTrack*fade(leg.shot,.05,.72))
+        }
+      }else if(lock>.001&&leg.shot>.02){
         // Aim in the shoulder's local frame. Both hands follow the same
         // reticle. The elbow flexes through the recoil without losing it.
         reachAxis.copy(sightAxis).multiply(spin.setFromAxisAngle(line.set(1,0,0),PI/2-.5*leg.elbow.rotation.x))
@@ -940,11 +1027,11 @@ export function makeMotion(rig){
     }
     pivot.position.y+=.018*bell(q,.697,.793,.822,.894)
     thrust=(1-.81*fit)*flying*(.83+.17*prone+.32*launch+.114*vertical+.25*stop+.63*airDrive+.17*airReturn)*(1-ko)
-    jetGain=clamp(boost+prone*.68+airDrive*.95-.79*launch,0,1)*(1-.82*catchAir)
+    jetGain=clamp(boost+prone*.68+airDrive*.95-.79*launch+jetRam*.95+spinKick*.55,0,1)*(1-.82*catchAir)
     thrust*=1-springFoot
-    thrust=Math.max(thrust,.756*rotor*spreadArms)
+    thrust=Math.max(thrust,.756*rotor*spreadArms,1.15*jetRam,.68*spinKick)
     thrust*=1+.38*(state.surge||0)-.5*spread
-    jetPitch=.32*stop-.14*prone-.49*airDrive+.28*airReturn-.37*driveDown+.23*fan
+    jetPitch=.32*stop-.14*prone-.49*airDrive+.28*airReturn-.37*driveDown+.23*fan-.42*jetRam
     handPitch=.75*stop-.17*prone+.046*loaded
   }
   function exhaust(state,suit){
@@ -965,17 +1052,31 @@ export function makeMotion(rig){
       // individual wrist twists. Align the emitter normal while retaining
       // that twist. All vectors are expressed in the forearm's local axes.
       if(sweeping||palmAim>.001&&l.shot>.35){
-        const pitch=state.sightPitch||0
-        // The wrist span is already in world space. Aiming at the reticle
-        // uses the pilot's local yaw, just like the shoulder solver above.
-        reachAxis.multiplyQuaternions(sweeping?axis:pivot.quaternion,spine.quaternion)
-          .multiply(l.arm.quaternion).multiply(l.elbow.quaternion).invert()
-        if(sweeping)line.copy(spanAxis).multiplyScalar(l===limbs[0]?1:-1).setY(-.043).normalize()
-        else line.set(0,sin(pitch),-cos(pitch))
-        line.applyQuaternion(reachAxis)
-        palmForward.set(0,0,-1).applyQuaternion(l.wrist.quaternion)
-        spin.setFromUnitVectors(palmForward,line).multiply(l.wrist.quaternion)
-        l.wrist.quaternion.slerp(spin,sweeping||fade(l.shot,.35,.92)*fade(palmAim,.18,.79))
+        if(!sweeping&&state.aimWorldPoint){
+          l.wrist.parent.updateMatrixWorld(true)
+          l.wrist.getWorldPosition(aimShoulderPos)
+          line.subVectors(state.aimWorldPoint,aimShoulderPos)
+          if(line.lengthSq()>1e-4){
+            line.normalize()
+            l.wrist.parent.getWorldQuaternion(reachAxis).invert()
+            line.applyQuaternion(reachAxis)
+            palmForward.set(0,0,-1).applyQuaternion(l.wrist.quaternion)
+            spin.setFromUnitVectors(palmForward,line).multiply(l.wrist.quaternion)
+            l.wrist.quaternion.slerp(spin,fade(l.shot,.35,.88)*fade(palmAim,.12,.72))
+          }
+        }else{
+          const pitch=state.sightPitch||0
+          // The wrist span is already in world space. Aiming at the reticle
+          // uses the pilot's local yaw, just like the shoulder solver above.
+          reachAxis.multiplyQuaternions(sweeping?axis:pivot.quaternion,spine.quaternion)
+            .multiply(l.arm.quaternion).multiply(l.elbow.quaternion).invert()
+          if(sweeping)line.copy(spanAxis).multiplyScalar(l===limbs[0]?1:-1).setY(-.043).normalize()
+          else line.set(0,sin(pitch),-cos(pitch))
+          line.applyQuaternion(reachAxis)
+          palmForward.set(0,0,-1).applyQuaternion(l.wrist.quaternion)
+          spin.setFromUnitVectors(palmForward,line).multiply(l.wrist.quaternion)
+          l.wrist.quaternion.slerp(spin,sweeping||fade(l.shot,.35,.92)*fade(palmAim,.18,.79))
+        }
       }
       // The individual kit pose is now applied. Keep the distinctive
       // asymmetry but carry drag in the elbow rather than a bent wrist.
@@ -1019,7 +1120,7 @@ export function makeMotion(rig){
       const lift=.75*bell(u,.03,.109,.14,.196)+.54*bell(u,.747,.802,.842,.933)+.35*(state.skate||0)
       const springLight=.035*(state.runwayBound||0)*(1-flying)
       l.footJet(t+s,springLight+lift+.81*(state.chargeLift||0)+thrust*(1-.59*dive)*wave*(1-.37*(state.launchChase||0)),jetGain,suit,axis,jetPitch,footRoll,flare,state.chargeLift ? .81+.19*state.chargeLift:state.ignition||0)
-      const holding=(state.breach||0)>.28||['sweep','carry','lift','throw','kick','uppercut','cross','punch','block'].includes(state.action)
+      const holding=(state.breach||0)>.28||['sweep','carry','lift','throw','kick','spinKick','repulsorPalm','jetRam','helmSmash','uppercut','cross','punch','block'].includes(state.action)
       const closing=bell(state.brakeAge??3,.226,.399,.81,1.231)*(state.arrest||0)
       const palmsFree=holding?0:state.action==='airdrop'?fade(state.phase,.58,.75):l===limbs[0]?1-pull:1
       const gate=clamp((state.ignition||0)+.88*(state.launchChase||0),0,1)
