@@ -19,14 +19,13 @@ const CACHE_NAME = 'aegis-assets-v1'
 let cachedGltfBufferPromise = null
 
 function resolveModelUrl() {
-  if (typeof __RIVALS_ENDGAME_GLB__ === 'string' && __RIVALS_ENDGAME_GLB__.length) {
-    return __RIVALS_ENDGAME_GLB__
-  }
-  return './models/marvel_rivals_endgame_iron_man.glb'
+  if (typeof __RIVALS_ENDGAME_GLB__ === 'string') return __RIVALS_ENDGAME_GLB__
+  if (typeof globalThis.__RIVALS_ENDGAME_GLB__ === 'string') return globalThis.__RIVALS_ENDGAME_GLB__
+  return ''
 }
 
 async function fetchGlbBuffer(url) {
-  if (typeof fetch !== 'function') return null
+  if (!url || typeof fetch !== 'function') return null
   let cache = null
   try {
     if (typeof caches !== 'undefined') cache = await caches.open(CACHE_NAME)
@@ -50,9 +49,8 @@ async function fetchGlbBuffer(url) {
   return buf
 }
 
-function loadEndgameBuffer() {
+function loadEndgameBuffer(url) {
   if (!cachedGltfBufferPromise) {
-    const url = resolveModelUrl()
     cachedGltfBufferPromise = fetchGlbBuffer(url).catch(err => {
       cachedGltfBufferPromise = null
       throw err
@@ -224,9 +222,14 @@ export function createRivalsEndgameModel(rig) {
 
   function ensureLoaded() {
     if (ready || loading || failed) return
+    const url = resolveModelUrl()
+    if (!url) {
+      failed = true
+      return
+    }
     if (typeof window === 'undefined' || typeof fetch !== 'function') return
     loading = true
-    loadEndgameBuffer()
+    loadEndgameBuffer(url)
       .then(buf => {
         if (!buf) {
           loading = false

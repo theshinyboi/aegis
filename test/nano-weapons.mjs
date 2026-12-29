@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises'
 
 const main=await readFile(new URL('../src/main.js',import.meta.url),'utf8')
 const actions=await readFile(new URL('../src/pilot-actions.js',import.meta.url),'utf8')
-const gear=await readFile(new URL('../src/gear30.js',import.meta.url),'utf8')
+const gear=await readFile(new URL('../src/gear30.js',import.meta.url),'utf8')+'\n'+await readFile(new URL('../src/nano-weapons.js',import.meta.url),'utf8')
 
 assert.match(main,/k==='Digit7'.*\(kit\?\.nano\|\|kit\?\.rotaryGun\)/,'7 should deploy the retractable rotary gun on nanotech & rotary suits')
 assert.doesNotMatch(main,/kit\?\.nano&&k==='KeyZ'/,'Z must remain Flight Reversal on all suits, not intercepted by rotary gun')

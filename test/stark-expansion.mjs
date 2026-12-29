@@ -17,15 +17,13 @@ import {createJarvisVoice} from '../src/jarvis-voice.js'
 
 await prepare19()
 
-// 1. 39-suit roster & hardware rigs (Hulkbuster & 5 heavy suits removed, Mark 86 at 38)
-assert.equal(suits.length,39)
-assert.equal(finishes.length,39)
+// 1. 37-suit roster & hardware rigs (Model 51 at 35, Mark 86 at 36)
+assert.equal(suits.length,37)
+assert.equal(finishes.length,37)
 assert.equal(suits[35].title,'Model 51')
-assert.equal(suits[35].rivals,true)
-assert.equal(suits[36].title,'Mark 42')
-assert.equal(suits[36].nano,true)
-assert.equal(suits[38].title,'Mark 86')
-assert.equal(suits[38].rivalsOnly,true)
+assert.equal(suits[35].model51,true)
+assert.equal(suits[36].title,'Mark 86')
+assert.equal(suits[36].rivalsOnly,true)
 
 const hero=createHero(new Scene())
 // Rescue (32): dorsal wing pack + detaching 6-drone orbiting halo
@@ -85,12 +83,12 @@ bay.update(landscapeCam,1.1,0,1/60)
 bay.overview(false)
 bay.update(portraitCam,1.2,0,1/60)
 delete globalThis.document;delete globalThis.innerWidth;delete globalThis.innerHeight
-for(let i=0;i<39;i++){
+for(let i=0;i<37;i++){
   const st=bay.statue(i)
   assert(st,'hangar.statue('+i+') should return a cloned 3D mannequin')
 }
 
-// 3. Hall of Armor: NPC Tony Stark, toggleable Wardrobe, 4 wings (12/12/12/3)
+// 3. Hall of Armor: NPC Tony Stark, toggleable Wardrobe, 4 wings (12/12/12/1)
 const listeners=new Map()
 globalThis.window={
   addEventListener(type,fn){listeners.set(type,fn)},
@@ -132,8 +130,8 @@ assert.equal(hall.stats().bays.length,12)
 assert.equal(hall.stats().bays[0],0)
 hall.setWing(3)
 assert.equal(hall.wing,3)
-assert.equal(hall.stats().bays.length,3)
-assert.equal(hall.stats().bays[2],38)
+assert.equal(hall.stats().bays.length,1)
+assert.equal(hall.stats().bays[0],36)
 
 // Suited-up walking animation: hero.root world displacement drives makeMotion 26-channel armor stride!
 hall.triggerSuitUp(35)
@@ -180,7 +178,8 @@ assert.equal(gantry.root.visible,false)
 assert.match(visorPersona(suits[0]),/^J\.A\.R\.V\.I\.S\./)
 assert.match(visorPersona(suits[27]),/^F\.R\.I\.D\.A\.Y\./)
 assert.match(visorPersona(suits[32],'third'),/^F\.R\.I\.D\.A\.Y\. \/\/ TACTICAL HUD/)
-assert.match(visorPersona(suits[35],'third'),/^F\.R\.I\.D\.A\.Y\. \/\/ CHRONOVIUM HUD/)
+assert.match(visorPersona(suits[35],'third'),/^F\.R\.I\.D\.A\.Y\. \/\/ MODEL-PRIME HUD/)
+assert.match(visorPersona(suits[36],'third'),/^F\.R\.I\.D\.A\.Y\. \/\/ CHRONOVIUM HUD/)
 assert.equal(compassHeading(0).label,'000° N')
 assert.equal(compassHeading(-Math.PI/2).label,'090° E')
 assert.equal(compassHeading(Math.PI).label,'180° S')
@@ -312,7 +311,7 @@ const wallSuit=createPrehensileSuit(wallScene,{suits,finishes,hero,land:{ground:
 wallSuit.stepOut({suit:0,pos:wallPos,vel:wallVel,yaw:0})
 wallSuit.update({dt:.2,time:0,pos:wallPos,vel:wallVel,yaw:0,pitch:0,pressed:code=>code==='KeyW'||code==='ShiftLeft'})
 assert(wallSweep>1.3,'civilian sprint collision sweep should cover long-frame displacement')
-assert.equal(wallPos.z,0,'civilian Tony should not tunnel through a wall on a long frame')
+assert(wallPos.z>=-1.1&&wallPos.z<-1.0,'civilian Tony should stop right before the wall at z=-1.1 instead of tunneling through on a long frame')
 wallSuit.reset()
 
 // 9. High-Altitude Icing, Supersonic Mach Cone & Unibeam Overdrive (Hold 1)
@@ -325,7 +324,7 @@ const atmo=createAtmosphereAndUnibeam(new Scene(),{
 assert.equal(atmo.isIceResistant(suits[0],0),false,'standard alloy suit should suffer high-altitude icing above 250 m')
 assert.equal(atmo.isIceResistant(suits[31],31),true,'Starboost space armor should resist high-altitude icing')
 assert.equal(atmo.isIceResistant(suits[35],35),true,'Marvel Rivals Chronovium armor should resist high-altitude icing')
-assert.equal(atmo.isIceResistant(suits[38],38),true,'Mark 86 Endgame armor should resist high-altitude icing')
+assert.equal(atmo.isIceResistant(suits[36],36),true,'Mark 86 Endgame armor should resist high-altitude icing')
 for(let f=0;f<40;f++){
   atmo.update({
     dt:.25,time:f*.25,kit:suits[0],suit:0,
@@ -347,8 +346,8 @@ assert.equal(atmo.unibeamOverdrive,true,'holding Digit1 should channel continuou
 assert(unibeamHits>0,'Unibeam Overdrive should sweep continuous thermal beam damage')
 atmo.reset()
 
-// 10. Multi-Phase Armored Boss Encounters (Iron Monger, Whiplash Mk II, Hammer Drone Vanguard, Crimson Dynamo)
-assert.equal(BOSS_ROSTER.length,4)
+// 10. Multi-Phase Armored Boss Encounters (7-boss rogues gallery)
+assert.equal(BOSS_ROSTER.length,7)
 let defeatedBoss=''
 const bosses=createBossSystem(new Scene(),{
   land:{ground:()=>0},
@@ -359,7 +358,8 @@ for(const b of BOSS_ROSTER){
   assert.equal(bosses.active,true)
   assert.equal(bosses.stats().id,b.id)
 }
-// Crimson Dynamois currently active: verify raycast hit, Phase II overdrive + 220 EM barrier, and defeat
+// Spawn Crimson Dynamo: verify raycast hit, Phase II overdrive + 220 EM barrier, and defeat
+bosses.spawn('crimson_dynamo',new Vector3(0,0,0),0)
 const bPos=new Vector3(...bosses.stats().pos)
 const rayOrigin=new Vector3(bPos.x,bPos.y+2,bPos.z+12)
 const rayDir=new Vector3(0,0,-1)
@@ -406,6 +406,10 @@ assert.match(soundSrc,/voice\(1\.24,\s*'arc',\s*20.*Model 51/,'sound.js should d
 const srcFiles=(await readdir(new URL('../src/',import.meta.url))).filter(f=>f.endsWith('.js'))
 for(const f of srcFiles){
   const code=await readFile(new URL('../src/'+f,import.meta.url),'utf8')
+  if(f==='keybinds.js'){
+    assert.doesNotMatch(code,/defaultCode:\s*['"](?:Equal|Minus|NumpadSubtract|NumpadAdd)['"]/,'keybinds.js must not default to = or - keys')
+    continue
+  }
   assert.doesNotMatch(code,/['"](?:Equal|Minus|NumpadSubtract|NumpadAdd)['"]/,`${f} must not bind = or - keys (laptop-friendly constraint)`)
 }
 

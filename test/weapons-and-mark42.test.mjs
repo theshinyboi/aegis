@@ -8,30 +8,31 @@ import {suitWeaponStyle} from '../src/nano-weapons.js'
 import {RIVALS_BLOCKED_KEYS,createRivalsSystem} from '../src/rivals.js'
 import {visorPersona} from '../src/jarvis-visor.js'
 
-test('38-suit roster includes Mark 42 Iron Man 3 armor with unique palette, flight, and J.A.R.V.I.S. visor',()=>{
-  assert.equal(suits.length,38)
-  assert.equal(finishes.length,38)
+test('37-suit roster includes Model 51 and Mark 86 with unique palettes, flight profiles, and visors',()=>{
+  assert.equal(suits.length,37)
+  assert.equal(finishes.length,37)
   const titles=new Set(suits.map(s=>s.title))
   const colors=new Set(suits.map(s=>s.color))
   const jets=new Set(suits.map(s=>s.jet.join(',')))
-  assert.equal(titles.size,38,'every suit must have a unique title')
-  assert.equal(colors.size,38,'every suit must have a unique visor/accent color')
-  assert.equal(jets.size,38,'every suit must have a unique jet profile')
+  assert.equal(titles.size,37,'every suit must have a unique title')
+  assert.equal(colors.size,37,'every suit must have a unique visor/accent color')
+  assert.equal(jets.size,37,'every suit must have a unique jet profile')
 
-  const mk42=suits[37]
-  assert.equal(mk42.title,'Mark 42')
-  assert.match(mk42.spec,/Iron Man 3/i)
-  assert.equal(mk42.nano,true)
-  assert.equal(mk42.prehensile,true)
-  assert.equal(mk42.veronica,true)
-  // Champagne-gold primary armor shell + crimson trim
-  assert.equal(finishes[37][2],0xdcb564)
-  assert.equal(finishes[37][4],0xab1c26)
-  assert.match(visorPersona(mk42),/^J\.A\.R\.V\.I\.S\./)
-  assert.equal(suitWeaponStyle(37),'modular42')
+  const m51=suits[35]
+  assert.equal(m51.title,'Model 51')
+  assert.equal(m51.model51,true)
+  const mk86=suits[36]
+  assert.equal(mk86.title,'Mark 86')
+  assert.match(mk86.spec,/Endgame/i)
+  assert.equal(mk86.rivals,true)
+  assert.equal(mk86.rivalsOnly,true)
+  assert.equal(finishes[36][2],0xa91620)
+  assert.equal(finishes[36][4],0xffda7a)
+  assert.match(visorPersona(suits[0]),/^J\.A\.R\.V\.I\.S\./)
   assert.equal(suitWeaponStyle(36),'chronovium')
-  assert.equal(suitWeaponStyle(34),'stealth')
-  assert.equal(suitWeaponStyle(32),'heavy')
+  assert.equal(suitWeaponStyle(35),'chronovium')
+  assert.equal(suitWeaponStyle(33),'stealth')
+  assert.equal(suitWeaponStyle(32),'rescue')
 })
 
 test('every suit (0..37) has a suit-matched deployable forearm Nano Shield that hides at rest and deploys on shieldLife > 0',()=>{
@@ -63,9 +64,9 @@ test('every suit (0..37) has a suit-matched deployable forearm Nano Shield that 
   }
 })
 
-test('nanotech weapons are multi-part sculpted models matched to each suit palette (Mark 50, Bleeding Edge, Mark 85, Mark 42)',()=>{
+test('nanotech weapons are multi-part sculpted models matched to each suit palette (Mark 50, Bleeding Edge, Mark 85)',()=>{
   const hero=createHero(new Scene())
-  for(const [id,label] of [[27,'Mark 50'],[28,'Bleeding Edge'],[30,'Mark 85'],[37,'Mark 42']]){
+  for(const [id,label] of [[27,'Mark 50'],[28,'Bleeding Edge'],[30,'Mark 85']]){
     hero.setSuit(id)
     hero.update(1/60,{time:2,suit:id,action:'nanoblade',phase:.4,fly:1,boost:1,nanoGun:1,nanoRockets:1,crabCannon:1,displacer:1,shieldLife:2})
 
@@ -98,12 +99,12 @@ test('nanotech weapons are multi-part sculpted models matched to each suit palet
     assert.equal(matchedShell,true,`${label} rotary gun housing should match suit finishes[${id}][2]`)
   }
 
-  // Mark 42 specific dorsal prehensile flight flaps & arc collar
-  hero.setSuit(37)
-  hero.update(1/60,{time:3,suit:37,action:'idle',fly:1,boost:1})
-  assert(hero.root.getObjectByName('Mark 42 chest reactor'),'Mark 42 chest reactor missing')
-  assert(hero.root.getObjectByName('Mark 42 dorsal flap 1'),'Mark 42 dorsal flap 1 missing')
-  assert(hero.root.getObjectByName('Mark 42 dorsal flap -1'),'Mark 42 dorsal flap -1 missing')
+  // Mark 86 procedural overdrive wings & diamond reactor fallback
+  hero.setSuit(36)
+  hero.update(1/60,{time:3,suit:36,action:'idle',fly:1,rivalsOverdrive:1})
+  assert(hero.root.getObjectByName('Marvel Rivals diamond reactor'),'Mark 86 chest reactor missing')
+  assert(hero.root.getObjectByName('Marvel Rivals overdrive wing 1'),'Mark 86 overdrive wing 1 missing')
+  assert(hero.root.getObjectByName('Marvel Rivals overdrive wing -1'),'Mark 86 overdrive wing -1 missing')
 })
 
 test('Marvel Rivals allows melee (J), blocking (K), and Nano Shield (9) while keeping main.js & HUD wired',async()=>{

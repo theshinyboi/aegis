@@ -68,6 +68,7 @@ try{
     p.reset()
     p.setFly(true)
     p.pos.set(0,3.2,180)
+    p.actions.incidents.start(p.pos,p.state().yaw)
     const b=p.bosses.spawn('iron_monger',p.pos,p.state().yaw)
     b.pos.set(p.pos.x,0.03,p.pos.z-5.5)
     b.attackCD=0
@@ -80,14 +81,16 @@ try{
   // Rescue escort drones & Mark 50 punches/nanoblades must damage active bosses
   const nonRivalsBossDmg=await page.evaluate(()=>{
     const p=window.pilot
-    p.setSuit(33,false,true) // Rescue
+    p.setSuit(32,false,true) // Rescue
     p.pos.set(0,8,180)
+    p.actions.incidents.start(p.pos,0)
     const b=p.bosses.spawn('whiplash',p.pos,0)
     b.pos.set(0,8,168)
     const before=b.hp
     window.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit0'}))
     for(let i=0;i<30;i++)p.step(1/30)
     window.dispatchEvent(new KeyboardEvent('keyup',{code:'Digit0'}))
+    p.actions.clear()
     return {before,after:p.bosses.current?.hp??0}
   })
   assert(nonRivalsBossDmg.after<nonRivalsBossDmg.before,'Rescue escort drones must deal damage to active bosses')
@@ -135,6 +138,7 @@ try{
     p.setFly(true)
     p.pos.set(0,185,180)
     p.look(0,.35)
+    p.actions.incidents.start(p.pos,0)
     p.step(1/30)
     const countVisibleRivals=()=>{
       let n=0
@@ -174,6 +178,7 @@ try{
     p.step(1/30)
     p.jarvisVoice.clearAlert()
     p.bosses.clear()
+    p.actions.clear()
 
     p.pos.set(0,6,180);p.vel.set(0,0,0)
     p.prehensile.stepOut({suit:0,pos:p.pos,vel:p.vel,yaw:0})
@@ -195,8 +200,8 @@ try{
     p.reset()
     p.pos.set(0,6,180);p.vel.set(0,0,0);p.look(0,0)
     p.step(1/30)
-    window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyX',shiftKey:true}))
-    window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyX',shiftKey:true}))
+    window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyX',ctrlKey:true}))
+    window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyX',ctrlKey:true}))
     p.step(1/30)
     const yawBefore=p.state().yaw,pitchBefore=p.state().pitch
     const camBefore=p.view.camera.position.clone()

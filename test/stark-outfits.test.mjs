@@ -147,6 +147,8 @@ test('Hall of Armor and Open-City Prehensile Tony support outfit switching and K
   assert.equal(prehensile.outfit.id,'im3_mansion')
   assert.equal(prehensile.stats().outfit,'im3_mansion')
   prehensile.cycleOutfit(1)
+  assert.equal(prehensile.outfit.id,'all_new_outfit')
+  prehensile.cycleOutfit(1)
   assert.equal(prehensile.outfit.id,'stark_executive')
   prehensile.reset()
 })

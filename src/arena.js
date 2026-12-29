@@ -54,9 +54,15 @@ export function makeArena({incidents,notify,sound,onWaveClear,storage}={}){
     return `Combat simulation   /   Wave ${w}`
   }
 
+  function waveEvent(w){
+    if(w>=5&&w%5===0)return 'boss'
+    if(w>=3)return 'guard'
+    return ''
+  }
+
   function start(pos,yaw,alreadyStarted=false){
     active=true;wave=1;score=0;combo=1;comboTimer=0;cooldown=0
-    if(!alreadyStarted)incidents.start(pos,yaw)
+    if(!alreadyStarted)incidents.start(pos,yaw,waveEvent(1))
     const s=incidents.stats()
     lastClears=s.clears||0;lastKills=s.kills||0
     bestWave=Math.max(bestWave,1)
@@ -114,7 +120,7 @@ export function makeArena({incidents,notify,sound,onWaveClear,storage}={}){
       if(cooldown===0){
         wave++
         if(wave>bestWave){bestWave=wave;save()}
-        incidents.start(pos,yaw)
+        incidents.start(pos,yaw,waveEvent(wave))
         const fresh=incidents.stats()
         lastKills=fresh.kills;lastClears=fresh.clears
         sound?.click?.()

@@ -15,10 +15,9 @@ import {
 } from './tony-new-outfit-rig.js'
 
 function resolveTonyNewUrl() {
-  if (typeof __TONY_NEW_GLB__ === 'string' && __TONY_NEW_GLB__.length) {
-    return __TONY_NEW_GLB__
-  }
-  return './models/tony_stark_anthony_edward_stark.glb'
+  if (typeof __TONY_NEW_GLB__ === 'string') return __TONY_NEW_GLB__
+  if (typeof globalThis.__TONY_NEW_GLB__ === 'string') return globalThis.__TONY_NEW_GLB__
+  return ''
 }
 
 /**
@@ -114,9 +113,14 @@ export function createTonyNewOutfitModel(parentGroup) {
 
   function ensureLoaded() {
     if (ready || loading || failed) return
+    const url = resolveTonyNewUrl()
+    if (!url) {
+      failed = true
+      return
+    }
     if (typeof window === 'undefined' || typeof fetch !== 'function') return
     loading = true
-    fetchGlbBuffer(resolveTonyNewUrl(), 'Tony all new outfit GLB')
+    fetchGlbBuffer(url, 'Tony all new outfit GLB')
       .then(buf => (buf ? parseGlbBuffer(buf) : null))
       .then(gltf => {
         if (!gltf?.scene) {

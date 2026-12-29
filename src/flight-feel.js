@@ -79,7 +79,7 @@ export function stepFlightVelocity(vel,dest,{
   const target=dest.clone()
   if(boostLift>0&&climb>=0)target.y=Math.max(target.y,8.5*boostLift/.22)
 
-  // Diving while boosting converts gravity into grounded peak airspeed up to the 400 km/h cap
+  // Diving while boosting converts gravity into bonus airspeed above level cruise
   if(burning&&pitch<-.14&&heading){
     const diveFactor=clamp((-pitch-.14)/.72,0,1)
     const bonus=clampedBoost*.14*diveFactor*powerMult

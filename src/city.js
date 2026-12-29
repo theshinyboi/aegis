@@ -53,6 +53,8 @@ function texture(size, paint) {
 }
 
 function roadTexture(random, bridge = false) {
+  let texSeed = bridge ? 0x51a7b3 : 0x9e3779b9
+  const texRng = () => (texSeed = (Math.imul(1664525, texSeed) + 1013904223) >>> 0) / 4294967296
   const map = texture(bridge ? 512 : 1536, (ctx, n) => {
     const s = bridge ? 18 : 104
     const rect = (x, y, w, h, c) => {
@@ -90,14 +92,14 @@ function roadTexture(random, bridge = false) {
         rect(lane - .38, stop + 2, .76, s - 2 * stop - 4, '#0c0f1414')
       }
       for (let c = 0; c < 6; c++) {
-        let cx = -7.2 + random() * 14.4, cy = 15 + random() * (s - 30)
+        let cx = -7.2 + texRng() * 14.4, cy = 15 + texRng() * (s - 30)
         ctx.strokeStyle = '#1b1d2290'
-        ctx.lineWidth = .09 + random() * .07
+        ctx.lineWidth = .09 + texRng() * .07
         ctx.beginPath()
         ctx.moveTo(cx, cy)
         for (let k = 0; k < 5; k++) {
-          cx += (random() - .5) * 1.6
-          cy += 1.2 + random() * 2.4
+          cx += (texRng() - .5) * 1.6
+          cy += 1.2 + texRng() * 2.4
           ctx.lineTo(cx, cy)
         }
         ctx.stroke()
@@ -158,8 +160,9 @@ function roadTexture(random, bridge = false) {
         // Gutter dirt & tire scuff shading along concrete curb edge
         rect(8.6, 9, .9, 86, 'rgba(22,20,18,.18)')
         for (let k = 0; k < 36; k++) {
-          const x = 1 + random()*6, y = 19 + random()*65
-          rect(x, y, .2 + random()*1.3, .2+random()*2.5, '#1215241e')
+          const rng = k < 28 ? random : texRng
+          const x = 1 + rng()*6, y = 19 + rng()*65
+          rect(x, y, .2 + rng()*1.3, .2+rng()*2.5, '#1215241e')
         }
         ctx.translate(s, 0)
         ctx.rotate(Math.PI * .5)
@@ -587,7 +590,7 @@ export function createCity(scene) {
     const cells = 8, step = n / cells
     for (let y = 0; y < cells; y++) {
       for (let x = 0; x < cells; x++) {
-        const g = 148 + Math.floor((random() - 0.5) * 20)
+        const g = 148 + Math.floor((decorate() - 0.5) * 20)
         ctx.fillStyle = `rgb(${g + 3},${g + 1},${g - 3})`
         ctx.fillRect(x * step + 2, y * step + 2, step - 4, step - 4)
         // Subtle bevel highlight & joint shadow
@@ -599,7 +602,7 @@ export function createCity(scene) {
     }
     const px = ctx.getImageData(0, 0, n, n)
     for (let i = 0; i < px.data.length; i += 4) {
-      const f = (random() - 0.5) * 18
+      const f = (decorate() - 0.5) * 18
       px.data[i] += f; px.data[i + 1] += f; px.data[i + 2] += f
     }
     ctx.putImageData(px, 0, 0)
@@ -633,7 +636,7 @@ export function createCity(scene) {
     // Subtle tar cracks & aggregate grain
     const px = ctx.getImageData(0, 0, n, n)
     for (let i = 0; i < px.data.length; i += 4) {
-      const f = (random() - 0.5) * 20
+      const f = (decorate() - 0.5) * 20
       px.data[i] += f; px.data[i + 1] += f; px.data[i + 2] += f
     }
     ctx.putImageData(px, 0, 0)
@@ -679,6 +682,7 @@ export function createCity(scene) {
     put(box,null,0,-11.2,s<0?-664:456,1664,1.2,s<0?1144:728,0x544a42)
     put(box,null,0,-2.5,s<0?-1235.82:819.82,1664,4.96,.36,0x777270)
     for(const edge of [-1,1])put(box,null,831.82*edge,-2.5,s<0?-664:456,.36,4.96,s<0?1144:728,0x777270)
+    put(box,null,0,-.0405,s*87.5,1664,.08,9,0x3f4348)
     put(box,null,0,-.4,s*72.2,1664,.92,.47,0xbaa585)
     put(box,null,0,-4.7,s*72,1664,1,.4,0x454542)
     for(let x=-820;x<830;x+=8) {

@@ -26,22 +26,28 @@ export const DEFAULT_LOADOUT_SLOTS=[
   {name:'Stealth Ops',  grid:['A1','C3','A2','B1',null,null,'C1',null,null]}
 ]
 
-export function findGridLinkPairs(grid){
+export function findGridLinkPairs(grid=[]){
   const pairs=[]
+  const seen=new Set()
+  const clean=grid.map(id=>{
+    if(!id||seen.has(id))return null
+    seen.add(id)
+    return id
+  })
   const byId=id=>FORGE_MODULES.find(m=>m.id===id)
   for(let r=0;r<3;r++){
     for(let c=0;c<3;c++){
       const idx=r*3+c
-      const a=byId(grid[idx])
+      const a=byId(clean[idx])
       if(!a)continue
       if(c<2){
-        const b=byId(grid[idx+1])
+        const b=byId(clean[idx+1])
         if(b&&(a.slot===b.slot||a.slot==='overclock'||b.slot==='overclock')){
           pairs.push({from:idx,to:idx+1,color:a.color,sameSlot:a.slot===b.slot})
         }
       }
       if(r<2){
-        const b=byId(grid[idx+3])
+        const b=byId(clean[idx+3])
         if(b&&(a.slot===b.slot||a.slot==='overclock'||b.slot==='overclock')){
           pairs.push({from:idx,to:idx+3,color:a.color,sameSlot:a.slot===b.slot})
         }

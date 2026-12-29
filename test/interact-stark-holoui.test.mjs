@@ -66,7 +66,9 @@ test('Menus use JetBrains Mono, Persona 5 holographic blue liquid glass, and Jer
   const html=readFileSync(new URL('../src/index.html',import.meta.url),'utf8')
   assert.match(html,/<title>Jericho<\/title>/)
   assert.match(html,/<span>JERICHO<\/span>/)
-  assert.match(html,/family=JetBrains\+Mono/)
+  assert.doesNotMatch(html,/fonts\.googleapis\.com/)
+  const fontsMjs=readFileSync(new URL('../scripts/fonts.mjs',import.meta.url),'utf8')
+  assert.match(fontsMjs,/jetbrains-mono/)
 
   const svg=readFileSync(new URL('../src/aegis.svg',import.meta.url),'utf8')
   assert.match(svg,/aria-label="JERICHO"/)

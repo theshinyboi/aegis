@@ -193,7 +193,7 @@ async function launch(){
   let autoTurretTime=0,autoTurretCD=0,autoTurretPose=0,autoTurretShot=0,turretYaw=0
   let stealthCamoOn=false,stealthCamoPose=0,stealthCD=0,ambushReady=false
   let priorVeronicaSuit=-1,veronicaCD=0,juggernautCD=0,breakerCD=0,barrierCD=0,lastHp=100,digit1Tap=false
- const heading=new V(),lateral=new V()
+ const heading=new V(),lateral=new V(),_frameCamAim=new V(),_frameEye=new V(),_emptyList=Object.freeze([])
  const gear=equipment({scene,hero,pos,vel,eye,camera,trace,heading,notify,fx,sound,
    recharge:inc=>{power=Math.min(1,power+inc)}})
  const externalFight=()=>!!(deckFight?.active||bosses?.active||invasion?.active&&!invasion.won)
@@ -281,7 +281,7 @@ async function launch(){
    kick:(amount,light,hold=0)=>{shake=Math.max(shake,amount);glare=Math.max(glare,light);stutter=Math.max(stutter,hold)},
   onArmorBreak:()=>{
     if(!prehensile||prehensile.active||pier.riding||f1.driving)return false
-    stealthCamoOn=ambushReady=false
+    resetSpecialty(false)
     if(veronica?.active||veronica?.dropping)veronica.reset()
     visorOff();lmb=rmb=winding=queuedShot=false
     gear.clear();clearKeys()
@@ -296,7 +296,7 @@ async function launch(){
   },
   knocked:()=>{
     by('retry').firstElementChild.textContent=invasion.active?'Retry invasion':bosses?.active?'Retry boss':arena.active?'Retry combat sim':actions.incidents.active?'Retry patrol':'Retry encounter'
-    stealthCamoOn=ambushReady=false;prehensile?.reset();veronica?.reset()
+    resetSpecialty(false);prehensile?.reset();veronica?.reset()
     document.body.classList.add('knocked');gear.clear();clearKeys()
     flying=false;landed=true;diving=false;vel.setScalar(0)
     if(document.pointerLockElement===canvas)document.exitPointerLock()
@@ -375,15 +375,18 @@ async function launch(){
  const direction=(a,b)=>new V(-Math.sin(a)*Math.cos(b),Math.sin(b),-Math.cos(a)*Math.cos(b))
  function eye(){return pos.clone().addScaledVector(up,1.03)}
  function notify(text,seconds=2){by('status').textContent=text;notice=seconds}
- function resetSpecialty(){
-   nanoGunTime=nanoGunCD=nanoGunShot=nanoGunPose=nanoGunRounds=0
-   nanoRocketTime=nanoRocketCD=nanoRocketShot=nanoRocketPose=0
-   crabTime=crabCD=crabShot=crabPose=0
-   dispTime=dispCD=dispPose=0;dispFired=false
-   rescueDroneTime=rescueDroneCD=rescueDronePose=rescueDroneShot=0
-   autoTurretTime=autoTurretCD=autoTurretPose=autoTurretShot=turretYaw=0
-   stealthCamoPose=stealthCD=0;stealthCamoOn=ambushReady=false
-   veronicaCD=juggernautCD=breakerCD=barrierCD=0
+ function resetSpecialty(cooldowns=true){
+   nanoGunTime=nanoGunShot=nanoGunPose=nanoGunRounds=0
+   nanoRocketTime=nanoRocketShot=nanoRocketPose=0
+   crabTime=crabShot=crabPose=0
+   dispTime=dispPose=0;dispFired=false
+   rescueDroneTime=rescueDronePose=rescueDroneShot=0
+   autoTurretTime=autoTurretPose=autoTurretShot=turretYaw=0
+   stealthCamoPose=0;stealthCamoOn=ambushReady=false
+   if(cooldowns){
+     nanoGunCD=nanoRocketCD=crabCD=dispCD=rescueDroneCD=autoTurretCD=stealthCD=0
+     veronicaCD=juggernautCD=breakerCD=barrierCD=0
+   }
    rivals?.reset();model51?.reset();atmosphere?.deIce(1)
  }
  function applyModel51Skin(skinId,announce=false){
@@ -416,7 +419,7 @@ async function launch(){
    if(mode==='home')lockSuit()
    if(!init){sound.init();sound.click();poseFlash=1}
    suit=(n+suits.length)%suits.length;kit=suits[suit]
-   resetSpecialty()
+   resetSpecialty(mode!=='play')
    missiles.clear();rounds.clear()
    hero.setModel51Skin?.(model51Skin)
    hero.setSuit(suit);bay.select(suit);fx.tint(suit?kit.color:null,kit);sound.suit(suit)
@@ -556,7 +559,7 @@ async function launch(){
      }
    }else turretYaw=damp(turretYaw,0,6,dt)
    // Hulkbuster Juggernaut charge: sprinting or boosting bulldozes anything close.
-   if(kit?.hulkbuster&&juggernautCD<=0&&(sprint>.6||boost>.5)&&vel.length()>9){
+   if(kit?.hulkbuster&&!actions.dead&&juggernautCD<=0&&(sprint>.6||boost>.5)&&vel.length()>9){
      const front=eye().addScaledVector(heading,1.2)
      let hit=0
      if(actions.incidents.active)hit+=actions.incidents.area(front,3.1,48*kit.damage,heading,'ram')||0
@@ -569,15 +572,15 @@ async function launch(){
  }
  function updateNanoWeapons(dt){
    updateSpecialty(dt)
-   const nanoSuit=!!(kit?.nano||kit?.modularPod)
-   if(!nanoSuit){
-     nanoGunTime=nanoRocketTime=nanoGunPose=nanoRocketPose=crabTime=crabPose=dispTime=dispPose=0
-     return
-   }
    nanoGunCD=Math.max(0,nanoGunCD-dt)
    nanoRocketCD=Math.max(0,nanoRocketCD-dt)
    crabCD=Math.max(0,crabCD-dt)
    dispCD=Math.max(0,dispCD-dt)
+   const nanoSuit=!!(kit?.nano||kit?.modularPod||kit?.rotaryGun)
+   if(!nanoSuit){
+     nanoGunTime=nanoRocketTime=nanoGunPose=nanoRocketPose=crabTime=crabPose=dispTime=dispPose=0
+     return
+   }
    nanoGunTime=Math.max(0,nanoGunTime-dt)
    nanoRocketTime=Math.max(0,nanoRocketTime-dt)
    crabTime=Math.max(0,crabTime-dt)
@@ -689,7 +692,7 @@ async function launch(){
  },{capacity:12})
  const rounds=ballisticRounds(scene,(o,d,l,r)=>actions.aimTrace(o,d,l,r,true),(hit,axis,damage)=>{
    actions.incidents.area(hit.point,1.7,5.8*damage,axis,'pulse')
-   const bossHit=hit?.boss&&bosses?.active?bosses.hurtBoss(7.2*damage):0
+   const bossHit=hit?.boss&&bosses?.active?bosses.hurtBoss(7.2*damage,hit.point):0
    if(breakAt(hit.point,1.8,axis,false,'',hit,bossHit>0))debris.hit(hit.point,hit.normal??up,.22)
    fx.hit(hit.point,hit.normal??up,.18)
  })
@@ -3261,7 +3264,7 @@ async function launch(){
      fx.flash(a,kit.color,.54,.069)
    }else sound.shot(laser,(hand-1)%2,a.distanceTo(target))
    if(hit?.boss){
-     bosses.hurtBoss((rotary?11:twin?56:laser?14:28)*kit.damage*shotAmbush)
+     bosses.hurtBoss((rotary?11:twin?56:laser?14:28)*kit.damage*shotAmbush,target)
      fx.hit(target,hit.normal,.35);fx.flash(target,kit.color,1.15,.075);sound.combat('hit')
      shake=Math.max(shake,laser?.012:.048)
    }else if(hit?.enemy){
@@ -3467,7 +3470,8 @@ async function launch(){
      for(const e of hostiles())targets.push({x:e.pos[0],y:e.pos[1]+1.15,z:e.pos[2],label:(e.type||'HOSTILE').toUpperCase(),kind:e.kind||'hostile'})
      if(invasion.active){
        const inv=invasion.target(camera.position,heading,1400,.98)
-       if(inv?.point)targets.push({x:inv.point.x,y:inv.point.y,z:inv.point.z,label:'INVASION CRAFT',kind:'hostile'})
+       const p=inv?.point||inv
+       if(p&&typeof p.x==='number')targets.push({x:p.x,y:p.y,z:p.z,label:'INVASION TARGET',kind:'hostile'})
      }
      const alertWp=jarvisVoice.waypointTarget()
      if(alertWp)targets.push(alertWp)
@@ -3689,12 +3693,12 @@ async function launch(){
          worldExp?.update(dt,time,pos,flying,inPatrol)
          worldExp?.updateBiomeProps?.(dt,time,pos)
          dynamicEvents?.update(dt,time,pos,activeMap,inPatrol)
-         worldExp?.syncCrimeBlips?.(inPatrol?dynamicEvents.listBlips():[])
+         worldExp?.syncCrimeBlips?.(inPatrol?dynamicEvents.listBlips():_emptyList)
          suitSigs?.update(dt,time,pos)
          // Cloud-layer altitude punch-through burst around y=110m
          const altBand=pos.y>118?2:pos.y>92?1:0
          if(flying&&altBand!==lastAltBand&&Math.abs(vel.y)>12){
-           fx.wave(eye(),10)
+           fx.wave(_frameEye.copy(pos).addScaledVector(up,1.03),10)
            glare=Math.max(glare,.28)
          }
          lastAltBand=altBand
@@ -3738,7 +3742,7 @@ async function launch(){
            aiming:rmb,holdingC:pressed('KeyC'),holdingShift:pressed('ShiftLeft','ShiftRight'),
            holdingW:pressed('KeyW'),holdingS:pressed('KeyS'),holdingAlt:pressed('AltLeft','AltRight'),
            lockedTarget:getLockedTarget?.(),camera,
-           landingPads:[...(landmarks2?.getMovingLandingPads?.()||[])],
+           landingPads:landmarks2?.getMovingLandingPads?.()||_emptyList,
            waterY:0
          })
          if(advRes?.windRechargeBonus)power=Math.min(1,power+.15*dt)
@@ -3749,15 +3753,16 @@ async function launch(){
          if(advRes?.windowShatter&&activeMap==='city'){
            breakAt(pos,12,direction(yaw,0),false,'',null,false)
          }
+         camera.getWorldDirection(_frameCamAim).normalize()
+         _frameEye.copy(pos).addScaledVector(up,1.03)
          if(lmb&&mode==='play'&&!prehensile?.active){
            lmbHoldTime+=dt
-           if(lmbHoldTime>.45&&lmbHoldTime-dt<=.45)fx.flash(eye(),kit.color,1.6,.1)
+           if(lmbHoldTime>.45&&lmbHoldTime-dt<=.45)fx.flash(_frameEye,kit.color,1.6,.1)
          }else{
            if(lmbHoldTime>.45&&mode==='play'&&!prehensile?.active){
-             const dir=camera.getWorldDirection(new V()).normalize()
-             const hitPt=eye().addScaledVector(dir,28)
-             fx.shot(eye(),hitPt,true);fx.wave(hitPt,9.5)
-             damageAll(hitPt,7.5,82*kit.damage,dir,'pulse',true)
+             const hitPt=_frameEye.clone().addScaledVector(_frameCamAim,28)
+             fx.shot(_frameEye,hitPt,true);fx.wave(hitPt,9.5)
+             damageAll(hitPt,7.5,82*kit.damage,_frameCamAim,'pulse',true)
              notify('OVERCHARGED REPULSOR BLAST!',1.1)
            }
            lmbHoldTime=0
@@ -3771,14 +3776,14 @@ async function launch(){
          adaptiveMusic?.setMuted(!!model.audio.muted)
          adaptiveMusic?.update(dt)
          veronica?.update(dt,time,pos,{vel,yaw,pitch,flying,boost,aim,fire,bank,grounded:landed,stridePhase:hero.stridePhase,action:actions.state.action,phase:actions.state.phase,hand:actions.state.hand,holding:actions.holding})
-         const camAim=camera.getWorldDirection(new V()).normalize()
-         grapple?.update(dt,time,pos,camAim,trace,land)
+         grapple?.update(dt,time,pos,_frameCamAim,trace,land)
          prehensile.update({dt,time,pos,vel,yaw,pitch,pressed,analogForward:touch.forward||pad.forward,analogSide:touch.side||pad.side})
          if(activeMap==='city'&&prehensile.active){
            if(f1?.separate)f1.separate(pos,vel,.32)
            if(worldExp?.separate)worldExp.separate(pos,vel,.32)
          }
          if(!prehensile.active){
+           _frameEye.copy(pos).addScaledVector(up,1.03)
            atmosphere.update({
              dt,time,kit,suit,pos,vel,flying,heading,
              holdingKey1:pressed('Digit1')||(pressed('KeyF')&&skillWheel?.getActive?.()?.id==='unibeam'),power,
@@ -3788,14 +3793,14 @@ async function launch(){
            })
            if(atmosphere.unibeamOverdrive)digit1Tap=false
            rivals.update({
-             dt,active:!!kit?.rivals,pos,vel,eyePos:eye(),camPos:camera.position,camDir:camAim,heading,lateral,
+             dt,active:!!kit?.rivals,pos,vel,eyePos:_frameEye,camPos:camera.position,camDir:_frameCamAim,heading,lateral,
              lmb,rmb,unibeamKey:pressed('Digit1')||(!kit?.rivalsEndgameModel&&pressed('KeyF')&&skillWheel?.getActive?.()?.id==='rv_unibeam'),
              hyperActive:flying&&(boost>.2||pressed('ShiftLeft','ShiftRight')),
              fireRateMult:(suitForge?.modifiers?.fireRateMult||1)*(powerRouter?.mode==='weapons'?1.1:1),
              setPower:v=>{power=v},getPower:()=>power
            })
            model51.update({
-             dt,active:!!kit?.model51,pos,vel,eyePos:eye(),camPos:camera.position,camDir:camAim,heading,lateral,
+             dt,active:!!kit?.model51,pos,vel,eyePos:_frameEye,camPos:camera.position,camDir:_frameCamAim,heading,lateral,
              lmb,rmb,secondaryKey:pressed('Digit1'),
              fireRateMult:(suitForge?.modifiers?.fireRateMult||1)*(powerRouter?.mode==='weapons'?1.1:1)
            })

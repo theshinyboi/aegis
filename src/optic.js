@@ -69,14 +69,15 @@ export function optics(renderer){
  let maskScanFrame=0,maskChildCount=-1
  function collectMaskMeshes(scene){
    maskMeshes.length=0
-   scene.traverse(obj=>{
+   scene.traverseVisible(obj=>{
      if(!obj.isMesh||!obj.material)return
      maskMeshes.push(obj)
    })
    maskChildCount=scene.children.length
+   scene.userData.maskDirty=false
  }
  function renderReflectMask(scene,camera){
-   if(scene.children.length!==maskChildCount||++maskScanFrame>=45){
+   if(scene.children.length!==maskChildCount||scene.userData.maskDirty||++maskScanFrame>=180){
      maskScanFrame=0
      collectMaskMeshes(scene)
    }
@@ -236,18 +237,21 @@ export function optics(renderer){
    // reflectMask.g = surface roughness (0=mirror glass, 1=matte concrete)
    // reflectMask.b = skip flag (1 for sky/water/additive FX)
    if(rtEnabled&&z<680.){
-     vec3 P=viewPos(v);
-     vec3 N=viewNormal(v,P);
-     vec3 V=normalize(-P);
-     float ndotv=clamp(dot(N,V),0.,1.);
      vec3 rMask=texture2D(reflectMask,v).rgb;
      float matRefl=rMask.r;
      float matRough=rMask.g;
      float matSkip=rMask.b;
+     bool doSsr=matSkip<0.5&&matRefl>0.06&&matRough<0.56&&rtSsrSteps>0;
+     bool doGi=matSkip<0.5&&rtGiRays>0&&z<190.;
+     if(doSsr||doGi){
+       vec3 P=viewPos(v);
+       vec3 N=viewNormal(v,P);
+       vec3 V=normalize(-P);
+       float ndotv=clamp(dot(N,V),0.,1.);
 
-     // 1. Ray-Traced Screen-Space Reflections ONLY on genuinely reflective surfaces
-     //    (glass, chrome, car enamel, steel, armor — dry concrete & stone are skipped!)
-     if(matRefl>0.06&&matRough<0.56&&matSkip<0.5&&rtSsrSteps>0){
+       // 1. Ray-Traced Screen-Space Reflections ONLY on genuinely reflective surfaces
+       //    (glass, chrome, car enamel, steel, armor — dry concrete & stone are skipped!)
+       if(doSsr){
        vec3 R=normalize(reflect(-V,N));
        if(R.z<0.72){
          float baseStep=max(0.35,rtMaxDist/float(rtSsrSteps))*0.42;
@@ -296,34 +300,35 @@ export function optics(renderer){
        }
      }
 
-     // 2. Ray-Traced Local Global Illumination (diffuse color bounce + crevice AO)
-     if(rtGiRays>0&&z<190.&&matSkip<0.5){
-       vec3 giAccum=vec3(0.);
-       float aoAccum=0.;
-       float rad=clamp(0.026+1.8/max(z,1.2),0.008,0.068);
-       float ang=noiseJit*6.283185;
-       for(int i=0;i<8;i++){
-         if(i>=rtGiRays)break;
-         ang+=2.399963;
-         float scaleR=(0.32+0.68*(float(i)+0.5)/float(rtGiRays))*rad;
-         vec2 dir2=vec2(cos(ang),sin(ang))*vec2(1.,pixel.y/pixel.x);
-         vec2 suv=clamp(v+dir2*scaleR,0.002,0.998);
-         vec3 sP=viewPos(suv);
-         vec3 diff=sP-P;
-         float dLen=length(diff);
-         if(dLen>0.05&&dLen<14.0){
-           vec3 dirV=diff/dLen;
-           float cosT=max(0.,dot(N,dirV));
-           float fall=1./(1.+dLen*dLen*0.32);
-           aoAccum+=cosT*fall*smoothstep(0.08,0.55,dLen);
-           vec3 sCol=min(texture2D(src,suv).rgb,vec3(4.0));
-           giAccum+=sCol*cosT*fall;
+       // 2. Ray-Traced Local Global Illumination (diffuse color bounce + crevice AO)
+       if(doGi){
+         vec3 giAccum=vec3(0.);
+         float aoAccum=0.;
+         float rad=clamp(0.026+1.8/max(z,1.2),0.008,0.068);
+         float ang=noiseJit*6.283185;
+         for(int i=0;i<8;i++){
+           if(i>=rtGiRays)break;
+           ang+=2.399963;
+           float scaleR=(0.32+0.68*(float(i)+0.5)/float(rtGiRays))*rad;
+           vec2 dir2=vec2(cos(ang),sin(ang))*vec2(1.,pixel.y/pixel.x);
+           vec2 suv=clamp(v+dir2*scaleR,0.002,0.998);
+           vec3 sP=viewPos(suv);
+           vec3 diff=sP-P;
+           float dLen=length(diff);
+           if(dLen>0.05&&dLen<14.0){
+             vec3 dirV=diff/dLen;
+             float cosT=max(0.,dot(N,dirV));
+             float fall=1./(1.+dLen*dLen*0.32);
+             aoAccum+=cosT*fall*smoothstep(0.08,0.55,dLen);
+             vec3 sCol=min(texture2D(src,suv).rgb,vec3(4.0));
+             giAccum+=sCol*cosT*fall;
+           }
          }
+         float invR=1./float(rtGiRays);
+         float rtAo=clamp(1.-aoAccum*invR*1.15,0.46,1.0);
+         c*=mix(1.0,rtAo,0.72*rtGiStrength);
+         c+=giAccum*invR*(0.42*rtGiStrength)*(1.-smoothstep(90.,190.,z));
        }
-       float invR=1./float(rtGiRays);
-       float rtAo=clamp(1.-aoAccum*invR*1.15,0.46,1.0);
-       c*=mix(1.0,rtAo,0.72*rtGiStrength);
-       c+=giAccum*invR*(0.42*rtGiStrength)*(1.-smoothstep(90.,190.,z));
      }
    }
 
@@ -407,8 +412,9 @@ export function optics(renderer){
    gl_FragColor.rgb+=.0105*(fract(412.219*sin(dot(gl_FragCoord.xy,vec2(71.3,124.1))))-.5);
  }`})
  let w=0,h=0,maskDiv=2
- let clouds=2,cloudFrame=0,lastCloudTime=-1
+ let clouds=2,cloudFrame=0,maskFrame=0,lastCloudTime=-1
  const lastCloudPos=new T.Vector3(1e6,0,0),lastCloudQuat=new T.Quaternion()
+ const lastMaskPos=new T.Vector3(1e6,0,0),lastMaskQuat=new T.Quaternion()
  const frameInfo={calls:0,triangles:0,points:0,lines:0,frame:0}
  function configure(v,{isDesktop=false}={}){
   const u=lens.uniforms
@@ -446,6 +452,7 @@ export function optics(renderer){
    ping.setSize(glow.width,glow.height)
    texel.set(1/w,1/h)
    lastCloudTime=-1
+   lastMaskPos.set(1e6,0,0)
   }
   const u=lens.uniforms
   u.speedLines.value=scene.userData.speedLines||0
@@ -456,8 +463,12 @@ export function optics(renderer){
   frameInfo.calls=ri.calls;frameInfo.triangles=ri.triangles;frameInfo.points=ri.points;frameInfo.lines=ri.lines;frameInfo.frame=ri.frame
   const inGarage=!!scene.userData.inGarage
   if(u.rtEnabled.value&&!isSoftwareGl&&!inGarage){
-    const movedMask=camera.position.distanceToSquared(lastCloudPos)>1.5||Math.abs(camera.quaternion.dot(lastCloudQuat))<0.9998
-    if(movedMask||((cloudFrame&1)===0))renderReflectMask(scene,camera)
+    const movedMask=camera.position.distanceToSquared(lastMaskPos)>1.5||Math.abs(camera.quaternion.dot(lastMaskQuat))<0.9998
+    if(movedMask||((++maskFrame&1)===0)){
+      lastMaskPos.copy(camera.position)
+      lastMaskQuat.copy(camera.quaternion)
+      renderReflectMask(scene,camera)
+    }
   }
   u.adapt.value=inGarage?0:(scene.userData.sunAdapt||0)
   u.weather.value=inGarage?-1:weather

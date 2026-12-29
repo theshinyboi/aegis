@@ -97,6 +97,7 @@ export function touch33({canvas,mode,aim,shoot,pause,riding,dead,options}){
  const meters=new MutationObserver(refresh)
  function refresh(){
    for(const [b,src] of controls){
+     b.disabled=src.hidden
      const val=src.lastElementChild.textContent
      const caption=val.includes('.')?val:b.getAttribute('aria-label')
      if(b.lastElementChild.textContent!==caption)b.lastElementChild.textContent=caption
@@ -107,7 +108,7 @@ export function touch33({canvas,mode,aim,shoot,pause,riding,dead,options}){
    meters.disconnect()
    for(const el of panel.querySelectorAll('[data-bank]'))el.hidden=el.dataset.bank!==name
    if(name==='skills'||name==='nano'){
-     for(const [,src] of controls)meters.observe(src,{childList:true,subtree:true,attributes:true,attributeFilter:['class']})
+     for(const [,src] of controls)meters.observe(src,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']})
      refresh()
    }
  }
@@ -163,6 +164,7 @@ export function touch33({canvas,mode,aim,shoot,pause,riding,dead,options}){
    if(mode()!=='play'||dead())return
    const target=e.target
    const button=target.closest('#touch33 button')
+   if(button?.disabled)return
    const ride=target.closest('#ride')
    if(!button&&!ride&&target!==canvas)return
    e.preventDefault()

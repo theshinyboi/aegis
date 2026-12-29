@@ -9,7 +9,7 @@ const bufferCache = new Map()
  * so repeated visits, suit swaps, and hard refreshes avoid re-downloading large model files.
  */
 export function fetchGlbBuffer(url, label = 'GLB') {
-  if (typeof fetch !== 'function') return Promise.resolve(null)
+  if (!url || typeof fetch !== 'function') return Promise.resolve(null)
   const existing = bufferCache.get(url)
   if (existing) return existing
 

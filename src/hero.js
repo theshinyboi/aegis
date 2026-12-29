@@ -12,7 +12,7 @@ import {makeMotion} from './motion.js';
 import {fitTitan} from './titan19.js';
 import {armor25} from './armor25.js';
 import {createRivalsEndgameModel} from './rivals-endgame-model.js';
-import {getModel51Skin} from './model51.js';
+import {getModel51Skin} from './model51-data.js';
 import {
   createNanotechSuitUp,
   isNanotechSuitUp,
@@ -1874,6 +1874,7 @@ export function createHero(scene) {
       hatch.rotation.set(-.18*(1-slide),s*.25*(1-slide),s*(1-slide)*.21)
       hatch.visible=!glbLive&&latch>.02;
     }
+    if(glbLive)state={...state,rivalsGlbLive:true};
     wardrobe.pose(state,dt);
     if(cloak>0.001||lastStealthCloak>0.001){
       syncRigStealthCloak(rig.pivot,armor.camo,armor.material,cloak);

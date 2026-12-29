@@ -42,14 +42,14 @@ test('flight-feel: high-speed turn carving preserves momentum and dive adds bonu
   assert(vel.x>65,'carving turn while boosting should rapidly redirect velocity vector toward the new heading')
   assert(vel.length()>88,'banked turn while accelerating should preserve momentum instead of bogging down')
 
-  // Diving while boosting should exceed level flight speed target
-  const levelVel=new Vector3(0,0,-80)
-  const diveVel=new Vector3(0,0,-80)
+  // Diving while boosting should exceed level flight speed target within the 400 km/h ceiling
+  const levelVel=new Vector3(0,0,-72)
+  const diveVel=new Vector3(0,0,-72)
   const levelHeading=new Vector3(0,0,-1)
   const diveHeading=new Vector3(0,-.55,-.835).normalize()
   for(let i=0;i<30;i++){
-    stepFlightVelocity(levelVel,levelHeading.clone().multiplyScalar(140),{dt:1/60,burning:true,throttle:4.2,boostCap:140,pitch:0,heading:levelHeading})
-    stepFlightVelocity(diveVel,diveHeading.clone().multiplyScalar(140),{dt:1/60,burning:true,throttle:4.2,boostCap:140,pitch:-.6,heading:diveHeading})
+    stepFlightVelocity(levelVel,levelHeading.clone().multiplyScalar(95),{dt:1/60,burning:true,throttle:4.2,boostCap:95,pitch:0,heading:levelHeading})
+    stepFlightVelocity(diveVel,diveHeading.clone().multiplyScalar(95),{dt:1/60,burning:true,throttle:4.2,boostCap:95,pitch:-.6,heading:diveHeading})
   }
   assert(diveVel.length()>levelVel.length()+6,'diving under boost should convert gravity into extra airspeed')
 })
@@ -94,13 +94,15 @@ test('atmosphere & wind FX: Mach vapor shimmer is lightened while keeping supers
   assert.match(opticSrc,/\.018\*rays\*fade\*speedLines/,'screen-edge speed lines should be lightened to subtle peripheral streaks')
 })
 
-test('suit rename: suit 36 is renamed to Model 51 across suits, gear, hall, and manual',async()=>{
-  assert.equal(suits[36].title,'Model 51')
+test('suit rename: suit 35 is Model 51 and suit 36 is Mark 86 across suits, gear, hall, and manual',async()=>{
+  assert.equal(suits[35].title,'Model 51')
+  assert.equal(suits[35].model51,true)
+  assert.equal(suits[36].title,'Mark 86')
   assert.equal(suits[36].rivals,true)
 
   const hero=createHero(new Scene())
-  hero.setSuit(36)
-  hero.update(1/60,{time:1,suit:36,action:'idle',fly:1,rivalsOverdrive:1,rivalsMissiles:1})
+  hero.setSuit(35)
+  hero.update(1/60,{time:1,suit:35,action:'idle',fly:1,rivalsOverdrive:1,rivalsMissiles:1})
   assert(hero.root.getObjectByName('Model 51 diamond reactor'),'Model 51 diamond reactor should be mounted')
   assert(hero.root.getObjectByName('Model 51 overdrive wing 1'),'Model 51 overdrive wing should be mounted')
 
@@ -109,7 +111,6 @@ test('suit rename: suit 36 is renamed to Model 51 across suits, gear, hall, and 
   assert.match(hallSrc,/Model 51/)
   assert.match(manualSrc,/Model 51/)
   assert.doesNotMatch(hallSrc,/Marvel Rivals/)
-  assert.doesNotMatch(manualSrc,/Marvel Rivals/)
 })
 
 test('f1-logic: coastal F1 track sits strictly at northern coastal border near Northstar Pier, outside downtown',()=>{

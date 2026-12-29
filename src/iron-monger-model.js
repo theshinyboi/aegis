@@ -10,10 +10,9 @@ import {
 } from './iron-monger-rig.js'
 
 function resolveIronMongerUrl() {
-  if (typeof __IRON_MONGER_GLB__ === 'string' && __IRON_MONGER_GLB__.length) {
-    return __IRON_MONGER_GLB__
-  }
-  return './models/iron_man_mark_1.glb'
+  if (typeof __IRON_MONGER_GLB__ === 'string') return __IRON_MONGER_GLB__
+  if (typeof globalThis.__IRON_MONGER_GLB__ === 'string') return globalThis.__IRON_MONGER_GLB__
+  return ''
 }
 
 function getBossJoint(skel, joint, side) {
@@ -140,9 +139,14 @@ export function createIronMongerModel(skel) {
 
   function ensureLoaded() {
     if (ready || loading || failed || disposed) return
+    const url = resolveIronMongerUrl()
+    if (!url) {
+      failed = true
+      return
+    }
     if (typeof window === 'undefined' || typeof fetch !== 'function') return
     loading = true
-    fetchGlbBuffer(resolveIronMongerUrl(), 'Iron Monger GLB')
+    fetchGlbBuffer(url, 'Iron Monger GLB')
       .then(buf =>
         buf
           ? parseGlbBuffer(buf, {

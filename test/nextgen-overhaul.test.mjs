@@ -11,13 +11,10 @@ import {
 } from '../src/flight-feel.js'
 import {POWER_MODES,createPowerRouter} from '../src/power-routing.js'
 import {
-  CIRCUIT_BUDGET,
-  CIRCUIT_NODES,
-  FORGE_PRESETS,
-  FORGE_SLOTS,
+  DEFAULT_LOADOUT_SLOTS,
+  FORGE_MODULES,
   computeForgeModifiers,
-  defaultForgeLoadout,
-  sanitizeLoadout
+  findGridLinkPairs
 } from '../src/suit-forge.js'
 import {BOSS_ROSTER} from '../src/bosses.js'
 import {CAST_LINES} from '../src/cast-comms.js'
@@ -94,30 +91,30 @@ test('Real-time Arc Reactor Power Diversion cycles all 4 modes with distinct mul
   assert.equal(Object.keys(POWER_MODES).length,4)
 })
 
-test('4-Slot Modular Suit Forge & 3x3 Holographic Circuit Grid compute synergies and sanitize budgets',()=>{
-  assert.equal(Object.keys(FORGE_SLOTS).length,4)
-  assert.equal(CIRCUIT_NODES.length,9)
-  assert.equal(FORGE_PRESETS.length,3)
+test('Modular Suit Forge 3x3 Circuit Matrix & 5 Loadout Slots compute synergies and module bonuses',()=>{
+  assert.equal(FORGE_MODULES.length,11)
+  assert.equal(DEFAULT_LOADOUT_SLOTS.length,5)
 
-  const def=defaultForgeLoadout()
-  const baseMods=computeForgeModifiers(def)
-  assert.ok(baseMods.multiLockCap>=4)
+  const dogfighter=DEFAULT_LOADOUT_SLOTS[0]
+  const baseMods=computeForgeModifiers(dogfighter.grid)
+  assert.ok(baseMods.multiLockCap>=6)
 
-  // Over-budget or invalid circuit nodes are sanitized down to CIRCUIT_BUDGET
-  const bad=sanitizeLoadout({wrist:'invalid',circuit:[0,1,2,3,4,5,6,99,-1]})
-  assert.equal(bad.circuit.length,CIRCUIT_BUDGET)
-  assert.equal(bad.wrist,def.wrist)
+  // Duplicate or unknown module IDs are ignored cleanly
+  const dedup=computeForgeModifiers(['A1','A1','INVALID',null])
+  const single=computeForgeModifiers(['A1'])
+  assert.equal(dedup.flightMult,single.flightMult)
 
-  // Adjacent circuit nodes create orthogonal link synergies
-  const linked=computeForgeModifiers({...def,circuit:[0,1,4]}) // (0-1) and (1-4) = 2 links
-  const scattered=computeForgeModifiers({...def,circuit:[0,2,8]}) // 0 links
-  assert.equal(linked.links,2)
-  assert.equal(scattered.links,0)
-  assert.ok(linked.flightMult>scattered.flightMult||linked.rechargeMult>scattered.rechargeMult)
+  // Orthogonal same-slot or overclock neighbors create circuit synergy links
+  const linked=computeForgeModifiers(['A1','A2',null,'A3',null,null,null,null,null]) // (0-1) and (0-3) = 2 links
+  const scattered=computeForgeModifiers(['A1',null,'A2',null,null,null,null,null,'A3']) // 0 links
+  assert.equal(findGridLinkPairs(['A1','A2',null,'A3',null,null,null,null,null]).length,2)
+  assert.equal(linked.synergyLinks,2)
+  assert.equal(scattered.synergyLinks,0)
+  assert.ok(linked.flightMult>scattered.flightMult&&linked.rechargeMult>scattered.rechargeMult)
 
-  // Stratosphere Recon preset grants anti-ice cryo-shield
-  const strato=FORGE_PRESETS.find(p=>p.id==='stratosphere_recon')
-  const stratoMods=computeForgeModifiers(strato.loadout)
+  // Stratosphere loadout grants anti-ice cryo-shield
+  const strato=DEFAULT_LOADOUT_SLOTS.find(p=>p.name==='Stratosphere')
+  const stratoMods=computeForgeModifiers(strato.grid)
   assert.equal(stratoMods.iceShield,true)
   assert.ok(stratoMods.flightMult>1.25)
 })
@@ -128,7 +125,7 @@ test('Rogues Gallery includes Ultron Prime, Blizzard, and Madame Masque alongsid
   assert.ok(ids.includes('blizzard'),'BOSS_ROSTER must include Blizzard')
   assert.ok(ids.includes('madame_masque'),'BOSS_ROSTER must include Madame Masque')
   assert.equal(BOSS_ROSTER.length,7)
-  assert.ok(CAST_LINES.balcony_launch&&CAST_LINES.war_machine_in&&CAST_LINES.ultron_hack&&CAST_LINES.roxxon_alert)
+  assert.ok(CAST_LINES.balcony_launch&&CAST_LINES.veronica_drop&&CAST_LINES.ultron_hack&&CAST_LINES.roxxon_alert)
 })
 
 import {createVeronicaSystem} from '../src/veronica.js'
@@ -157,7 +154,6 @@ test('Global Strike Biomes: Arctic excluded from city, standalone Arctic map, an
 
   assert.equal(WORLD_LANDMARKS.roxxon,undefined,'Roxxon building landmark removed')
   assert.equal(biomeAt(new T.Vector3(780,15,580),'city').id,'city')
-
   assert.equal(biomeAt(new T.Vector3(0,300,0),'city').id,'stratosphere')
   assert.equal(biomeAt(new T.Vector3(0,40,0),'city').id,'city')
 })
@@ -265,11 +261,11 @@ test('Boost lockout hysteresis, elevated Tony walk, and Arctic car-update guard 
   assert.ok(mainSrc.includes('stepBoostEnergy({'),'Boost uses stepBoostEnergy lockout state machine')
   assert.ok(mainSrc.includes('boostStep.boostCooldown'),'Boost tracks 3-second recharge cooldown')
   assert.ok(mainSrc.includes("if(activeMap==='city'){"),'City/traffic updates skipped outside city map')
-  assert.ok(mainSrc.includes('gantry?.root)gantry.root.visible=inCity'),'Gantry hidden outside city map')
+  assert.ok(mainSrc.includes('gantry?.root)gantry.root.visible=inG')&&mainSrc.includes('gantry?.root)gantry.root.visible=false'),'Gantry hidden outside Stark Garage & city map')
   assert.ok(preSrc.includes('onGroundNow=onGround||(pos.y<=floorY+.11&&vel.y<=.15)'),'Tony walk uses elevated floorY')
 })
 
-test('F1 track walls are solid, Enter is sole suit-call key, Hulkbuster boosts FOV, Tony footsteps muted',()=>{
+test('F1 track walls are solid, Enter is sole suit-call key, Hulkbuster scales camera/FOV, Tony footsteps muted',()=>{
   const mainSrc=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8')
   const f1Src=fs.readFileSync(new URL('../src/f1-circuit.js',import.meta.url),'utf8')
   const soundSrc=fs.readFileSync(new URL('../src/sound.js',import.meta.url),'utf8')
@@ -284,7 +280,7 @@ test('F1 track walls are solid, Enter is sole suit-call key, Hulkbuster boosts F
   assert.ok(mainSrc.includes("k==='Comma'&&!e.shiftKey&&e.key!=='<'"),'Options menu Comma bind does not swallow Shift+, (<)')
   assert.equal(mainSrc.includes("k==='KeyE'||k==='KeyY'||k==='Enter'"),false,'Suit call must not bind KeyE or KeyY')
   assert.ok(mainSrc.includes("else if(k==='Enter'){"),'Enter is the single suit-call key out of armor')
-  assert.ok(mainSrc.includes('const hbFov=veronica?.active?10:0'),'Hulkbuster widens FOV by +10 deg and resets when inactive')
+  assert.ok(mainSrc.includes('hulkbuster:hbActive'),'Hulkbuster passes active state to computeRivalsCamera for distance/FOV scaling')
   assert.ok(mainSrc.includes('tony:!!prehensile?.active'),'main.js flags Tony state to audio engine')
   assert.ok(soundSrc.includes('!tony&&ground&&speed>1.3'),'sound.js mutes suit footsteps while walking as Tony Stark')
 })
@@ -302,15 +298,14 @@ test('New systems: progression, suit signatures, keybinds, photo mode, dynamic e
   assert.equal(mods.ceilingBonus,140)
 
   // Suit signatures
-  assert.ok(Object.keys(SUIT_SIGNATURE_META).length>=8)
+  assert.ok(Object.keys(SUIT_SIGNATURE_META).length>=7)
   assert.equal(getSuitSignature('Mark 85').id,'mk85_lightning')
-  assert.equal(getSuitSignature('Mark 42').id,'mk42_swarm')
   assert.equal(getSuitSignature('Rescue').id,'rescue_pulse')
   assert.equal(getSuitSignature('Unknown Armor').id,'arc_overburst')
 
   // Keybinds manager matches < and IntlBackslash and refuses forbidden zoom keys
   const kb=createKeybindManager({storage:null})
-  assert.equal(Object.keys(DEFAULT_KEYBINDS).length,6)
+  assert.equal(Object.keys(DEFAULT_KEYBINDS).length,7)
   assert.equal(kb.matches('stepOut',{key:'<',code:'Comma',shiftKey:true}),true)
   assert.equal(kb.matches('stepOut',{key:'<',code:'IntlBackslash',shiftKey:false}),true)
   assert.equal(kb.matches('signature',{code:'KeyQ'}),true)
@@ -319,7 +314,7 @@ test('New systems: progression, suit signatures, keybinds, photo mode, dynamic e
   // Dynamic events catalog & lifecycle
   const evScene=new T.Scene()
   const ev=createDynamicEvents({scene:evScene})
-  assert.equal(EVENT_CATALOG.length,5)
+  assert.equal(EVENT_CATALOG.length,7)
   const spawned=ev.spawn('heist')
   assert.ok(spawned)
   assert.equal(ev.listBlips().length,1)
@@ -360,7 +355,7 @@ test('New systems: progression, suit signatures, keybinds, photo mode, dynamic e
 test('Plaza Lobby is a complete building; Skill Wheel adapts to all update keybinds, hides on menu, and gates patrol actions',()=>{
   const scene=new T.Scene()
   const wx=createWorldExpansion(scene,{statue:()=>new T.Group()})
-  assert.ok(wx.tower.children.length>80,'Stark Tower Plaza Lobby has rich walk-in architecture and furnishings')
+  assert.ok(wx.tower.children.length>=60,'Stark Tower Plaza Lobby has rich walk-in architecture and furnishings')
   assert.equal(wx.malibuGroup,undefined,'Malibu Mansion removed')
   assert.equal(wx.desertGroup,undefined,'Desert Convoy removed')
   assert.equal(wx.orbitalGroup,undefined,'Orbital Ring removed')

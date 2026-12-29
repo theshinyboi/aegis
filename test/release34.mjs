@@ -38,7 +38,7 @@ try{
    await page.setViewportSize({width,height})
    await page.evaluate(()=>document.fonts.ready)
    const fit=await page.evaluate(()=>{
-     const nodes=['#invasion','#start','#patrol','#course','#pier','#gallery']
+     const nodes=['#invasion','#start','#patrol','#arena','#course','#gallery']
      const b=nodes.map(id=>document.querySelector(id).getBoundingClientRect())
      return b.every(({x,y,width,height},i)=>x>=0&&y>=0&&x+width<=innerWidth&&y+height<innerHeight&&height>=23&&document.elementFromPoint(x+width/2,y+height/2)?.closest(nodes[i]))
    })
@@ -85,6 +85,7 @@ try{
  await frames(32);await snap('skyport')
  await page.keyboard.press('p')
  await page.click('#hangar')
+ await page.click('[data-menu-tab="events"]')
  await page.click('#pier')
  await page.waitForSelector('#ride:visible')
  await page.waitForFunction(()=>document.querySelector('#ride').textContent.includes('Riptide'))
@@ -102,7 +103,8 @@ try{
    await page.waitForSelector('body:not(.riding) #hud')
    console.log(name,'board and exit OK')
  }
- await page.keyboard.press('i');await frames(6)
+ await page.keyboard.press('Backspace')
+ await page.waitForSelector('#ride',{state:'hidden'})
  assert.equal(await page.isVisible('#ride'),false)
  await page.keyboard.press('g')
  await page.waitForSelector('#ride:visible')
@@ -113,7 +115,7 @@ try{
  await page.waitForSelector('body[data-mode=pause] #restart')
  await page.click('#restart')
  await page.waitForSelector('body[data-mode=play] #hud')
- await frames(5)
+ await page.waitForSelector('#ride',{state:'hidden'})
  assert.equal(await page.isVisible('#ride'),false)
  assert.deepEqual(errors,[])
  assert.deepEqual(requests,[])

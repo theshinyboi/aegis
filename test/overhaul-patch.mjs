@@ -164,7 +164,7 @@ function countTriangles(object){
   assert(aeroFx,'Mach & Re-Entry FX group must exist')
   let aeroShaders=0
   aeroFx.traverse(n=>{if(n.isMesh&&n.material instanceof ShaderMaterial)aeroShaders++})
-  assert(aeroShaders>=2,'Supersonic Mach vapor & Re-entry bow sheath must use custom GLSL ShaderMaterials, not flat MeshBasicMaterial cones')
+  assert(aeroShaders>=1,'Supersonic Mach vapor cone must use custom GLSL ShaderMaterial, not flat MeshBasicMaterial')
 
   // Channel Unibeam Overdrive and check that fx32 Conduit ShaderMaterial is used
   for(let i=0;i<10;i++){

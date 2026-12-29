@@ -1384,6 +1384,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     if(k==='KeyC'){if(e.ctrlKey)e.preventDefault();cycleOutfit(e.ctrlKey?-1:1);return}
     if((k==='KeyX'||e.key==='<'||(k==='IntlBackslash'&&!e.shiftKey&&e.key!=='>'))&&wearingSuit){stepOutOfArmor();return}
     if((k==='KeyG'||k==='Enter')&&nearBay&&nearBay.suitIdx>=0){
+      e.preventDefault?.()
       triggerSuitUp(nearBay.suitIdx)
       return
     }
@@ -1409,6 +1410,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
       const m=modes[Number(k.slice(-1))-1]
       if(m){
         active=false;keys.clear();lastMouseX=lastMouseY=null;edgePanX=0
+        gantryRingA.visible=gantryRingB.visible=false;suitUpTimer=0
         releaseLiveHero()
         onLaunch(m)
       }
@@ -1417,6 +1419,11 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
   function onKeyUp(e){
     if(!active)return
     keys.delete(e.code)
+  }
+  function onBlur(){
+    keys.clear()
+    lastMouseX=lastMouseY=null
+    edgePanX=0
   }
   function onMouseDown(e){
     if(!active||nearConsole)return
@@ -1449,6 +1456,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     window.addEventListener('keyup',onKeyUp,true)
     window.addEventListener('mousedown',onMouseDown)
     window.addEventListener('mousemove',onMouseMove)
+    window.addEventListener('blur',onBlur)
   }
 
   function update(dt,renderer){
@@ -1614,6 +1622,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
       window.removeEventListener('keyup',onKeyUp,true)
       window.removeEventListener('mousedown',onMouseDown)
       window.removeEventListener('mousemove',onMouseMove)
+      window.removeEventListener('blur',onBlur)
     }
   }
 

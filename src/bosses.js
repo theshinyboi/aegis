@@ -306,8 +306,8 @@ function createDynamicWhip(whipMat,side){
       }
     }
     geo.attributes.position.needsUpdate=true
-    geo.computeBoundingSphere()
   }
+  geo.boundingSphere=new T.Sphere(new T.Vector3(0,0,1.5),4.2)
   updateCurve(0,0)
   return {holder,updateCurve}
 }
@@ -914,8 +914,8 @@ export function createBossSystem(scene,{
     // Weakpoint critical damage check (Item 41)
     let mult=boss.staggerTimer>0?2.0:1.0
     const wp=getActiveWeakpoint()
-    if(wp){
-      const wpHit=!hitPos||wp.worldPos.distanceTo(hitPos)<(wp.radius*boss.def.scale+2.4)
+    if(wp&&hitPos){
+      const wpHit=wp.worldPos.distanceTo(hitPos)<(wp.radius*boss.def.scale+.35)
       if(wpHit){
         const rawWp=boss.rig.weakpoints.find(x=>x.id===wp.id)
         if(rawWp&&!rawWp.destroyed){
@@ -1153,7 +1153,7 @@ export function createBossSystem(scene,{
     const d=hypot(center.x-boss.pos.x,center.y-cy,center.z-boss.pos.z)
     if(d>radius+boss.radius+.45)return 0
     const falloff=1-min(.55,max(0,d-boss.radius)/max(1,radius))
-    return hurtBoss(amount*falloff,center)
+    return hurtBoss(amount*falloff)
   }
 
   const attackFrom=new V(),attackTo=new V(),attackDir=new V()

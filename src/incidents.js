@@ -602,11 +602,13 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
   animate(e,clock,.016)
  }
  const names={sweep:'Street ambush',hold:'Protect the relay',hunt:'Stop the Warden',sky:'Sky intercept',siege:'Heavy hitters'}
+ let wanted=''
+ const normalizeKind=k=>k==='guard'?'siege':k==='boss'?'hunt':names[k]?k:''
  function dispatch(pos,yaw,first=false){
   renew()
   const above=pos.y-floor(pos)>5||floor(pos)<=-4.9
   const bag=['sweep','hold','hunt','siege'].filter(k=>k!==event)
-  event=first?'sweep':above?'sky':bag[Math.floor(Math.random()*bag.length)]
+  event=first?'sweep':above?'sky':wanted||bag[Math.floor(Math.random()*bag.length)]
   wave++;title=names[event];won=false;away=0;countdown=0;quota=0
   grace=first?1.12:.9;relayHP=0
   if(event==='hold'){
@@ -636,14 +638,15 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
   alarm?.(pos,32);alarm?.(enemies[0].p,28)
   notify?.(title,1.35)
  }
- function start(pos,yaw){
+ function start(pos,yaw,kind=''){
   clear();active=group.visible=true;hero.copy(pos);mid.copy(pos).y+=1
-  dispatch(pos,yaw,true)
+  wanted=normalizeKind(kind)
+  dispatch(pos,yaw,!wanted)
  }
  function resolve(success){
   if(countdown>0)return
   won=success
-  if(success)clears++
+  if(success){clears++;wanted=''}
   title=success?'Sector secure':event==='hold'&&relayHP<=0?'Relay lost':'Contact lost'
   countdown=success?5:3.3
   notify?.(title,1.8)

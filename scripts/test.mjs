@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readdirSync } from 'node:fs'
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
 const browser = process.argv.includes('--browser')
@@ -21,5 +21,7 @@ if (browser) {
   run('scripts/build.mjs', '--test')
 }
 for (const test of tests) run('test/' + test + '.mjs')
+const unitSuites = browser ? [] : readdirSync('test').filter(f => f.endsWith('.test.mjs')).sort().map(f => 'test/' + f)
+if (unitSuites.length) run('--test', ...unitSuites)
 run('test/kit.mjs', ...(browser ? ['--browser'] : []))
-console.log(tests.length + 1, 'checks passed')
+console.log(tests.length + unitSuites.length + 1, 'checks passed')
