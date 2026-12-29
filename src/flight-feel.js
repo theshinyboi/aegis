@@ -346,3 +346,46 @@ export function detectCorkscrewCombo({
   }
 }
 
+/**
+ * Manual S-key airbrake only assists while the pilot is still moving noticeably
+ * forward (> 8 m/s along heading). Once momentum reverses into backward flight,
+ * holding S flies backward cleanly without re-triggering airbrake oscillation.
+ */
+export function shouldUseManualAirbrake({
+  skid=false,
+  forward=0,
+  velDotHeading=0,
+  speed=0
+}={}){
+  if(skid)return true
+  return forward<0&&speed>26&&velDotHeading>8
+}
+
+/**
+ * Resolves smooth visual flight path yaw around the heading vector:
+ * When flying backward (velDotHeading < -1.5), keeps the suit facing forward
+ * with gentle lateral banking instead of flipping discontinuously across ±PI.
+ */
+export function computeFlightPathYaw({
+  velX=0,
+  velZ=0,
+  sinYaw=0,
+  cosYaw=1,
+  freeFlight=true
+}={}){
+  if(!freeFlight)return {desiredYaw:0,backwardFlow:0}
+  const flatSpeed=Math.hypot(velX,velZ)
+  if(flatSpeed<=5)return {desiredYaw:0,backwardFlow:0}
+  // heading = (-sinYaw, 0, -cosYaw), lateral = (cosYaw, 0, -sinYaw)
+  const fwdVel=-velX*sinYaw-velZ*cosYaw
+  const latVel=velX*cosYaw-velZ*sinYaw
+  const backwardFlow=smoothstep(-fwdVel,1.5,10)
+  if(backwardFlow>.001){
+    const backAlignYaw=clamp(Math.atan2(latVel,Math.max(8,Math.abs(fwdVel)))*.45,-.65,.65)
+    if(fwdVel<=-1.5)return {desiredYaw:backAlignYaw,backwardFlow}
+  }
+  return {
+    desiredYaw:Math.atan2(-latVel,Math.max(.001,fwdVel)),
+    backwardFlow
+  }
+}

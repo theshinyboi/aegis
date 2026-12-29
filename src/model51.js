@@ -380,8 +380,9 @@ export function createModel51System({
     bolts.push(slot)
   }
 
-  function firePrimary(pos,eyePos,heading,fireRateMult=1,camPos=null,camDir=null){
+  function firePrimary(pos,eyePos,heading,fireRateMult=1,camPos=null,camDir=null,powerMode='balanced'){
     if(shotCD>0||ultWindup>0)return false
+    if(mode==='assault'&&powerMode!=='weapons')return false
     const od=overdriveTime>0
     const cost=mode==='samurai'?6:mode==='stealth'?5:5
     if(!od&&energy<cost){
@@ -505,7 +506,7 @@ export function createModel51System({
 
   function update({
     dt,active,pos,vel,eyePos,camPos,camDir,heading,lateral,
-    lmb,rmb,secondaryKey,fireRateMult=1
+    lmb,rmb,secondaryKey,fireRateMult=1,powerMode='balanced'
   }){
     if(!active){
       if(hexBeamMesh.visible||chestFlux.mesh.visible||chargeOrb.visible||vortexGroup.visible||droneGroup.visible||bolts.length||singularities.length){
@@ -715,7 +716,7 @@ export function createModel51System({
       hexBeamMesh.visible=false
       vortexGroup.visible=false
       if(ultWindup<=0)chestFlux.mesh.visible=false
-      if(lmb)firePrimary(pos,eyePos,heading,fireRateMult,aimOrig,aimDir)
+      if(lmb)firePrimary(pos,eyePos,heading,fireRateMult,aimOrig,aimDir,powerMode)
     }
 
     // Advance bolts & waves

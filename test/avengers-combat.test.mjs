@@ -7,9 +7,11 @@ import {
   resolveMouseCombatIntent,
   pickNextMeleeMove,
   resolveMeleeDashTarget,
-  computeOverShoulderAimFraming
+  computeOverShoulderAimFraming,
+  resolveModel51PrimaryWeaponMode
 } from '../src/avengers-combat.js'
 import { computeRivalsIronManCamera } from '../src/flight-camera.js'
+import { shouldUseManualAirbrake, computeFlightPathYaw } from '../src/flight-feel.js'
 
 test('RMB alone aims without firing repulsors or triggering melee', () => {
   const intent = resolveMouseCombatIntent({
@@ -84,7 +86,7 @@ test('short-range target-lock dash activates only inside short distance window',
   assert.equal(noneRes.shouldDash, false)
 })
 
-test('expanded melee moveset cycles across varied attacks and contextual strikes', () => {
+test('expanded melee moveset cycles across varied attacks and uses slower weighty durations', () => {
   const groundSeq = []
   let idx = 0
   for (let i = 0; i < 5; i++) {
@@ -95,6 +97,11 @@ test('expanded melee moveset cycles across varied attacks and contextual strikes
   assert.deepEqual(groundSeq, ['punch', 'cross', 'spinKick', 'uppercut', 'repulsorPalm'])
   assert.equal(new Set(groundSeq).size, 5)
   assert.equal(MELEE_MOVE_SPECS.repulsorPalm.palmBlast, true)
+
+  // Every melee move uses slower weighty timings (>= 0.60s)
+  for (const spec of Object.values(MELEE_MOVE_SPECS)) {
+    assert.ok(spec.dur >= 0.6, `expected ${spec.id} duration >= 0.6s, got ${spec.dur}`)
+  }
 
   // Dash-in strike uses Jet Ram Strike
   const dashMove = pickNextMeleeMove({ chainIndex: 0, grounded: true, dashing: true })
@@ -138,4 +145,69 @@ test('over-the-shoulder aim framing pulls camera close behind right shoulder wit
   assert.ok(aimCam.dist <= 2.2, `expected over-shoulder close dist <= 2.2, got ${aimCam.dist}`)
   assert.ok(aimCam.fov < normalCam.fov - 8, `expected tighter aim FOV (${aimCam.fov}) than normal (${normalCam.fov})`)
   assert.ok(aimCam.lateralOffset >= 0.68, `expected right-shoulder offset >= 0.68, got ${aimCam.lateralOffset}`)
+})
+
+test('melee camera framing pulls back smoothly and damps roll to prevent camera flicker', () => {
+  const idleCam = computeRivalsIronManCamera({
+    flying: false,
+    speed: 0,
+    boost: 0,
+    aim: 0,
+    bank: 0.6,
+    melee: 0,
+    rollBoost: 0.2
+  })
+  const meleeCam = computeRivalsIronManCamera({
+    flying: false,
+    speed: 0,
+    boost: 0,
+    aim: 0,
+    bank: 0.6,
+    melee: 1,
+    rollBoost: 0.2
+  })
+  assert.ok(meleeCam.dist > idleCam.dist + 0.5, 'melee should widen chase distance cleanly')
+  assert.ok(meleeCam.fov > idleCam.fov + 1.5, 'melee should slightly widen FOV for combat readability')
+  assert.ok(Math.abs(meleeCam.rollAngle) < Math.abs(idleCam.rollAngle) * 0.5, 'melee should damp camera roll')
+})
+
+test('Model 51 fires standard repulsor by default and unlocks Tri-Pulse exclusively in Weapons power mode', () => {
+  const nonM51 = resolveModel51PrimaryWeaponMode({ isModel51: false, model51Mode: 'assault', powerMode: 'weapons' })
+  assert.equal(nonM51.useStandardRepulsor, true)
+  assert.equal(nonM51.useTriPulse, false)
+
+  for (const powerMode of ['balanced', 'thrusters', 'shields']) {
+    const assaultDefault = resolveModel51PrimaryWeaponMode({ isModel51: true, model51Mode: 'assault', powerMode })
+    assert.equal(assaultDefault.useStandardRepulsor, true, `expected standard repulsor in ${powerMode}`)
+    assert.equal(assaultDefault.useTriPulse, false, `tri-pulse must stay locked in ${powerMode}`)
+    assert.equal(assaultDefault.useModel51Primary, false)
+  }
+
+  const assaultWeapons = resolveModel51PrimaryWeaponMode({ isModel51: true, model51Mode: 'assault', powerMode: 'weapons' })
+  assert.equal(assaultWeapons.useStandardRepulsor, false)
+  assert.equal(assaultWeapons.useTriPulse, true)
+  assert.equal(assaultWeapons.useModel51Primary, true)
+
+  const samuraiMode = resolveModel51PrimaryWeaponMode({ isModel51: true, model51Mode: 'samurai', powerMode: 'balanced' })
+  assert.equal(samuraiMode.useStandardRepulsor, false)
+  assert.equal(samuraiMode.useTriPulse, false)
+  assert.equal(samuraiMode.useModel51Primary, true)
+})
+
+test('backward flight avoids airbrake oscillation and discontinuous +/-PI yaw flipping', () => {
+  // Holding S while moving fast forward triggers manual airbrake
+  assert.equal(shouldUseManualAirbrake({ skid: false, forward: -1, velDotHeading: 32, speed: 32 }), true)
+  // Once flying backward faster than 26 m/s, manual airbrake must NOT re-trigger
+  assert.equal(shouldUseManualAirbrake({ skid: false, forward: -1, velDotHeading: -30, speed: 30 }), false)
+  // Explicit Alt airbrake always works
+  assert.equal(shouldUseManualAirbrake({ skid: true, forward: -1, velDotHeading: -30, speed: 30 }), true)
+
+  // Flying backward facing -Z (sinYaw=0, cosYaw=1 -> heading=(0,0,-1))
+  // Slight left/right drift must stay smooth and bounded without +/-PI discontinuity
+  const backLeft = computeFlightPathYaw({ velX: -0.4, velZ: 28, sinYaw: 0, cosYaw: 1, freeFlight: true })
+  const backRight = computeFlightPathYaw({ velX: 0.4, velZ: 28, sinYaw: 0, cosYaw: 1, freeFlight: true })
+  assert.ok(backLeft.backwardFlow > 0.9)
+  assert.ok(backRight.backwardFlow > 0.9)
+  assert.ok(Math.abs(backLeft.desiredYaw) <= 0.65 && Math.abs(backRight.desiredYaw) <= 0.65)
+  assert.ok(Math.abs(backLeft.desiredYaw - backRight.desiredYaw) < 0.2, 'no discontinuous +/-PI flip during backward flight')
 })

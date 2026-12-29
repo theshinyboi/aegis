@@ -11,14 +11,14 @@ export const MELEE_MOVE_SPECS = Object.freeze({
     id: 'punch',
     label: 'Repulsor Jab',
     clip: 'punch',
-    dur: 0.34,
-    hitAt: 0.34,
+    dur: 0.62,
+    hitAt: 0.36,
     dmg: 30,
     reach: 2.85,
     knock: 13,
     lift: 1.5,
     radius: 1.55,
-    hitstop: 0.036,
+    hitstop: 0.04,
     palmBlast: false,
     jetDash: false,
     spin: false,
@@ -28,14 +28,14 @@ export const MELEE_MOVE_SPECS = Object.freeze({
     id: 'cross',
     label: 'Power Cross',
     clip: 'cross',
-    dur: 0.40,
+    dur: 0.70,
     hitAt: 0.38,
     dmg: 40,
     reach: 3.05,
     knock: 17,
     lift: 2.0,
     radius: 1.75,
-    hitstop: 0.044,
+    hitstop: 0.048,
     palmBlast: false,
     jetDash: false,
     spin: false,
@@ -45,14 +45,14 @@ export const MELEE_MOVE_SPECS = Object.freeze({
     id: 'spinKick',
     label: 'Jet Spin Kick',
     clip: 'kick',
-    dur: 0.48,
-    hitAt: 0.44,
+    dur: 0.84,
+    hitAt: 0.46,
     dmg: 52,
     reach: 3.35,
     knock: 23,
     lift: 3.5,
     radius: 2.15,
-    hitstop: 0.056,
+    hitstop: 0.06,
     palmBlast: false,
     jetDash: false,
     spin: true,
@@ -62,14 +62,14 @@ export const MELEE_MOVE_SPECS = Object.freeze({
     id: 'uppercut',
     label: 'Thruster Uppercut',
     clip: 'uppercut',
-    dur: 0.48,
-    hitAt: 0.40,
+    dur: 0.78,
+    hitAt: 0.42,
     dmg: 56,
     reach: 3.05,
     knock: 22,
     lift: 12.5,
     radius: 1.95,
-    hitstop: 0.058,
+    hitstop: 0.062,
     palmBlast: false,
     jetDash: false,
     spin: false,
@@ -79,14 +79,14 @@ export const MELEE_MOVE_SPECS = Object.freeze({
     id: 'repulsorPalm',
     label: 'Repulsor Palm Blast',
     clip: 'pulse',
-    dur: 0.52,
-    hitAt: 0.36,
+    dur: 0.86,
+    hitAt: 0.38,
     dmg: 68,
     reach: 5.4,
     knock: 32,
     lift: 4.0,
     radius: 2.9,
-    hitstop: 0.068,
+    hitstop: 0.072,
     palmBlast: true,
     jetDash: false,
     spin: false,
@@ -96,14 +96,14 @@ export const MELEE_MOVE_SPECS = Object.freeze({
     id: 'jetRam',
     label: 'Jet Ram Strike',
     clip: 'punch',
-    dur: 0.50,
-    hitAt: 0.42,
+    dur: 0.78,
+    hitAt: 0.44,
     dmg: 64,
     reach: 3.65,
     knock: 28,
     lift: 4.5,
     radius: 2.4,
-    hitstop: 0.064,
+    hitstop: 0.068,
     palmBlast: false,
     jetDash: true,
     spin: false,
@@ -113,14 +113,14 @@ export const MELEE_MOVE_SPECS = Object.freeze({
     id: 'helmSmash',
     label: 'Hammer Slam',
     clip: 'uppercut',
-    dur: 0.56,
+    dur: 0.90,
     hitAt: 0.48,
     dmg: 74,
     reach: 3.65,
     knock: 26,
     lift: -11,
     radius: 2.85,
-    hitstop: 0.072,
+    hitstop: 0.076,
     palmBlast: false,
     jetDash: false,
     spin: false,
@@ -275,3 +275,35 @@ export function computeOverShoulderAimFraming(aim = 0, { flying = false, boost =
     rollScale: 1 - smooth * 0.82
   }
 }
+
+/**
+ * Resolves Model 51 primary repulsor behavior:
+ * - Default Assault repulsor fires the standard palm repulsor shared across suits.
+ * - Model 51's Tri-Pulse spread is unlocked exclusively in Arc Power Weapons mode.
+ * - Samurai (Katana Wave) and Stealth (Rail-Dart) keep their morph weapons.
+ */
+export function resolveModel51PrimaryWeaponMode({
+  isModel51 = false,
+  model51Mode = 'assault',
+  powerMode = 'balanced'
+} = {}) {
+  if (!isModel51) {
+    return { useStandardRepulsor: true, useTriPulse: false, useModel51Primary: false }
+  }
+  const m = String(model51Mode || 'assault').toLowerCase()
+  const p = String(powerMode || 'balanced').toLowerCase()
+  if (m === 'assault') {
+    const useTriPulse = p === 'weapons'
+    return {
+      useStandardRepulsor: !useTriPulse,
+      useTriPulse,
+      useModel51Primary: useTriPulse
+    }
+  }
+  return {
+    useStandardRepulsor: false,
+    useTriPulse: false,
+    useModel51Primary: true
+  }
+}
+

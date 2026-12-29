@@ -553,8 +553,9 @@ export function makeMotion(rig){
     const lower=bell(age,.704,.982,1.026,1.484)*arrest
     const raise=bell(age,.188,.502,.748,1.219)*arrest
     const stop=max(brake*(1-breach),drift*.86)*(1-deploying)*(1-show)*(1-plant)*(1-carve)*(1-arrest)
+    const backwardFlow=clamp(state.backwardFlow||0,0,1)*fly
     const airPath=state.pathYaw!==undefined
-    const cruise=airPath?fade(speed,3.8,13.8):fade(speed,4,30)
+    const cruise=(airPath?fade(speed,3.8,13.8):fade(speed,4,30))*(1-backwardFlow*.92)
     const ranged=state.pathPitch!==undefined?max(aim,fire,act.beam,act.burn):0
     const pivotBusy=max(0,deploying-ranged)
     const streamlining=cruise*(1-prep)*fly*(1-flare)*(1-(airPath?.21:.878)*pivotBusy)*(1-.914*stop)*(1-show)*(1-abs(kickOut)*.94)
@@ -563,9 +564,9 @@ export function makeMotion(rig){
     const carryThrough=(1-fade(age,.198,.427))*arrest
     // Pitch into the climb when the thrust takes over. Keep the first
     // few frames upright while the feet are separating from the track.
-    const tipIn=fade(state.ignition||0,.25,.58)*fly*fade(speed,8,26)*(1-tuck)*(1-stop)
+    const tipIn=fade(state.ignition||0,.25,.58)*fly*fade(speed,8,26)*(1-tuck)*(1-stop)*(1-backwardFlow)
     const lastProne=prone
-    prone=damping(prone,max(tipIn,spiral,streamlining,carryThrough,carve*.984)*(1-dive),tipIn>.1?17:arrest>.24?21:stop>.1?14:airPath?17:8.5)
+    prone=damping(prone,max(tipIn,spiral,streamlining,carryThrough,carve*.984)*(1-dive)*(1-backwardFlow*.88),tipIn>.1?17:arrest>.24?21:stop>.1?14:airPath?17:8.5)
     // A vertical descent turns through nearly twice the arc of a level
     // departure. Cap entry only, leaving the landing flare responsive.
     if(state.pathPitch<-.9&&!snap)prone=min(prone,lastProne+4.4*dt)

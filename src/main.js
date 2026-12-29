@@ -16,8 +16,8 @@ import {arcs} from './arc31.js'
 import {guidedMissiles} from './missiles.js'
 import {ballisticRounds} from './ballistics.js'
 import {flightShakeLoad,computeRivalsIronManCamera} from './flight-camera.js'
-import {resolveMouseCombatIntent,SHORT_MELEE_DASH_MAX_RANGE} from './avengers-combat.js'
-import {MAX_FLIGHT_SPEED,THRUSTER_MAX_FLIGHT_SPEED,BOOST_LOCKOUT_SECONDS,getEffectiveMaxFlightSpeed,classifyFlightState,computeAeroFlapAngles,computeFlightCameraModifiers,computeFlightTurnAssist,computeWallGraze,detectCorkscrewCombo,stepAutoAirbrake,stepBoostEnergy,stepFlightVelocity} from './flight-feel.js'
+import {resolveMouseCombatIntent,resolveModel51PrimaryWeaponMode,SHORT_MELEE_DASH_MAX_RANGE} from './avengers-combat.js'
+import {MAX_FLIGHT_SPEED,THRUSTER_MAX_FLIGHT_SPEED,BOOST_LOCKOUT_SECONDS,getEffectiveMaxFlightSpeed,classifyFlightState,computeAeroFlapAngles,computeFlightCameraModifiers,computeFlightPathYaw,computeFlightTurnAssist,computeWallGraze,detectCorkscrewCombo,shouldUseManualAirbrake,stepAutoAirbrake,stepBoostEnergy,stepFlightVelocity} from './flight-feel.js'
 import {makeF1Circuit} from './f1-circuit.js'
 import {createPowerRouter} from './power-routing.js'
 import {mountSuitForge} from './suit-forge.js'
@@ -180,7 +180,7 @@ async function launch(){
  let practiceStart=false,padOpen=true,nextPadCheck=0
  let brace=0,braceTimer=0,preload=0,lastGust=-20
  let winding=false,queuedShot=false,orbit=0,orbitHold=0,ramTargetCD=0
- let hoverView=0,camDist=5.3,offset=.8,wasBoost=false,diving=false,ignitionCooldown=0,proxFrame=0
+ let hoverView=0,meleeView=0,backwardFlow=0,camDist=5.3,offset=.8,wasBoost=false,diving=false,ignitionCooldown=0,proxFrame=0
  let glideAge=2,glidePose=0,glideSide=1,glidePrep=0,rollPulse=false,scuff=0,rollView=0
  let landing=0,braking=0,lastSpeed=0,strafe=0,kneel=0,dropView=2,impactAge=2,flare=0,plantView=0
  let rupture=null,ruptureCD=0,stutter=0,sprint=0,gripTravel=0
@@ -728,7 +728,7 @@ async function launch(){
    landing=braking=lastSpeed=strafe=kneel=flare=plantView=0;dropView=impactAge=2
    flightShake=cameraSpeed=cameraAccel=0
    lastAirbraking=false;autoAirbrake={wasSpeeding:false,autoAirbraking:false,reachedZero:false}
-  aero.reset();hoverView=0;wasBoost=false;ignitionCooldown=0;fx.clear();notice=0;by('status').textContent=''
+  aero.reset();hoverView=meleeView=backwardFlow=0;wasBoost=false;ignitionCooldown=0;fx.clear();notice=0;by('status').textContent=''
  }
  function reset(jump=true,patrol=actions.incidents.active,invade=invasion.active){
    if(invasion.active)invasion.reset()
@@ -1150,17 +1150,20 @@ async function launch(){
          sound?.latch?.(2)
          fx?.flash?.(pos.clone().setY(pos.y+.45),getModel51Mode(model51?.mode||'assault').hex,1.6,.12)
          notify(`MODEL 51   /   THRUSTERS · Nanotech Leg Booster deployed`,1.8)
+         hud(0)
          return
        }
        if(spec.id==='weapons'){
          sound?.latch?.(3)
          fx?.flash?.(pos.clone().setY(pos.y+1.25),getModel51Mode(model51?.mode||'assault').hex,1.6,.12)
          notify(`MODEL 51   /   WEAPONS · Twin Forearm Nano-Cannons deployed`,1.8)
+         hud(0)
          return
        }
        sound?.latch?.(0)
      }
      notify(`ARC POWER   /   ${spec.label} · ${spec.desc}`,1.6)
+     if(mode==='play')hud(0)
    }
  })
  by('powerBar')?.addEventListener('click',e=>{
@@ -2725,7 +2728,8 @@ async function launch(){
      }
    }
    const skid=pressed('AltLeft','AltRight')
-   const manualAirbrake=skid||(forward<0&&vel.length()>26)
+   const velDotHeading=vel.dot(heading)
+   const manualAirbrake=shouldUseManualAirbrake({skid,forward,velDotHeading,speed:vel.length()})
    const anyFlightInput=!!(fast||forward!==0||side!==0||climb!==0||skid||lmb||rmb||acro.name||aero.busy||(actions.busy&&!actions.rangedFire)||gear.latched)
    autoAirbrake=stepAutoAirbrake({
      wasSpeeding:autoAirbrake.wasSpeeding,
@@ -3048,7 +3052,8 @@ async function launch(){
    }
    // Marvel's Avengers Iron Man firing: hold RMB to aim over the right shoulder,
    // then press/hold LMB to fire aimed repulsors directly toward the crosshair.
-   if(!kit?.rivals&&!kit?.model51&&!prehensile?.active&&rmb&&(lmb||queuedShot)&&shotDelay<=0&&actions.canFire&&!winding&&mode==='play'){
+   const m51WeaponMode=resolveModel51PrimaryWeaponMode({isModel51:!!kit?.model51,model51Mode:model51?.mode,powerMode:powerRouter?.mode})
+   if(!kit?.rivals&&m51WeaponMode.useStandardRepulsor&&!prehensile?.active&&rmb&&(lmb||queuedShot)&&shotDelay<=0&&actions.canFire&&!winding&&mode==='play'){
      sound.prime(hand%2);actions.startAction('pulse');winding=queuedShot=true;shotDelay=.051
    }
    tracking=damp(tracking,+launchAssist,launchAssist?6:3.7,dt)
@@ -3077,8 +3082,9 @@ async function launch(){
    const flatSpeed=Math.hypot(vel.x,vel.z)
    const ranged=['idle','pulse','beam','flame'].includes(actions.state.action)
    const freeFlight=flying&&!acro.name&&!aero.busy&&aero.drift<.15&&(!actions.busy||ranged)
-   const freeLook=freeFlight&&flatSpeed>5
-   const desiredYaw=freeLook?Math.atan2(-vel.dot(lateral),-vel.x*Math.sin(yaw)-vel.z*Math.cos(yaw)):0
+   const pathState=computeFlightPathYaw({velX:vel.x,velZ:vel.z,sinYaw:Math.sin(yaw),cosYaw:Math.cos(yaw),freeFlight})
+   backwardFlow=damp(backwardFlow,flying?pathState.backwardFlow:0,10,dt)
+   const desiredYaw=pathState.desiredYaw
    if(!flying||flatSpeed<1)flightAngle=0
    else flightAngle+=Math.atan2(Math.sin(desiredYaw-flightAngle),Math.cos(desiredYaw-flightAngle))*(1-Math.exp(-dt*12))
    flightAngle=Math.atan2(Math.sin(flightAngle),Math.cos(flightAngle))
@@ -3098,10 +3104,10 @@ async function launch(){
      glideWing:clearRun?T.MathUtils.smoothstep(launchAge,.04,.22)*(1-T.MathUtils.smoothstep(gate,8,66))*
        (1-.764*T.MathUtils.smoothstep(launchAge,.27,.54)*(1-T.MathUtils.smoothstep(gate,-64,-16))):0,
      cover,ignition:Math.max(opening,ignitionKick*.78),chargeLift:Math.max(deckLoad*.62,Math.min(1,preload/.105)),arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,speed:vel.length(),
-     flapLeft:flaps.left,flapRight:flaps.right,airbrake:flaps.flare,aimWorldPoint,
+     flapLeft:flaps.left,flapRight:flaps.right,airbrake:flaps.flare,aimWorldPoint,backwardFlow,
      shotDelay,winding,twinPulse:suit===11&&((winding?hand+1:hand)%3===0),shieldLife:gear.shieldLife,shockCD,nanoGun:nanoGunPose,nanoRockets:nanoRocketPose,crabCannon:crabPose,displacer:dispPose,rescueDrones:rescueDronePose,stealthCamo:kit?.model51?(model51?.stealthPose||0):stealthCamoPose,autoTurret:autoTurretPose,turretYaw,rivalsOverdrive:kit?.model51?(model51?.overdrivePose||0):(rivals?.overdrivePose||0),rivalsMissiles:kit?.model51?(model51?.missilePose||0):(rivals?.missilePose||0),rivalsUnibeam:kit?.model51?(model51?.beamActive?1:0):(rivals?.unibeamActive?1:0),rivalsPulse:kit?.model51?(model51?.pulsePose||0):(rivals?.pulsePose||0),rivalsUltWindup:kit?.model51?(model51?.ultWindup||0):(rivals?.ultWindup||0),tetherTarget:gear.target,pathPitch:freeFlight&&ranged?actualPitch:undefined,sightPitch:pitch,
       pathYaw:flightAngle,loop:acro.loop,cork:acro.cork,wallKick:acro.kick,liftBurst:boostLift/.22,
-     run:landed?run:0,fly:+flying,boost:Math.max(boost,flying?(kit?.model51?(model51?.overdrivePose||0):(rivals?.overdrivePose||0)):0),bank,aim:aim||(kit?.rivals&&rivals?.unibeamActive?1:0)||(kit?.model51&&model51?.beamActive?1:0)||(atmosphere?.unibeamOverdrive?1:0),fire:fire||(kit?.rivals&&((rmb&&lmb)||rivals?.unibeamActive)?1:0)||(kit?.model51&&((rmb&&lmb)||model51?.beamActive)?1:0),pitch:circuit||screw?0:aim>.05||fire>.1||atmosphere?.unibeamOverdrive||['chest','salvo','beam','flame'].includes(actions.state.action)?pitch:actualPitch,suit,model51Skin:kit?.model51?getModel51SkinForMode(model51?.mode||'assault'):model51Skin,model51Mode:model51?.mode||'assault',powerMode:powerRouter?.mode||'balanced',
+     run:landed?run:0,fly:+flying,boost:Math.max(boost,flying?(kit?.model51?(model51?.overdrivePose||0):(rivals?.overdrivePose||0)):0),bank,aim:aim||(kit?.rivals&&rivals?.unibeamActive?1:0)||(kit?.model51&&model51?.beamActive?1:0)||(atmosphere?.unibeamOverdrive?1:0),fire:fire||(kit?.rivals&&((rmb&&lmb)||rivals?.unibeamActive)?1:0)||(kit?.model51&&((!m51WeaponMode.useStandardRepulsor&&rmb&&lmb)||model51?.beamActive)?1:0),pitch:circuit||screw?0:aim>.05||fire>.1||atmosphere?.unibeamOverdrive||['chest','salvo','beam','flame'].includes(actions.state.action)?pitch:actualPitch,suit,model51Skin:kit?.model51?getModel51SkinForMode(model51?.mode||'assault'):model51Skin,model51Mode:model51?.mode||'assault',powerMode:powerRouter?.mode||'balanced',
      ...actions.state,breach:brace,grounded:landed,sprint,turn,vy:vel.y,hand:winding?hand%2:Math.max(0,hand-1)%2,
      strafe,brake:braking,land:Math.max(landing,preload*.36*8),drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,dive:+diving,vertical:clamp(vel.y/20,-1,1)})
    if(preload>0){
@@ -3182,12 +3188,15 @@ async function launch(){
      else dropView=Math.min(2,dropView+dt*(lmb||rmb||!flying||skill.action!=='idle'?3:1))
      const arch=T.MathUtils.smoothstep(dropView,.071,.572)*(1-T.MathUtils.smoothstep(dropView,1.035,1.54))
      const follow=T.MathUtils.smoothstep(dropView,.43,.814)
-     if(['punch','cross','kick','uppercut','parry','block'].includes(skill.action))orbitHold=.52
-     orbitHold-=dt
-     const orbitWant=orbitHold>0&&!lmb&&!rmb&&!flying&&!moveIsRanged(skill.action)
-     orbit=damp(orbit,+orbitWant,orbitWant?8:10,dt)
+     const meleeActive=['punch','cross','kick','spinKick','uppercut','repulsorPalm','jetRam','helmSmash'].includes(skill.action)
+     meleeView=damp(meleeView,+meleeActive,meleeActive?11:8,dt)
+     if(['parry','block'].includes(skill.action)&&!meleeActive)orbitHold=.34
+     else if(meleeActive)orbitHold=0
+     orbitHold=Math.max(0,orbitHold-dt)
+     const orbitWant=orbitHold>0&&!lmb&&!rmb&&!flying&&!meleeActive&&!moveIsRanged(skill.action)
+     orbit=damp(orbit,+orbitWant,orbitWant?7:11,dt)
      const pushIn=tracking*sprint*T.MathUtils.smoothstep(deck.spawnZ-pos.z,8,31)
-     const focusDrop=(1-fight)*(1-Math.max(aim,fire))*(1-orbit)*Math.max(kneel,.52*flare)
+     const focusDrop=(1-fight)*(1-Math.max(aim,fire))*(1-orbit)*(1-meleeView)*Math.max(kneel,.52*flare)
      plantView=damp(plantView,Math.max(0,focusDrop),focusDrop>plantView?10:13,dt)
      // Move into the over-shoulder view only after coasting to a stop.
      // Keep the entire visor-to-boots silhouette between the HUD corners.
@@ -3214,7 +3223,7 @@ async function launch(){
        rivalsEndgame:!!kit?.rivalsEndgameModel,
        strafe,turn,bank,drift:aero.drift,slip:aero.slip,diving,
        hulkbuster:hbActive,holding:!!actions.holding,combatStance:fight,
-       sweepView,rollView,tracking,opening,tunnel,runwayLens,glide,plantView,orbit,
+       sweepView,rollView,tracking,opening,tunnel,runwayLens,glide,plantView,orbit,melee:meleeView,
        fovBoost:camFeel.fovBoost,distLag:camFeel.distLag,turnLead:camFeel.turnLead,rollBoost:camFeel.rollBoost
      })
      const desired=rivalsCam.fov+4.2*aero.front.gain+Math.sin(aero.flip*.5)**2*6
@@ -3338,7 +3347,8 @@ async function launch(){
  }
  function shoot(){
    fx.laserTo(null)
-   if(kit?.rivals||kit?.model51||prehensile?.active){winding=queuedShot=false;return}
+   const m51WeaponMode=resolveModel51PrimaryWeaponMode({isModel51:!!kit?.model51,model51Mode:model51?.mode,powerMode:powerRouter?.mode})
+   if(kit?.rivals||!m51WeaponMode.useStandardRepulsor||prehensile?.active){winding=queuedShot=false;return}
    if(!actions.canFire||!rmb){winding=queuedShot=false;return}
    if(!winding||shotDelay>0)return
    const orb=suit===26
@@ -3456,13 +3466,14 @@ async function launch(){
      m51Bar.hidden=!isM51BarSuit
      if(isM51BarSuit){
        const mSpec=model51.modeSpec,odOn=model51.overdriveTime>0
+       const m51WeaponModeHud=resolveModel51PrimaryWeaponMode({isModel51:true,model51Mode:model51.mode,powerMode:powerRouter?.mode})
        m51Bar.dataset.m51Mode=model51.mode
        setText(by('m51ModeName'),mSpec.short)
        setText(by('m51Energy'),odOn?'INF':model51.energy+'%')
        by('m51ModeName').parentElement.classList.toggle('hot',odOn)
-       setText(by('m51LmbName'),mSpec.lmb)
-       setText(by('m51LmbState'),model51.cloaked?'CRIT ×2':odOn?'OVERDRIVE':'READY')
-       by('m51LmbName').parentElement.classList.toggle('hot',(lmb&&!rmb)||model51.pulsePose>.15||model51.cloaked)
+       setText(by('m51LmbName'),m51WeaponModeHud.useStandardRepulsor?'REPULSOR':mSpec.lmb)
+       setText(by('m51LmbState'),m51WeaponModeHud.useStandardRepulsor?(odOn?'OVERDRIVE':'STANDARD'):model51.cloaked?'CRIT ×2':odOn?'OVERDRIVE':(model51.mode==='assault'?'WEAPONS':'READY'))
+       by('m51LmbName').parentElement.classList.toggle('hot',m51WeaponModeHud.useStandardRepulsor?(lmb&&rmb):((lmb&&rmb)||model51.pulsePose>.15||model51.cloaked))
        setText(by('m51RmbName'),mSpec.rmb)
        setText(by('m51RmbState'),model51.mode==='assault'?(model51.beamActive?(odOn?'215 DPS':'155 DPS'):'25.0M'):model51.mode==='samurai'?(model51.beamActive?'SPINNING':'360°'):(model51.cloaked?'CLOAKED':'PHASE'))
        by('m51RmbName').parentElement.classList.toggle('hot',model51.beamActive||model51.cloaked)
@@ -3916,9 +3927,11 @@ async function launch(){
              fireRateMult:(suitForge?.modifiers?.fireRateMult||1)*(powerRouter?.mode==='weapons'?1.1:1),
              setPower:v=>{power=v},getPower:()=>power
            })
+           const m51WeaponModeLoop=resolveModel51PrimaryWeaponMode({isModel51:!!kit?.model51,model51Mode:model51?.mode,powerMode:powerRouter?.mode})
            model51.update({
              dt,active:!!kit?.model51,pos,vel,eyePos:_frameEye,camPos:camera.position,camDir:_frameCamAim,heading,lateral,
-             lmb:lmb&&rmb,rmb:false,secondaryKey:pressed('Digit1'),
+             lmb:(lmb&&rmb)&&!m51WeaponModeLoop.useStandardRepulsor,rmb:false,secondaryKey:pressed('Digit1'),
+             powerMode:powerRouter?.mode||'balanced',
              fireRateMult:(suitForge?.modifiers?.fireRateMult||1)*(powerRouter?.mode==='weapons'?1.1:1)
            })
          }
@@ -3975,7 +3988,8 @@ async function launch(){
        debris.update(dt,camera)
      }
      stats.update(dt,flying,landed,port.carry)
-     sound.update(flying,vel.length(),boost,mode==='play',{tony:!!prehensile?.active,hulkbuster:!!veronica?.active,spill:works30.flood.open?Math.max(0,1-Math.hypot(pos.x-858,pos.z+1116)/260):0,laser:(kit?.rivals&&rivals.unibeamActive||kit?.model51&&model51.mode==='assault'&&model51.beamActive||atmosphere.unibeamOverdrive)&&actions.canFire,pulse:lmb&&rmb&&!kit?.rivals&&!kit?.model51&&actions.canFire,flame:actions.state.action==='flame',stride:hero.stridePhase,drift:aero.drift,dive:+diving,roll:aero.roll,turn,grounded:landed,suit,altitude:pos.y,action:actions.state.action,vertical:vel.y,charge:Math.max(deckLoad,Math.min(1,preload/.105)),cover:roofTone,glide:wingCarry,runway:launchAssist&&pressed('ShiftLeft','ShiftRight')&&pressed('KeyW')})
+     const soundM51Primary=resolveModel51PrimaryWeaponMode({isModel51:!!kit?.model51,model51Mode:model51?.mode,powerMode:powerRouter?.mode})
+     sound.update(flying,vel.length(),boost,mode==='play',{tony:!!prehensile?.active,hulkbuster:!!veronica?.active,spill:works30.flood.open?Math.max(0,1-Math.hypot(pos.x-858,pos.z+1116)/260):0,laser:(kit?.rivals&&rivals.unibeamActive||kit?.model51&&model51.mode==='assault'&&model51.beamActive||atmosphere.unibeamOverdrive)&&actions.canFire,pulse:lmb&&rmb&&!kit?.rivals&&soundM51Primary.useStandardRepulsor&&actions.canFire,flame:actions.state.action==='flame',stride:hero.stridePhase,drift:aero.drift,dive:+diving,roll:aero.roll,turn,grounded:landed,suit,altitude:pos.y,action:actions.state.action,vertical:vel.y,charge:Math.max(deckLoad,Math.min(1,preload/.105)),cover:roofTone,glide:wingCarry,runway:launchAssist&&pressed('ShiftLeft','ShiftRight')&&pressed('KeyW')})
      if(photoMode.active)photoMode.update(raw)
      skillWheel.update(raw,mode==='play'&&skillWheelAllowed()&&!actions.dead&&!pier.riding&&!f1.driving&&!prehensile?.active&&!photoMode.active&&!hall.active)
      view.render(time,pos,Math.min(1,vel.length()/110),turn,vel)

@@ -37,8 +37,8 @@ function density(){
 }
 export function stratus(depth){
   const u={storm:{value:0},rain:{value:0},mist:{value:0},sunDir:{value:new T.Vector3()},depth:{value:depth},clouds:{value:density()},rays:{value:new T.Matrix4()},origin:{value:new T.Vector3()},clock:{value:0},dusk:{value:0}}
-  // Render reduced resolution, then resolve against the full resolution
-  // depth in the lens pass. No sky overlay on a nearby suit or building.
+  // Render reduced resolution cleanly above the skyline, then resolve against
+  // full-resolution depth in the lens pass so buildings are never sliced or smeared.
   const target=new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType})
   const mat=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:u,
     vertexShader:`
@@ -50,47 +50,62 @@ export function stratus(depth){
     uniform vec3 origin,sunDir;uniform float clock,dusk,storm,rain,mist;
     void main(){
       gl_FragColor=vec4(0.);
-      float z=.2/(1.-.99997826*texture2D(depth,v).r);
-      if(z<24.)return;
+      float rawD=texture2D(depth,v).r;
+      float z=.2/max(1e-5,1.-.99997826*rawD);
+      if(z<115.)return;
       float m=length(dir);
       vec3 ray=dir/m;
-      float dy=abs(ray.y)<.0001?.0001:ray.y;
-      float lift=28.*(1.-storm)-mist*21.;
-      vec2 range=(vec2(61.,165.)+lift-origin.y)/dy;
-      float t0=max(15.,min(range.x,range.y));
-      float t1=min(min(1800.,z*m),max(range.x,range.y));
+      float dy=abs(ray.y)<.0001?(ray.y<0.?-.0001:.0001):ray.y;
+      // Keep the stratus deck cleanly above Manhattan skyscraper roofs (~205-355 m)
+      // and safely below Meridian Skyport (400 m) even in storms/mist.
+      float lift=28.*(1.-storm)-mist*18.;
+      vec2 band=vec2(198.,338.)+lift;
+      vec2 range=(band-origin.y)/dy;
+      float nearExit=max(18.,min(range.x,range.y));
+      float farExit=min(2400.,max(range.x,range.y));
+      bool isSky=z>6000.;
+      float sceneDist=isSky?2400.:min(2400.,z*m);
+      float t0=nearExit;
+      float t1=min(sceneDist,farExit);
       if(t1<=t0)return;
-      float stepLen=(t1-t0)/16.;
+      float span=min(1400.,t1-t0);
+      t1=t0+span;
+      const int STEPS=24;
+      float stepLen=span/float(STEPS);
       float offset=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-      float t=t0+stepLen*(.19+.62*offset);
+      float t=t0+stepLen*(.28+.36*offset);
       float sun=clamp(dot(ray,sunDir),0.,1.);
-      vec3 shade=mix(vec3(.32,.44,.60),vec3(.275,.18,.317),dusk);
-      vec3 light=mix(vec3(1.,.925,.84),vec3(1.34,.61,.41),dusk);
-      light+=vec3(.74,.49,.33)*pow(sun,9.);
+      vec3 shade=mix(vec3(.34,.46,.62),vec3(.28,.19,.32),dusk);
+      vec3 light=mix(vec3(1.,.93,.85),vec3(1.32,.62,.42),dusk);
+      light+=vec3(.72,.48,.32)*pow(sun,9.);
       light=mix(light,vec3(.58,.65,.73),storm*.94);
       shade=mix(shade,vec3(.13,.185,.247),storm);
       shade*=1.-.43*rain;light*=1.-.45*rain;
       vec4 sum=vec4(0.);
-      for(int i=0;i<16;i++){
+      for(int i=0;i<STEPS;i++){
         vec3 p=origin+t*ray;
-        vec3 uvw=(p+vec3(clock*2.7,0.,clock*1.1))*vec3(.00166,.0058,.0023);
+        vec3 uvw=(p+vec3(clock*2.7,0.,clock*1.1))*vec3(.00155,.0052,.0021);
         float s=texture(clouds,uvw).r;
-        float height=p.y-lift+13.*s;
-        float layer=max(1.-abs(height-93.)/19.,1.-abs(height-139.)/23.);
-        if(layer>.0){
-          float noise=texture(clouds,uvw*3.23+vec3(.11,.23,.44)).r;
-          float d=smoothstep(.51,.705,.78*s+.22*noise-.135*(1.-layer)+storm*.132);
+        float height=p.y-lift+14.*s;
+        float layer=max(1.-abs(height-236.)/24.,1.-abs(height-296.)/28.);
+        layer=clamp(layer,0.,1.);
+        if(layer>.002){
+          float noise=texture(clouds,uvw*3.15+vec3(.11,.23,.44)).r;
+          float d=smoothstep(.49,.705,.78*s+.22*noise-.135*(1.-layer)+storm*.132);
           if(d>.003){
-            float a=1.-exp(-.047*d*stepLen*layer*smoothstep(16.,81.,t)*(1.-smoothstep(1200.,1800.,t)));
+            float clearance=isSky?1.:smoothstep(18.,84.,sceneDist-t);
+            float distFade=smoothstep(24.,96.,t)*(1.-smoothstep(1450.,2400.,t));
+            float ext=clamp(.038*d*stepLen*layer*layer*clearance*distFade,0.,1.8);
+            float a=1.-exp(-ext);
             float illumination=clamp(.64+1.87*(s-texture(clouds,uvw+sunDir*vec3(.092,.162,.083)).r)-.41*d,.05,.97);
             sum.rgb+=(1.-sum.a)*a*mix(shade,light,illumination);
-            sum.a+=(1.-sum.a)*a;
+            sum.a=clamp(sum.a+(1.-sum.a)*a,0.,.96);
           }
         }
         t+=stepLen;
         if(sum.a>.95)break;
       }
-      gl_FragColor=sum*mix(mix(.463,.68,dusk),.81,storm);
+      gl_FragColor=clamp(sum,0.,1.)*mix(mix(.44,.64,dusk),.78,storm);
     }`})
   let lastW=0,lastH=0
   return {mat,target,setup(camera,time,evening,w,h,climate,level=2,qualityScale=1){
@@ -98,7 +113,7 @@ export function stratus(depth){
     u.rain.value=climate.rain.value
     u.mist.value=climate.mist.value
     u.sunDir.value.copy(climate.sunDir.value)
-    const width=Math.max(1,Math.min(Math.round(320*level*qualityScale),Math.round(w*.18*level*qualityScale)))
+    const width=Math.max(1,Math.min(Math.round(320*level*qualityScale),Math.round(w*.22*level*qualityScale)))
     const height=Math.max(1,Math.round(h*width/w))
     if(width!==lastW||height!==lastH){
       lastW=width;lastH=height
@@ -109,3 +124,4 @@ export function stratus(depth){
     u.clock.value=climate.clock.value;u.dusk.value=evening
   }}
 }
+

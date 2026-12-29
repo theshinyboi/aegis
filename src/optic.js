@@ -346,7 +346,13 @@ export function optics(renderer){
      c*=max(.54,1.-occlusion*.185);
    }
    if(weather>=0.&&z>24.){
-     vec4 fog=cloudsOn?texture2D(mist,v)*smoothstep(24.,96.,z)*(1.-smoothstep(2800.,6200.,z)):vec4(0.);
+     vec4 fog=vec4(0.);
+     if(cloudsOn){
+       vec4 rawCloud=clamp(texture2D(mist,v),0.,1.);
+       float isSky=smoothstep(4800.,7200.,z);
+       float nearGate=mix(smoothstep(130.,360.,z),1.,isSky);
+       fog=rawCloud*nearGate;
+     }
      c=c*(1.-fog.a)+fog.rgb;
      float f=weather*smoothstep(42.,1200.,z)*(1.-smoothstep(1800.,3200.,z));
      c=mix(c,c*vec3(1.13,.91,.94)+vec3(.041,.017,.024),f*.69);
@@ -485,9 +491,9 @@ export function optics(renderer){
     u.atmos.value.set(climate.storm.value,climate.rain.value,climate.mist.value)
     if(clouds){
       cloudFrame++
-      const moved=camera.position.distanceToSquared(lastCloudPos)>6.25||Math.abs(camera.quaternion.dot(lastCloudQuat))<0.9992
+      const moved=camera.position.distanceToSquared(lastCloudPos)>.04||Math.abs(camera.quaternion.dot(lastCloudQuat))<0.99995
       const cloudElapsed=time-lastCloudTime
-      const shouldUpdate=lastCloudTime<0||cloudElapsed>0.22||(moved&&(cloudFrame%3===0)&&cloudElapsed>0.04)
+      const shouldUpdate=!isSoftwareGl||lastCloudTime<0||cloudElapsed>0.12||(moved&&(cloudFrame%2===0))
       if(shouldUpdate){
         lastCloudTime=time
         lastCloudPos.copy(camera.position)
