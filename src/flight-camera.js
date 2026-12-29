@@ -98,7 +98,7 @@ export function computeRivalsIronManCamera({
       -a*.68
       -beam*.58
       -ult*.62
-      +m*.72
+      +m*.24
       +distLag*.44
       +rollView*.35
       +tunnel*.72
@@ -108,7 +108,7 @@ export function computeRivalsIronManCamera({
 
     // Positive lateral offset shifts camera RIGHT so Mark 86 occupies the left-lower third
     const baseLateral=flying?1.18:1.06
-    let lateralOffset=baseLateral*(1-tracking*.75)*(1-m*.24)
+    let lateralOffset=baseLateral*(1-tracking*.75)*(1-m*.08)
       -hyper*.34
       +od*.08
       +beam*.12
@@ -122,7 +122,7 @@ export function computeRivalsIronManCamera({
     // Hero-shooter shoulder anchor: aligns head/upper-back slightly below center reticle
     const baseHeight=(flying?1.54:1.52)
       +(holding?.28:0)
-      +m*.08
+      +m*.04
       +od*.06
       +tunnel*.18
       -rollView*.32
@@ -132,14 +132,14 @@ export function computeRivalsIronManCamera({
     const verticalOffset=(flying?.24:.22)
       +hyper*.08
       +od*.04
-      +m*.06
+      +m*.03
       -precision*.07
       +(diving?-.10:0)
 
-    // Steady hero-shooter horizon during hover/Unibeam; dynamic jet banking during Hyper-Velocity
-    let rollAngle=bank*(.045+hyper*.135+drift*.12)*(1-precision*.85)*(1-m*.7)
-      +rollBoost*.42*(1-precision*.8)*(1-m*.7)
-      -slip*.09*(1-precision)
+    // Steady hero-shooter horizon during hover/Unibeam/melee; dynamic jet banking during Hyper-Velocity
+    let rollAngle=bank*(.045+hyper*.135+drift*.12)*(1-precision*.85)*(1-m*.92)
+      +rollBoost*.42*(1-precision*.8)*(1-m*.92)
+      -slip*.09*(1-precision)*(1-m*.92)
 
     const ots=computeOverShoulderAimFraming(a,{flying,boost:b})
     if(ots.blend>.001){
@@ -188,7 +188,7 @@ export function computeRivalsIronManCamera({
     -a*.92
     -beam*.48
     -ult*.68
-    +m*.78
+    +m*.26
     +distLag*.62
     +sweepView*1.25
     +rollView*.42
@@ -200,7 +200,7 @@ export function computeRivalsIronManCamera({
   dist=clamp(dist,2.45,7.4)
 
   const baseLateral=flying?1.14:.98
-  let lateralOffset=baseLateral*(1-sweepView*.85)*(1-tracking*.8)*(1-m*.22)
+  let lateralOffset=baseLateral*(1-sweepView*.85)*(1-tracking*.8)*(1-m*.06)
     +hb*.32
     -hyper*.46
     -a*.16
@@ -217,7 +217,7 @@ export function computeRivalsIronManCamera({
     +hb*.44
     +(holding?.34:0)
     +combatStance*.22
-    +m*.08
+    +m*.04
     +sweepView*.26
     +tunnel*.24
     +opening*.14
@@ -228,13 +228,13 @@ export function computeRivalsIronManCamera({
   const verticalOffset=(flying?.36:.30)
     +hb*.14
     +hyper*.10
-    +m*.08
+    +m*.04
     -precision*.08
     +(diving?-.12:0)
 
-  let rollAngle=bank*(.12+hyper*.12+drift*.18)*(1-m*.75)
-    +rollBoost*.75*(1-m*.75)
-    -slip*.18*(1-a)
+  let rollAngle=bank*(.12+hyper*.12+drift*.18)*(1-m*.92)
+    +rollBoost*.75*(1-m*.92)
+    -slip*.18*(1-a)*(1-m*.92)
 
   const ots=!hb?computeOverShoulderAimFraming(a,{flying,boost:b}):null
   const finalBaseHeight=ots&&ots.blend>.001?T.MathUtils.lerp(baseHeight,ots.targetHeight,ots.blend):baseHeight

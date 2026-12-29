@@ -31,13 +31,14 @@ export const STARK_GARAGE_GANTRY_POS = {
 }
 
 export const STARK_TOWER_FLOORS = [
-  {id: 'penthouse', code: 'PH', label: 'Penthouse Deck', meta: '156 m · Balcony launch & bar'},
-  {id: 'garage', code: 'B1', label: 'Garage & Hall of Armor', meta: 'Sub-level · Suit gantry, forge, supercars & city exit'},
+  {id: 'penthouse', code: 'PH', label: 'Penthouse Deck', meta: '188 m · Balcony launch, lab & bar'},
+  {id: 'hangar', code: 'HG', label: 'Launch Hangar', meta: '146 m · Enclosed launch pad runway to city'},
+  {id: 'garage', code: 'B1', label: 'Garage & Hall of Armor', meta: 'Sub-level · Suit gantry, forge, supercars & exit tunnel'},
   {id: 'lobby', code: 'L', label: 'Plaza Lobby', meta: 'Ground · Manhattan street access'}
 ]
 
 export const STARK_GARAGE_STATIONS = [
-  {id: 'elevator', x: STARK_GARAGE.elevatorLocalX, z: STARK_GARAGE.elevatorLocalZ, r: 4.0, prompt: '[G] Stark Elevator · Choose Floor (PH / B1 / L)'},
+  {id: 'elevator', x: STARK_GARAGE.elevatorLocalX, z: STARK_GARAGE.elevatorLocalZ, r: 4.0, prompt: '[G] Stark Elevator · Choose Floor (PH / HG / B1 / L)'},
   {id: 'exit', x: STARK_GARAGE.exitLocalX, z: STARK_GARAGE.exitLocalZ, r: 4.8, prompt: '[G] Launch Pad Tunnel · Boost Through Pad to Exit to Manhattan'},
   {id: 'forge', x: -7.8, z: -2.2, r: 3.6, prompt: '[G] Suit Forge Holo-Screen · Craft & Tune Armor'},
   {id: 'hall', x: 0, z: -10.2, r: 4.2, prompt: '[G] Hall of Armor · Enter Showcase Gallery'},
@@ -941,18 +942,21 @@ export function createStarkGarage(scene) {
     if (!clone) return false
     const slot = armorPods[i]
     while (slot.children.length) slot.remove(slot.children[0])
-    // AEGIS hero/statue rigs face -Z locally; rotate Math.PI so all 7 suits face +Z toward the player!
-    clone.rotation.y = Math.PI
-    const box = new T.Box3().setFromObject(clone)
+    // Wrap in holder rotated Math.PI so procedural rigs (-Z) and Mark 86 GLB clones (already PI inside cloneGroup)
+    // both face +Z outward toward the player without overwriting clone.rotation.y!
+    const holder = new T.Group()
+    holder.rotation.y = Math.PI
+    holder.add(clone)
+    const box = new T.Box3().setFromObject(holder)
     const h = Math.max(0.5, box.max.y - box.min.y)
     const scale = 2.08 / h
-    clone.scale.setScalar(scale)
-    clone.updateMatrixWorld(true)
-    const scaledBox = new T.Box3().setFromObject(clone)
+    holder.scale.setScalar(scale)
+    holder.updateMatrixWorld(true)
+    const scaledBox = new T.Box3().setFromObject(holder)
     const cx = (scaledBox.min.x + scaledBox.max.x) * 0.5
     const cz = (scaledBox.min.z + scaledBox.max.z) * 0.5
-    clone.position.set(-cx, -scaledBox.min.y, -cz)
-    slot.add(clone)
+    holder.position.set(-cx, -scaledBox.min.y, -cz)
+    slot.add(holder)
     return true
   }
   function populateArmors(statueFn, indices = HALL_DISPLAY_SUITS) {

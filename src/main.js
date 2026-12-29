@@ -31,10 +31,11 @@ import {mountExpand,mountView} from './sl/controls.js'
 import {makeManual} from './manual.js'
 import * as T from 'three'
 import {createHero} from './hero.js'
-import {runway as deck,runwayIntact} from './runway.js'
+import {evaluateLaunchPadState,runway as deck,runwayIntact} from './runway.js'
 import {createBuildings} from './buildings.js'
 import {harbor} from './harbor.js'
 import {createCity} from './city.js'
+import {createTimesSquare} from './times-square.js'
 import {makeView} from './view.js'
 import {makeCourse} from './course.js'
 import {effects} from './effects.js'
@@ -89,7 +90,7 @@ async function launch(){
  let activeMap='city'
  let garageHidden=false
  const cityObjects=[]
- const city=createCity(scene),blocks=createBuildings(scene,city.lots),hero=createHero(scene)
+ const city=createCity(scene),blocks=createBuildings(scene,city.lots),timesSquare=createTimesSquare(scene,{lots:city.lots,towers:blocks.towers}),hero=createHero(scene)
  view.weather.city(city,blocks)
  const port=harbor(scene)
  const works30=works(scene)
@@ -115,6 +116,8 @@ async function launch(){
      :worldExpansionGroundAt(x,z,typeof pos!=='undefined'?pos.y:0,activeMap)
    if(w!==null)return w
    if(activeMap!=='city')return 1.2
+   const tsG=timesSquare.groundAt(x,z,typeof pos!=='undefined'?pos.y:0)
+   if(tsG!==null)return tsG
    const h=f1.groundAt(x,z)
    return h!==null?h:baseGround(x,z)
  }
@@ -123,7 +126,7 @@ async function launch(){
    const w=worldExp
      ?worldExp.groundAt(x,z,typeof pos!=='undefined'?pos.y:0,activeMap)
      :worldExpansionGroundAt(x,z,typeof pos!=='undefined'?pos.y:0,activeMap)
-   return w===null&&f1.groundAt(x,z)===null&&baseIsWater(x,z)
+   return w===null&&timesSquare.groundAt(x,z,0)===null&&f1.groundAt(x,z)===null&&baseIsWater(x,z)
  }
  Object.defineProperty(f1Ground,'revision',{get:()=>baseGround.revision,set:v=>{baseGround.revision=v}})
  land.ground=f1Ground
@@ -487,6 +490,7 @@ async function launch(){
      if(!skipInvasion&&invasion?.active)hit=invasion.ray(o,d,hit?.distance??max,r,body)??hit
    }
    if(bosses?.active)hit=bosses.ray(o,d,hit?.distance??max,r)??hit
+   if(activeMap==='city')hit=timesSquare.ray(o,d,hit?.distance??max,r)??hit
    if(worldExp)hit=worldExp.ray(o,d,hit?.distance??max,r)??hit
    if(terrain&&d.y<-.0001){
      const end=Math.min(hit?.distance??max,(-10.2+r-o.y)/d.y+.01)
@@ -929,9 +933,9 @@ async function launch(){
    if(label)label.textContent=enabled?'On':'Muted'
    by('waves')?.setAttribute('d',enabled?'M15 8q4 4 0 8m3-11q7 7 0 14':'M16 9l6 6m0-6-6 6')
  }
- by('start').onclick=()=>play()
- by('pier').onclick=()=>{if(mode==='home'){play();visitPier()}}
- by('grandPrix').onclick=()=>{play();visitGrandPrix(true,true)}
+ by('start').onclick=()=>enterCityWithLoader('Streaming Midtown skyline & Times Square…',()=>play())
+ by('pier').onclick=()=>{if(mode==='home'){enterCityWithLoader('Preparing Northstar Pier & skyline…',()=>{play();visitPier()})}}
+ by('grandPrix').onclick=()=>enterCityWithLoader('Streaming Northstar Grand Prix circuit…',()=>{play();visitGrandPrix(true,true)})
  function freeRoam(){return !actions.dead&&!course.active&&!f1.active&&!f1.driving&&!actions.incidents.active&&!invasion.active}
  function suitF1Colors(){
    const pal=finishes[suit]
@@ -1023,7 +1027,7 @@ async function launch(){
    if(lighting==null)view.setLightPhase('day')
    if(course.active)course.update(0,eye(),camera)
  }
- by('meridian').onclick=()=>{play();visitMeridian()}
+ by('meridian').onclick=()=>enterCityWithLoader('Aligning Skyport Meridian corridor…',()=>{play();visitMeridian()})
  by('invasion').onclick=async()=>{
    const loader=by('invasionLoader'),label=by('invasionLoaderText')
    if(loader){loader.hidden=false;if(label)label.textContent='Deploying alien fleet & sky breach…'}
@@ -1037,6 +1041,7 @@ async function launch(){
      if(label)label.textContent='Initializing rift & city defenses…'
      await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,16)))
      play(false,true,false,false,true)
+     cityPreloaded=true
      await new Promise(r=>requestAnimationFrame(()=>r()))
    }finally{
      if(loader)loader.hidden=true
@@ -1278,7 +1283,7 @@ async function launch(){
    lod1Dist:380,lod2Dist:980,cullDist:4400,shadowDist:140
  })
  optimizer.registerSkyscraperOccluders(city.lots,'city')
- optimizer.occlusion.addOccluder({minX:38,minY:0,minZ:-14,maxX:66,maxY:190,maxZ:14,map:'city'})
+ optimizer.occlusion.addOccluder({minX:32,minY:0,minZ:-20,maxX:72,maxY:272,maxZ:20,map:'city'})
  if(pier?.root){
    optimizer.registerCullTarget(pier.root,{center:{x:-175,y:16,z:-1060},radius:185,map:'city',allowOcclusion:true})
    optimizer.lod.register({target:pier.root,center:{x:-175,y:16,z:-1060},radius:185,map:'city',distances:{lod1:480,lod2:1250,cull:4800,shadow:150}})
@@ -1290,7 +1295,7 @@ async function launch(){
    }
  }
  if(worldExp?.tower){
-   optimizer.lod.register({target:worldExp.tower,center:{x:52,y:96,z:0},radius:115,map:'city',distances:{lod1:560,lod2:1600,cull:6500,shadow:160}})
+   optimizer.lod.register({target:worldExp.tower,center:{x:52,y:168,z:0},radius:185,map:'city',distances:{lod1:640,lod2:1800,cull:7200,shadow:190}})
  }
  if(worldExp?.batchStats){
    optimizer.recordQuantizedBytes(worldExp.batchStats.bytesSaved)
@@ -1588,7 +1593,27 @@ async function launch(){
    const bioEl=by('biomeTag');if(bioEl)setText(bioEl,biomeAt(pos,activeMap).label)
    notify('STARK GARAGE B1   /   Step onto center gantry for Suit Switcher · Fly South Exit Bay to Manhattan',3.2)
  }
- function launchFromGarageExit(){
+ function visitHangar(){
+   if(actions.dead)return
+   if(pier.riding)leaveRide()
+   if(f1.driving)exitF1Car()
+   gantry?.closeSwitcher?.(false)
+   worldExp?.garage?.closeElevator?.(false)
+   setActiveMap('city')
+   syncGarageIsolation(false)
+   if(veronica?.active||veronica?.dropping)veronica.reset()
+   if(prehensile?.active)prehensile.reset()
+   stats.flush();clearKeys();gear.clear();clearMotion();f1.clear()
+   visorOff()
+   pos.copy(worldExp.hangarPos);vel.setScalar(0)
+   yaw=Math.PI;pitch=.01;flying=false;landed=true;diving=false
+   launchAssist=true;deckLoad=0;tracking=1;opening=0
+   heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
+   hints=0;stats.anchor();view.shadow()
+   const bioEl=by('biomeTag');if(bioEl)setText(bioEl,biomeAt(pos,activeMap).label)
+   notify('LAUNCH HANGAR   /   Hold W + Shift on the launch pad to lean forward, charge & launch to Manhattan!',3.2)
+ }
+ function launchFromHangarExit(){
    if(actions.dead)return
    gantry?.closeSwitcher?.(false)
    worldExp?.garage?.closeElevator?.(false)
@@ -1598,15 +1623,22 @@ async function launch(){
    if(prehensile?.active)prehensile.reset()
    stats.flush();clearKeys();gear.clear();clearMotion();f1.clear()
    visorOff()
-   pos.set(52,158,25);vel.set(0,6,46)
-   yaw=Math.PI;pitch=-.02;flying=true;landed=false;diving=false
+   const hgY=worldExp?.hangarY||146
+   pos.set(52,hgY+1.2,24.5)
+   yaw=Math.PI;pitch=.04;flying=true;landed=false;diving=false;opening=1;launchAge=0;launchAssist=false;deckLoad=0
+   vel.copy(direction(yaw,.125)).multiplyScalar(Math.min(kit.boost,54))
    heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
+   aero.ignition(pos,heading,vel,suit?kit.color:null)
    fx.flash(pos.clone(),kit?.color??0x5cecff,3.2,.18)
    fx.wave(pos.clone(),14)
    sound.sonicBoom?.()
    hints=0;stats.anchor();view.shadow()
    const bioEl=by('biomeTag');if(bioEl)setText(bioEl,biomeAt(pos,activeMap).label)
-   notify('FLIGHT EXIT BAY   /   Launched to Manhattan!',2.2)
+   notify('LAUNCH HANGAR   /   Launched to Manhattan!',2.2)
+ }
+ function launchFromGarageExit(){
+   launchFromHangarExit()
+   notify('FLIGHT EXIT BAY   /   Launched out of Stark Tower Hangar to Manhattan!',2.4)
  }
  function reclaimLockAfterOverlay(){
    requestAnimationFrame(()=>{
@@ -1616,6 +1648,7 @@ async function launch(){
  function handleStarkElevatorFloor(floorId){
    sound.click?.()
    if(floorId==='penthouse'){visitPenthouse();reclaimLockAfterOverlay();return}
+   if(floorId==='hangar'){visitHangar();reclaimLockAfterOverlay();return}
    if(floorId==='garage'){visitGarage();reclaimLockAfterOverlay();return}
    if(floorId==='lobby'){
      gantry?.closeSwitcher?.(false)
@@ -1645,6 +1678,7 @@ async function launch(){
      openTech:()=>progression?.open?.(),
      launchCars:()=>visitGrandPrix(true),
      launchExit:launchFromGarageExit,
+     launchHangar:launchFromHangarExit,
      onFloorSelect:handleStarkElevatorFloor,
      onReleaseLock:()=>{
        lmb=rmb=false
@@ -1671,8 +1705,8 @@ async function launch(){
    const bioEl=by('biomeTag');if(bioEl)setText(bioEl,biomeAt(pos,activeMap).label)
    notify('ARCTIC SNOW OUTPOST MAP   /   [Ctrl+T] Penthouse · [Backspace] Return to City',2.8)
  }
- by('starkTowerBtn')?.addEventListener('click',()=>{play();visitPenthouse()})
- by('arcticBtn')?.addEventListener('click',()=>{play();visitArctic()})
+ by('starkTowerBtn')?.addEventListener('click',()=>enterCityWithLoader('Initializing Stark Tower Penthouse & Hangar…',()=>{play();visitPenthouse()}))
+ by('arcticBtn')?.addEventListener('click',()=>enterCityWithLoader('Streaming Arctic Snow Outpost…',()=>{play();visitArctic()}))
  function fireMultiTargetSalvo(){
    if(multiSalvoCD>0){notify(`MULTI-LOCK SALVO   /   ${multiSalvoCD.toFixed(1)}s`,.8);return}
    const cap=suitForge?.modifiers?.multiLockCap||4
@@ -1786,8 +1820,8 @@ async function launch(){
      actions.heal(45);power=1
      if(wave%3===0&&!bosses.active)bosses.spawn(null,pos,yaw)
    }})
- by('patrol').onclick=()=>{arena.clear();bosses.clear();play(false,false,true)}
- by('arena').onclick=()=>{
+ by('patrol').onclick=()=>enterCityWithLoader('Initializing Manhattan patrol grid…',()=>{arena.clear();bosses.clear();play(false,false,true)})
+ by('arena').onclick=()=>enterCityWithLoader('Deploying Midtown combat arena…',()=>{
    if(mode==='pause'){
      if(pier.riding)leaveRide()
      if(invasion.active)invasion.reset()
@@ -1797,7 +1831,7 @@ async function launch(){
    if(!actions.incidents.active){course.clear();streetStart();pitch=-.075;actions.start(yaw)}
    if(lighting==null&&(view.dusk||view.night))view.setLightPhase('day')
    arena.start(pos,yaw,true)
- }
+ })
  const hall=createHall({suits,finishes,sound,hero,canvas,statue:i=>bay.statue?.(i)??null,environment:bay.scene.environment,
    onEquip:i=>{setSuit(i,false,true);notify(suits[i].title+'   /   Equipped',1.0)},
    onOutfitChange:o=>{prehensile?.setOutfit(o.id,{persist:false,silent:true})},
@@ -1837,7 +1871,7 @@ async function launch(){
      bosses.spawn(retryBossId,pos,yaw)
    }
  }
- by('course').onclick=()=>{arena.clear();if(course.active){course.clear();play()}else play(true)}
+ by('course').onclick=()=>enterCityWithLoader('Aligning flight course gates…',()=>{arena.clear();if(course.active){course.clear();play()}else play(true)})
  by('restart').onclick=()=>play(false,true)
  by('next').onclick=()=>setSuit(suit+1);by('prev').onclick=()=>setSuit(suit-1)
  by('hangar').onclick=menu
@@ -1959,8 +1993,9 @@ async function launch(){
    if(worldExp?.garage?.isElevatorOpen){
      if(k==='Escape'||keybinds.matches('interact',e)){e.preventDefault();worldExp.garage.closeElevator(true);return}
      if(k==='Digit1'){e.preventDefault();worldExp.garage.closeElevator(false);handleStarkElevatorFloor('penthouse');return}
-     if(k==='Digit2'){e.preventDefault();worldExp.garage.closeElevator(false);handleStarkElevatorFloor('garage');return}
-     if(k==='Digit3'){e.preventDefault();worldExp.garage.closeElevator(false);handleStarkElevatorFloor('lobby');return}
+     if(k==='Digit2'){e.preventDefault();worldExp.garage.closeElevator(false);handleStarkElevatorFloor('hangar');return}
+     if(k==='Digit3'){e.preventDefault();worldExp.garage.closeElevator(false);handleStarkElevatorFloor('garage');return}
+     if(k==='Digit4'){e.preventDefault();worldExp.garage.closeElevator(false);handleStarkElevatorFloor('lobby');return}
      return
    }
    if(gantry.isSwitcherOpen){
@@ -2678,33 +2713,62 @@ async function launch(){
      const ctrl=model.controls,sens=ctrl.sensitivity||1,inv=ctrl.invertY?-1:1
      lookMove(mouseEdgeX*dt*820*sens,mouseEdgeY*dt*520*sens*inv)
    }
-   // The approach pad and the tunnel share a centerline. Arm on foot,
-   // including after flying in from the river or landing on the open pad.
-   const onDeck=!flying&&Math.abs(pos.x-deck.x)<4.4&&pos.z<=deck.apron&&pos.z>deck.exit&&Math.abs(pos.y-deck.top-.17)<.22
-   if(onDeck&&hitCount&&time>=nextPadCheck)checkPad()
-   if(!onDeck||Math.cos(yaw)<.68||!padOpen)launchAssist=false
-   else if(!launchAssist&&landed&&pos.z>deck.lift&&Math.cos(yaw)>.86&&checkPad()){
-     launchAssist=true;hints=0
+   // Check active launch pad: Stark Tower Launch Hangar runway, B1 Garage launch tunnel, or legacy deck.
+   const hgY=worldExp?.hangarY||146
+   const onHangarPad=activeMap==='city'&&!flying&&Math.abs(pos.x-52)<5.6&&pos.z>=-14.5&&pos.z<=22.5&&Math.abs(pos.y-(hgY+.17))<.35
+   const onGaragePad=activeMap==='city'&&!flying&&!!worldExp?.garage?.isInside?.(pos)&&Math.abs(pos.x-52)<5.6&&pos.z>=10&&pos.z<=89&&Math.abs(pos.y+42)<.45
+   const onLegacyDeck=!flying&&Math.abs(pos.x-deck.x)<4.4&&pos.z<=deck.apron&&pos.z>deck.exit&&Math.abs(pos.y-deck.top-.17)<.22
+   if(onLegacyDeck&&hitCount&&time>=nextPadCheck)checkPad()
+   const activePad=onHangarPad
+     ?{id:'hangar',x:52,dirX:0,dirZ:1,inEntryZone:true,padOpen:true}
+     :onGaragePad
+       ?{id:'garage',x:52,dirX:0,dirZ:1,inEntryZone:true,padOpen:true}
+       :{id:'legacy',x:deck.x,dirX:0,dirZ:-1,inEntryZone:pos.z>deck.lift,padOpen:padOpen&&checkPad()}
+   const padEval=evaluateLaunchPadState({
+     pad:activePad,
+     pos,
+     yaw,
+     pitch,
+     dt,
+     onDeck:onHangarPad||onGaragePad||onLegacyDeck,
+     padOpen:activePad.padOpen,
+     launchAssist,
+     deckLoad,
+     landed,
+     forward,
+     side,
+     climb,
+     accelerating:pressed('ShiftLeft','ShiftRight'),
+     busy:actions.busy,
+     aiming:rmb,
+     firing:lmb,
+     turning:look!==0,
+     inEntryZone:activePad.inEntryZone
+   })
+   launchAssist=padEval.launchAssist
+   if(padEval.justArmed){
+     hints=0
      notify(hintFor(launchTip,psLaunch,padLaunch),3.4)
    }
-   // Straight sprint pulls a slightly off-axis landing onto the centerline.
-   // Strafing, aiming and manual turns keep full control.
-   const runIn=launchAssist&&landed&&forward>.1&&Math.cos(yaw)>.86&&pressed('ShiftLeft','ShiftRight')&&!actions.busy&&!rmb&&!lmb&&Math.abs(side)<.25&&!look
-   // Load against planted boots. Cancelling either key cancels the impulse.
-   if(!runIn||climb!==0)deckLoad=0
+   const runIn=padEval.runIn
+   deckLoad=padEval.deckLoad
    if(runIn&&climb===0){
-     deckLoad=Math.min(1,deckLoad+dt/.43)
      forward=0
-     const center=clamp(Math.atan2(pos.x-deck.x,5),-.45,.45)
-     yaw+=Math.atan2(Math.sin(center-yaw),Math.cos(center-yaw))*(1-Math.exp(-dt*12))
-     pitch=damp(pitch,.025,7,dt)
-     if(deckLoad>=1){
-       flying=true;landed=launchAssist=false;preload=deckLoad=0
-       forward=1;opening=1;launchAge=0
-       vel.copy(direction(yaw,.125)).multiplyScalar(Math.min(kit.boost,54))
-       pos.y+=.045
-       aero.ignition(pos,heading,vel,suit?kit.color:null)
-       notify('Airborne',.78)
+     yaw=padEval.nextYaw
+     pitch=padEval.nextPitch
+     if(padEval.launchTriggered){
+       if(activePad.id==='garage'){
+         launchFromGarageExit()
+       }else{
+         flying=true;landed=launchAssist=false;preload=deckLoad=0
+         forward=1;opening=1;launchAge=0
+         vel.copy(direction(yaw,.125)).multiplyScalar(Math.min(kit.boost,54))
+         pos.y+=.045
+         aero.ignition(pos,heading,vel,suit?kit.color:null)
+         fx.flash(pos.clone(),kit?.color??0x5cecff,2.4,.14)
+         sound.sonicBoom?.()
+         notify('Airborne',.78)
+       }
      }
    }
    heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
@@ -3288,7 +3352,7 @@ async function launch(){
      const vibX=(Math.sin(shakeTime*4.2)+.28*Math.sin(shakeTime*7.1+1.7))*flightShake*.006*cameraDamp
      const vibY=(Math.sin(shakeTime*5.1+2.1)+.22*Math.sin(shakeTime*8.2))*flightShake*.0045*cameraDamp
      const vibZ=Math.sin(shakeTime*3.4+1.1)*flightShake*.003*cameraDamp
-     const rollAngle=rivalsCam.rollAngle+.062*Math.sin(aero.roll)+shake*Math.cos(shakeTime*95)*.045+Math.sin(shakeTime*4.8)*flightShake*.012*cameraDamp
+     const rollAngle=rivalsCam.rollAngle+(.062*Math.sin(aero.roll)+shake*Math.cos(shakeTime*95)*.045+Math.sin(shakeTime*4.8)*flightShake*.012*cameraDamp)*(1-meleeView*.9)
      if(visor.fpv&&!pier.riding&&!actions.dead){
        hero.root.visible=false
        visor.applyCamera(pos,heading,lateral,up,yaw,pitch,rollAngle,boost,aim,vibX,vibY)
@@ -3699,10 +3763,47 @@ async function launch(){
    return view.warm?.(hero.root,()=>mode==='home',deck,
      ()=>touch.enabled?[]:[deckFight.preflight()])
  }
- if(!stepping)preflight()
+ let cityPreloaded=false
+ let cityPreloading=false
+ const preflightPromise=(!stepping&&preflight())||Promise.resolve()
+ async function enterCityWithLoader(statusText,enterFn){
+   if(mode!=='home'||cityPreloaded){
+     enterFn()
+     return
+   }
+   if(cityPreloading)return
+   cityPreloading=true
+   const loader=by('cityLoader'),label=by('cityLoaderText'),bar=by('cityLoaderBar')
+   if(loader){
+     loader.hidden=false
+     if(label)label.textContent=statusText||'Preloading city sectors & Times Square…'
+     if(bar)bar.style.width='22%'
+   }
+   await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,18)))
+   try{
+     await preflightPromise
+     if(bar)bar.style.width='60%'
+     if(label)label.textContent='Streaming Midtown skyscrapers & Times Square…'
+     await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,16)))
+     timesSquare?.update?.(0.016)
+     city?.update?.(0.016,0,land.ground,pos,vel)
+     worldExp?.update?.(0.016,0,pos,true,false)
+     try{view.renderer?.compile?.(scene,camera)}catch{}
+     if(bar)bar.style.width='92%'
+     if(label)label.textContent='Activating Stark Tower flight corridor…'
+     await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,16)))
+     enterFn()
+     cityPreloaded=true
+     if(bar)bar.style.width='100%'
+     await new Promise(r=>requestAnimationFrame(()=>r()))
+   }finally{
+     cityPreloading=false
+     if(loader)loader.hidden=true
+   }
+ }
  by('start').disabled=false;by('start').firstElementChild.textContent='Free flight'
  document.body.dataset.mode=mode
- if(!stepping&&new URLSearchParams(location.search).get('autostart')==='1')play()
+ if(!stepping&&new URLSearchParams(location.search).get('autostart')==='1')enterCityWithLoader('Preloading Manhattan skyline & Times Square…',()=>play())
  function drawMeter(dt){
    if(meter.hidden)return
    if(mode==='pause'||document.hidden){frames=msTotal=0;meter.textContent='PAUSED';return}
@@ -3765,7 +3866,7 @@ async function launch(){
        const end=pier.seat(dt,camera)
        const speed=Math.min(45,camera.position.distanceTo(pos)/Math.max(dt,.001))
        pos.copy(camera.position)
-       city.update(dt,time,land.ground);crowd.update(dt,pos,land.ground);pier.drawGuests(pos,camera)
+       city.update(dt,time,land.ground);timesSquare.update(dt);crowd.update(dt,pos,land.ground);pier.drawGuests(pos,camera)
        port.update(dt,pos,vel,false);debris.update(dt,camera)
        if(blocks.update(dt))view.shadow()
        sound.update(false,speed,0,true,{altitude:pos.y,suit,grounded:false,ride:pier.riding})
@@ -3800,7 +3901,7 @@ async function launch(){
          sound.update(false,Math.abs(car.speed)*1.25,car.drsOpen?.95:car.rpm*.55,true,{altitude:.4,suit,grounded:true,runway:car.drsOpen})
        }
        rideInfo()
-       city.update(dt,time,land.ground,pos,vel);crowd.update(dt,pos,land.ground);pier.drawGuests(pos,camera)
+       city.update(dt,time,land.ground,pos,vel);timesSquare.update(dt);crowd.update(dt,pos,land.ground);pier.drawGuests(pos,camera)
        port.update(dt,pos,vel,false);debris.update(dt,camera)
        if(blocks.update(dt))view.shadow()
        view.render(time,pos,Math.min(1,Math.abs(car?.speed||0)/95),clamp(str,-1,1)*.35,vel)
@@ -4013,6 +4114,7 @@ async function launch(){
          crowd.alarm(pos,14);pier.alarm(pos,14);lastGust=time
        }
        city.update(dt,time,land.ground,pos,vel)
+       timesSquare.update(dt)
        crowd.update(dt,pos,land.ground);pier.drawGuests(pos,camera)
        if(blocks.update(dt))view.shadow()
        debris.update(dt,camera)
@@ -4027,7 +4129,7 @@ async function launch(){
    scheduleNext()
  }
  addEventListener('resize',()=>{if(mode==='pause')view.render(time,pos)})
- if(DEBUG)window.pilot={preflight,touch,carrier,deckFight,invasion,arena,hall,gantry,visor,bosses,heavyUnits,landmarks2,damageControl,workshopNpcs,adaptiveMusic,menuGroups,advancedCombat,prehensile,atmosphere,rivals,model51,jarvisVoice,progression,dynamicEvents,suitSigs,keybinds,photoMode,radialWheel,skillWheel,visitMeridian,visitGrandPrix,visitPenthouse,visitGarage,visitArctic,setActiveMap,get activeMap(){return activeMap},get model51Skin(){return model51Skin},worldExp,veronica,suitForge,castWingman,grapple,powerRouter,f1,sound,options,pad,fx,projectiles,missiles,rounds,works30,pier,stats,acro,bay,port,actions,setSuit,applyModel51Skin,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,damageAll,play,pause,pose,motion,cameraFrame,shoot,shootButton,step(sec){frame(prev+sec*1000)},
+ if(DEBUG)window.pilot={preflight,touch,carrier,deckFight,invasion,arena,hall,gantry,visor,bosses,heavyUnits,landmarks2,damageControl,workshopNpcs,adaptiveMusic,menuGroups,advancedCombat,prehensile,atmosphere,rivals,model51,jarvisVoice,progression,dynamicEvents,suitSigs,keybinds,photoMode,radialWheel,skillWheel,visitMeridian,visitGrandPrix,visitPenthouse,visitHangar,visitGarage,visitArctic,setActiveMap,get activeMap(){return activeMap},get model51Skin(){return model51Skin},worldExp,veronica,suitForge,castWingman,grapple,powerRouter,f1,sound,options,pad,fx,projectiles,missiles,rounds,works30,pier,stats,acro,bay,port,actions,setSuit,applyModel51Skin,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,damageAll,play,pause,pose,motion,cameraFrame,shoot,shootButton,step(sec){frame(prev+sec*1000)},
   look(a,b){yaw=a;pitch=b}, setFly(v){flying=v},state:()=>({mode,suit,aim,fire,lmb,rmb,cameraDist:camera.position.distanceTo(pos),cameraFov:camera.fov,dusk:view.dusk,night:view.night,wingCarry,launchAssist,kneel,flare,brace,glideAge,glidePose,glidePrep,glideSide,combat:actions.stats(),equipment:gear.stats(),hitCount,drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,maneuver:acro.name||aero.label,position:pos.toArray(),speed:vel.length(),flying,landed,power,boost,shockCD,time,yaw,pitch,scale,lastfps,render:{...scene.userData.frameInfo},mem:{...view.renderer.info.memory}})}
  scheduleNext()
 }

@@ -249,51 +249,51 @@ export function createProgression({storage=globalThis.localStorage,notify,sound,
     const mPct=Math.min(100,Math.round((activeMastery.xp/Math.max(1,activeMastery.nextXp))*100))
     const topSuits=Object.keys(state.suitMastery||{}).map(k=>getSuitMasteryInfo(state,k)).sort((a,b)=>b.xp-a.xp).slice(0,6)
     el.innerHTML=`
-      <div style="width:min(720px,92vw);max-height:86vh;overflow:auto;background:linear-gradient(160deg,rgba(8,14,24,.96),rgba(14,22,36,.95));border:1px solid ${col.css}66;border-radius:14px;padding:20px 22px;color:#edf6ff;font-family:Type,'JetBrains Mono',monospace;box-shadow:0 24px 64px rgba(0,0,0,.65);">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <div style="width:min(740px,93vw);max-height:87vh;overflow:auto;background:repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 4px),linear-gradient(148deg,rgba(12,48,92,.9),rgba(4,16,36,.94));border:1px solid color-mix(in srgb,${col.css} 68%,rgba(220,252,255,.3));border-radius:14px;padding:22px 24px;color:#edf8ff;font-family:Type,'JetBrains Mono',monospace;box-shadow:inset 0 1px 0 rgba(235,254,255,.55),0 0 42px color-mix(in srgb,${col.css} 26%,transparent),0 24px 64px rgba(0,8,24,.75);clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border-bottom:1px solid rgba(110,238,255,.22);padding-bottom:12px;">
           <div>
-            <div style="font-size:11px;letter-spacing:.18em;color:${col.css};font-weight:700;">STARK TECH PROGRESSION &amp; SUIT MASTERY</div>
-            <div style="font-size:22px;font-weight:800;">Level ${state.level} · ${state.points} Tech Point${state.points===1?'':'s'}</div>
+            <div style="font-size:11px;letter-spacing:.18em;color:${col.css};font-weight:800;text-shadow:0 0 10px ${col.css}66;">STARK TECH SKILL TAB &amp; SUIT MASTERY</div>
+            <div style="font-size:22px;font-weight:800;letter-spacing:.03em;text-shadow:0 0 14px rgba(92,236,255,.38);">Level ${state.level} · ${state.points} Tech Point${state.points===1?'':'s'}</div>
           </div>
-          <button id="progClose" style="background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700;">Close [Esc]</button>
+          <button id="progClose" style="background:linear-gradient(135deg,rgba(78,238,255,.2),rgba(20,118,210,.28));color:#e8fbff;border:1px solid rgba(130,242,255,.5);border-radius:8px;padding:7px 14px;cursor:pointer;font-weight:800;letter-spacing:.08em;box-shadow:inset 0 1px 0 rgba(235,254,255,.45);">Close [Esc]</button>
         </div>
-        <div style="height:8px;background:rgba(255,255,255,.1);border-radius:999px;overflow:hidden;margin-bottom:6px;">
-          <div style="height:100%;width:${pct}%;background:${col.css};transition:width .25s;"></div>
+        <div style="height:8px;background:rgba(4,16,34,.85);border:1px solid rgba(110,238,255,.3);border-radius:999px;overflow:hidden;margin-bottom:6px;">
+          <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#1296ff,${col.css},#e6fcff);box-shadow:0 0 12px ${col.css};transition:width .25s;"></div>
         </div>
-        <div style="font-size:12px;color:#9cb8d4;margin-bottom:14px;">${state.xp} / ${need} XP · Events ${state.stats.events} · Bosses ${state.stats.bosses} · Rescues ${state.stats.rescues} · F1 Laps ${state.stats.f1Laps} · Car Throws ${state.stats.carThrows}</div>
-        <div style="padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);margin-bottom:16px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-            <span style="font-size:11px;letter-spacing:.14em;color:#ffd86a;font-weight:700;">ACTIVE SUIT MASTERY · ${activeMastery.suitKey}</span>
-            <span style="font-size:12px;font-weight:700;color:${col.css};">${activeMastery.label}</span>
+        <div style="font-size:12px;color:#a8d8f0;margin-bottom:14px;">${state.xp} / ${need} XP · Events ${state.stats.events} · Bosses ${state.stats.bosses} · Rescues ${state.stats.rescues} · F1 Laps ${state.stats.f1Laps} · Car Throws ${state.stats.carThrows}</div>
+        <div style="padding:11px 14px;border-radius:10px;background:linear-gradient(140deg,rgba(16,58,108,.48),rgba(6,22,46,.62));border:1px solid rgba(110,238,255,.28);box-shadow:inset 0 1px 0 rgba(230,254,255,.3);margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:11px;letter-spacing:.14em;color:#ffd86a;font-weight:800;">ACTIVE SUIT MASTERY · ${activeMastery.suitKey}</span>
+            <span style="font-size:12px;font-weight:800;color:${col.css};">${activeMastery.label}</span>
           </div>
-          <div style="height:6px;background:rgba(255,255,255,.1);border-radius:999px;overflow:hidden;margin-bottom:5px;">
-            <div style="height:100%;width:${mPct}%;background:#ffd86a;"></div>
+          <div style="height:6px;background:rgba(4,16,34,.85);border-radius:999px;overflow:hidden;margin-bottom:6px;">
+            <div style="height:100%;width:${mPct}%;background:linear-gradient(90deg,#ff942a,#ffd86a);box-shadow:0 0 10px rgba(255,216,106,.55);"></div>
           </div>
-          <div style="font-size:11px;color:#9cb8d4;">${activeMastery.xp} / ${activeMastery.nextXp} Mastery XP · ${activeMastery.distance} m flown · ${activeMastery.kills} defeats · T1 +8% Chg · T2 +10% Dmg · T3 +8% Armor/Spd</div>
-          ${topSuits.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${topSuits.map(s=>`<span style="font-size:11px;padding:3px 7px;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#cfe4f7;">${s.suitKey}: <b>T${s.tier}</b> (${s.xp} XP)</span>`).join('')}</div>`:''}
+          <div style="font-size:11px;color:#a6d4ec;">${activeMastery.xp} / ${activeMastery.nextXp} Mastery XP · ${activeMastery.distance} m flown · ${activeMastery.kills} defeats · T1 +8% Chg · T2 +10% Dmg · T3 +8% Armor/Spd</div>
+          ${topSuits.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${topSuits.map(s=>`<span style="font-size:11px;padding:3px 8px;border-radius:6px;background:rgba(78,238,255,.12);border:1px solid rgba(110,238,255,.28);color:#d8f4ff;">${s.suitKey}: <b>T${s.tier}</b> (${s.xp} XP)</span>`).join('')}</div>`:''}
         </div>
-        <div style="font-size:11px;letter-spacing:.16em;color:#9cb8d4;font-weight:700;margin-bottom:8px;">ARC REACTOR CORE COLOR</div>
+        <div style="font-size:11px;letter-spacing:.16em;color:#9ed4f0;font-weight:800;margin-bottom:8px;">ARC REACTOR CORE COLOR</div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;">
           ${REACTOR_COLORS.map(c=>{
             const locked=state.level<c.unlockLevel
             const active=state.reactorColor===c.id
-            return `<button data-rcolor="${c.id}" ${locked?'disabled':''} style="display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:9px;border:1px solid ${active?c.css:'rgba(255,255,255,.14)'};background:${active?'rgba(255,255,255,.12)':'rgba(255,255,255,.04)'};color:${locked?'#678': '#eef'};cursor:${locked?'not-allowed':'pointer'};font-size:12px;font-weight:600;">
-              <span style="width:10px;height:10px;border-radius:50%;background:${c.css};opacity:${locked?.35:1};display:inline-block;"></span>
+            return `<button data-rcolor="${c.id}" ${locked?'disabled':''} style="display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:9px;border:1px solid ${active?c.css:'rgba(110,238,255,.24)'};background:${active?`linear-gradient(135deg,${c.css}2a,rgba(14,52,94,.78))`:'rgba(10,36,70,.45)'};color:${locked?'#678': '#eef8ff'};cursor:${locked?'not-allowed':'pointer'};font-size:12px;font-weight:700;box-shadow:${active?`0 0 14px ${c.css}44`:'inset 0 1px 0 rgba(220,252,255,.18)'};">
+              <span style="width:10px;height:10px;border-radius:50%;background:${c.css};box-shadow:0 0 8px ${c.css};opacity:${locked?.35:1};display:inline-block;"></span>
               ${c.label}${locked?` (Lv ${c.unlockLevel})`:''}
             </button>`
           }).join('')}
         </div>
-        <div style="font-size:11px;letter-spacing:.16em;color:#9cb8d4;font-weight:700;margin-bottom:8px;">UPGRADE PERKS</div>
+        <div style="font-size:11px;letter-spacing:.16em;color:#9ed4f0;font-weight:800;margin-bottom:8px;">UPGRADE PERKS</div>
         <div style="display:grid;gap:8px;">
           ${STARK_PERKS.map(p=>{
             const own=state.unlockedPerks.includes(p.id)
             const afford=!own&&state.points>=p.cost
-            return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid ${own?col.css+'66':'rgba(255,255,255,.1)'};">
+            return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 13px;border-radius:10px;background:linear-gradient(140deg,rgba(14,52,96,.52),rgba(5,20,42,.68));border:1px solid ${own?col.css+'88':'rgba(110,238,255,.24)'};box-shadow:inset 0 1px 0 rgba(230,254,255,.25);">
               <div>
-                <div style="font-weight:700;font-size:14px;">${p.name}</div>
-                <div style="font-size:12px;color:#9cb8d4;">${p.desc}</div>
+                <div style="font-weight:800;font-size:14px;color:#f2fbff;">${p.name}</div>
+                <div style="font-size:12px;color:#a4d4ee;">${p.desc}</div>
               </div>
-              <button data-perk="${p.id}" ${own||!afford?'disabled':''} style="padding:6px 12px;border-radius:8px;border:none;font-weight:700;font-size:12px;cursor:${afford?'pointer':'default'};background:${own?'#1e4d3a':afford?col.css:'rgba(255,255,255,.08)'};color:${afford?'#06121c':'#d8e8f8'};">
+              <button data-perk="${p.id}" ${own||!afford?'disabled':''} style="padding:7px 13px;border-radius:8px;border:1px solid ${own?'rgba(86,255,174,.6)':afford?'#e6fcff':'rgba(110,238,255,.2)'};font-weight:800;font-size:12px;letter-spacing:.06em;cursor:${afford?'pointer':'default'};background:${own?'linear-gradient(135deg,rgba(32,126,92,.72),rgba(14,68,52,.82))':afford?`linear-gradient(135deg,${col.css},#d8fbff)`:'rgba(14,44,78,.5)'};color:${afford?'#031a2c':'#dff6ff'};">
                 ${own?'ACTIVE':`UNLOCK (${p.cost})`}
               </button>
             </div>`
@@ -315,7 +315,7 @@ export function createProgression({storage=globalThis.localStorage,notify,sound,
     el=document.createElement('div')
     el.id='progressionOverlay'
     el.hidden=true
-    el.style.cssText='position:fixed;inset:0;z-index:88;display:none;align-items:center;justify-content:center;background:rgba(4,8,16,.72);'
+    el.style.cssText='position:fixed;inset:0;z-index:88;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,rgba(8,38,76,.62),rgba(2,8,20,.86));backdrop-filter:blur(10px) saturate(145%);-webkit-backdrop-filter:blur(10px) saturate(145%);'
     el.addEventListener('click',e=>{if(e.target===el)close()})
     document.body.appendChild(el)
   }

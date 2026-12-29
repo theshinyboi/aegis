@@ -307,3 +307,52 @@ export function resolveModel51PrimaryWeaponMode({
   }
 }
 
+/**
+ * Stabilizes camera yaw/pitch when Enemy Lock or melee intercept is active:
+ * - During melee close-combat (horizontal <= 2.4m), holds yaw steady behind the
+ *   player so the camera never whips 180 degrees or flickers around the enemy.
+ * - Keeps melee vertical pitch calm and horizon-level instead of snapping up/down.
+ */
+export function resolveLockedMeleeCameraFocus({
+  dx = 0,
+  dy = 0,
+  dz = 0,
+  yaw = 0,
+  pitch = 0,
+  dt = 1 / 60,
+  focused = false,
+  intercept = false,
+  isMelee = false
+} = {}) {
+  const safeDt = clamp(dt, 0, 0.05)
+  const horizontal = Math.hypot(dx, dz)
+  const minTurnDist = isMelee ? 2.4 : (intercept ? 0.65 : 0.45)
+
+  let nextYaw = yaw
+  if (horizontal > minTurnDist) {
+    const desiredYaw = Math.atan2(-dx, -dz)
+    const rawDelta = Math.atan2(Math.sin(desiredYaw - yaw), Math.cos(desiredYaw - yaw))
+    const rate = isMelee ? 5.2 : (focused ? 9.5 : 15)
+    const maxStep = isMelee ? 3.2 * safeDt : Infinity
+    const step = clamp(rawDelta * (1 - Math.exp(-safeDt * rate)), -maxStep, maxStep)
+    nextYaw = yaw + step
+  }
+
+  let nextPitch = pitch
+  if (focused || intercept) {
+    if (isMelee) {
+      const meleeTargetPitch = clamp(Math.atan2(dy - 0.35, Math.max(horizontal, 4.0) + 4.5), -0.32, 0.16)
+      nextPitch = pitch + (meleeTargetPitch - pitch) * (1 - Math.exp(-safeDt * 4.5))
+    } else {
+      const targetPitch = clamp(Math.atan2(dy - 0.46, horizontal + 3.6), -0.78, 0.52)
+      nextPitch = pitch + (targetPitch - pitch) * (1 - Math.exp(-safeDt * 7))
+    }
+  }
+
+  return {
+    yaw: nextYaw,
+    pitch: nextPitch,
+    horizontal,
+    heldBehindPlayer: horizontal <= minTurnDist
+  }
+}

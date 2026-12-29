@@ -17,7 +17,8 @@ const V=T.Vector3,{sin,cos,PI,hypot,max,min,abs}=Math
 // 3. High-Altitude Stratosphere (y > 260 m) with fading starfield dome
 
 export const WORLD_LANDMARKS={
-  penthouse:{x:52,y:156,z:0,radius:34},
+  penthouse:{x:52,y:188,z:0,radius:42},
+  hangarY:146,
   arctic:{x:0,y:8,z:0,radius:520},
   stratosphere:{altMin:260,satelliteY:420},
   turbine:{x:-120,y:178,z:-240,radius:28}
@@ -32,10 +33,14 @@ export function biomeAt(pos,activeMap='city'){
     return {id:'arctic',label:'ARCTIC SNOW OUTPOST'}
   }
   const ph=WORLD_LANDMARKS.penthouse
+  const hgY=WORLD_LANDMARKS.hangarY||146
   if(pos.y<-18&&((abs(pos.x-STARK_GARAGE.x)<28&&abs(pos.z-STARK_GARAGE.z)<22)||(abs(pos.x-STARK_GARAGE.x)<12&&pos.z>=STARK_GARAGE.z&&pos.z<=STARK_GARAGE.z+(STARK_GARAGE.exitEndZ||90)+6))){
     return {id:'garage',label:'STARK TOWER · B1 GARAGE'}
   }
-  if(pos.y>=ph.y-10&&pos.y<=ph.y+26&&hypot(pos.x-ph.x,pos.z-ph.z)<ph.radius){
+  if(pos.y>=hgY-4&&pos.y<=hgY+17&&hypot(pos.x-ph.x,pos.z-ph.z)<32){
+    return {id:'hangar',label:'STARK TOWER · LAUNCH HANGAR'}
+  }
+  if(pos.y>=ph.y-8&&pos.y<=ph.y+28&&hypot(pos.x-ph.x,pos.z-ph.z)<ph.radius){
     return {id:'penthouse',label:'STARK TOWER PENTHOUSE'}
   }
   if(pos.y>=WORLD_LANDMARKS.stratosphere.altMin){
@@ -72,22 +77,28 @@ export function worldExpansionGroundAt(x,z,y=0,activeMap='city'){
     return arcticTerrainHeight(x,z)
   }
   const ph=WORLD_LANDMARKS.penthouse
+  const hgY=WORLD_LANDMARKS.hangarY||146
   const dx=x-ph.x,dz=z-ph.z
   // B1 Stark Garage floor & Launch Pad Tunnel floor
   if(y<-18&&((abs(dx)<=STARK_GARAGE.halfW+1&&abs(dz)<=STARK_GARAGE.halfD+2.5)||(abs(dx)<=6.5&&dz>=STARK_GARAGE.halfD&&dz<=(STARK_GARAGE.exitEndZ||88)+2))){
     return STARK_GARAGE.y
   }
   // Upper crown roof deck
-  if(y>=202&&abs(dx)<=11.5&&dz>=-13&&dz<=5){
-    return 206.4
+  if(y>=ph.y+82&&abs(dx)<=15.5&&dz>=-18&&dz<=7){
+    return ph.y+86.95
   }
   // Penthouse interior deck & cantilevered south launch balcony
-  if(y>=150&&y<=176){
-    if(abs(dx)<=18.5&&abs(dz)<=14.5)return ph.y
-    if(abs(dx)<=7.8&&dz>=10&&dz<=27.8)return ph.y
+  if(y>=ph.y-6&&y<=ph.y+22){
+    if(abs(dx)<=22.5&&abs(dz)<=17.5)return ph.y
+    if(abs(dx)<=9.0&&dz>=12&&dz<=32.2)return ph.y
+  }
+  // Enclosed Launch Hangar interior floor & embedded launch pad runway
+  if(y>=hgY-4&&y<=hgY+15){
+    if(abs(dx)<=5.6&&dz>=-15&&dz<=22.5)return hgY+.17
+    if(abs(dx)<=20.2&&abs(dz)<=20.2)return hgY
   }
   // Waterfront Stark Plaza island & walk-in Plaza Lobby floor
-  if(y<14&&abs(dx)<=32&&abs(dz)<=32){
+  if(y<15.5&&abs(dx)<=41.5&&abs(dz)<=41.5){
     return 1.2
   }
   return null
@@ -111,6 +122,7 @@ export function createWorldExpansion(scene,{
 
   const ph=WORLD_LANDMARKS.penthouse
   const phX=ph.x,phY=ph.y,phZ=ph.z
+  const hangarY=WORLD_LANDMARKS.hangarY||146
 
   // Shared materials for Arctic Outpost
   const steel=new T.MeshStandardMaterial({color:0x607084,metalness:.84,roughness:.28})
@@ -126,9 +138,9 @@ export function createWorldExpansion(scene,{
   const mountainMat=new T.MeshStandardMaterial({color:0xd8e8f6,roughness:.82,metalness:.08})
 
   // =========================================================================
-  // 1. ICONIC STARK TOWER SKYSCRAPER, PLAZA LOBBY & PENTHOUSE (x:52, z:0)
+  // 1. ICONIC STARK TOWER SKYSCRAPER, PLAZA LOBBY, HANGAR & PENTHOUSE (x:52, z:0)
   // =========================================================================
-  const starkBuilt=buildStarkTower({phX,phY,phZ})
+  const starkBuilt=buildStarkTower({phX,phY,hangarY,phZ,statue})
   const {tower,structParts,elevX,elevZ}=starkBuilt
   cityGroup.add(tower)
 
@@ -285,16 +297,18 @@ export function createWorldExpansion(scene,{
   // INTERACTIVE STATIONS, COLLISION & LIFECYCLE
   // =========================================================================
   const stations=[
-    {id:'holo',x:phX,y:phY,z:phZ-3.5,r:4.4,prompt:'[G] Holo-Table · Suit Forge & Full Repair'},
-    {id:'bar',x:phX+9.8,y:phY,z:phZ-4.5,r:4.4,prompt:'[G] Stark Bar · Refresh & Restore (+45 HP)'},
-    {id:'desk',x:phX-8.5,y:phY,z:phZ+4.2,r:4.4,prompt:'[G] Command Desk · Launch Off Balcony'},
-    {id:'elev_ph',x:phX+elevX,y:phY,z:phZ+elevZ,r:4.6,prompt:'[G] Stark Glass Elevator · Choose Floor (PH / B1 / L)'},
-    {id:'elev_lobby',x:phX+elevX,y:1.2,z:phZ+elevZ,r:4.6,prompt:'[G] Stark Glass Elevator · Choose Floor (PH / B1 / L)'}
+    {id:'holo',x:phX,y:phY,z:phZ-4.0,r:4.6,prompt:'[G] Holo-Table · Suit Forge & Full Repair'},
+    {id:'bar',x:phX+11.5,y:phY,z:phZ-5.5,r:4.6,prompt:'[G] Stark Bar · Refresh & Restore (+45 HP)'},
+    {id:'desk',x:phX-9.6,y:phY,z:phZ+5.0,r:4.6,prompt:'[G] Command Desk · Launch Off Balcony'},
+    {id:'elev_ph',x:phX+elevX,y:phY,z:phZ+elevZ,r:4.8,prompt:'[G] Stark Glass Elevator · Choose Floor (PH / HG / B1 / L)'},
+    {id:'elev_hangar',x:phX+elevX,y:hangarY,z:phZ+elevZ,r:4.8,prompt:'[G] Stark Glass Elevator · Choose Floor (PH / HG / B1 / L)'},
+    {id:'elev_lobby',x:phX+elevX,y:1.2,z:phZ+elevZ,r:4.8,prompt:'[G] Stark Glass Elevator · Choose Floor (PH / HG / B1 / L)'},
+    {id:'hangar_launch',x:phX,y:hangarY,z:phZ+11.5,r:6.2,prompt:'[W + SHIFT] Launch Pad · Lean Forward & Launch to Manhattan ([G] Quick Launch)'}
   ]
 
   function nearestStation(p){
     if(!p||activeMap!=='city')return null
-    if(abs(p.x-phX)>36||abs(p.z-phZ)>36)return null
+    if(abs(p.x-phX)>46||abs(p.z-phZ)>46)return null
     let best=null,bestD=Infinity
     for(const st of stations){
       if(abs(p.y-st.y)>5.5)continue
@@ -336,8 +350,13 @@ export function createWorldExpansion(scene,{
       sound?.click?.()
       return true
     }
-    if(st.id==='elev_ph'||st.id==='elev_lobby'){
-      const cur=st.id==='elev_ph'?'penthouse':'lobby'
+    if(st.id==='hangar_launch'){
+      handlers.launchHangar?.()||handlers.launchExit?.()
+      sound?.click?.()
+      return true
+    }
+    if(st.id==='elev_ph'||st.id==='elev_hangar'||st.id==='elev_lobby'){
+      const cur=st.id==='elev_ph'?'penthouse':st.id==='elev_hangar'?'hangar':'lobby'
       garage?.openElevator?.(cur,handlers.onFloorSelect||handlers.onSelectFloor,{
         onReleaseLock:handlers.onReleaseLock,
         onClose:handlers.onCloseOverlay
@@ -378,10 +397,10 @@ export function createWorldExpansion(scene,{
     return worldExpansionGroundAt(x,z,y,mapOverride)
   }
 
-  // Fast spatial-guarded AABB separation (zero work outside 45m of Stark Tower!)
+  // Fast spatial-guarded AABB separation (zero work outside 56m of Stark Tower!)
   function separate(p,vel,r=0.45){
     if(!p||activeMap!=='city')return false
-    if(abs(p.x-phX)>45||abs(p.z-phZ)>45)return false
+    if(abs(p.x-phX)>56||abs(p.z-phZ)>56)return false
     if(p.y<-18&&garage?.separate)return garage.separate(p,vel,r)
     let hit=false
     const py0=p.y,py1=p.y+1.75
@@ -407,10 +426,10 @@ export function createWorldExpansion(scene,{
   // Fast spatial-guarded raycast against Stark Tower AABBs
   function ray(origin,dir,maxDist=100){
     if(!origin||!dir||activeMap!=='city')return null
-    // Coarse bounding sphere reject around Stark Tower (52, 102, 0), radius 145m
-    const toX=phX-origin.x,toY=102-origin.y,toZ=phZ-origin.z
+    // Coarse bounding sphere reject around Stark Tower (52, 168, 0), radius 225m
+    const toX=phX-origin.x,toY=168-origin.y,toZ=phZ-origin.z
     const proj=toX*dir.x+toY*dir.y+toZ*dir.z
-    if(proj<-145||proj>maxDist+145)return null
+    if(proj<-225||proj>maxDist+225)return null
     let best=maxDist,hitNormal=null
     const invX=abs(dir.x)>1e-7?1/dir.x:1e9
     const invY=abs(dir.y)>1e-7?1/dir.y:1e9
@@ -446,21 +465,26 @@ export function createWorldExpansion(scene,{
   function syncCrimeBlips(){}
   function updateBiomeProps(){}
 
+  let hangarArmorsReady=false
   function update(dt,time,playerPos,flying=false){
     if(!playerPos)return
     instancing.update(time,activeMap==='arctic')
 
     // Subtle Stark Tower animations (holo-table, Dum-E, elevator, beacons — zero allocations)
     if(activeMap==='city'){
+      if(!hangarArmorsReady&&typeof statue==='function'&&playerPos.y>hangarY-25){
+        const placed=starkBuilt.populateHangarArmors?.(statue)||0
+        if(placed>0)hangarArmorsReady=true
+      }
       starkBuilt.update(time)
       if(garage?.root?.visible)garage.update?.(dt,time,playerPos)
 
       // Trigger balcony launch callout when stepping/leaping off the south runway
-      const overBalconyEdge=abs(playerPos.x-phX)<8.5&&playerPos.z>phZ+26.5&&playerPos.z<phZ+34&&playerPos.y>phY-8&&playerPos.y<phY+8
+      const overBalconyEdge=abs(playerPos.x-phX)<9.5&&playerPos.z>phZ+30.5&&playerPos.z<phZ+38&&playerPos.y>phY-8&&playerPos.y<phY+8
       if(overBalconyEdge&&!balconyLatch&&!flying){
         balconyLatch=true
         onBalconyJump?.()
-      }else if(!overBalconyEdge&&playerPos.z<phZ+24){
+      }else if(!overBalconyEdge&&playerPos.z<phZ+28){
         balconyLatch=false
       }
     }
@@ -520,11 +544,14 @@ export function createWorldExpansion(scene,{
   return {
     update,updateBiomeProps,syncCrimeBlips,ray,separate,groundAt,damage,target,hostiles,reset,triggerTurbineRescue,setActiveMap,interact,prompt,
     instancing,batchStats,garage,
+    populateHangarArmors:starkBuilt.populateHangarArmors,
     get structParts(){return structParts},
     get activeMap(){return activeMap},
     get cityGroup(){return cityGroup},
     get arcticMapGroup(){return arcticMapGroup},
     get tower(){return tower},
+    get hangarY(){return hangarY},
+    get hangarPos(){return new V(phX,hangarY+.19,phZ-11.5)},
     get penthousePos(){return new V(phX,phY+.02,phZ+4.5)},
     get garagePos(){return new V(STARK_GARAGE.x,STARK_GARAGE.y+.02,STARK_GARAGE.z-8.5)},
     get garageGantryPos(){return new V(STARK_GARAGE.x+STARK_GARAGE.gantryLocalX,STARK_GARAGE.y+.02,STARK_GARAGE.z+STARK_GARAGE.gantryLocalZ)},

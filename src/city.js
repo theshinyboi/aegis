@@ -341,6 +341,26 @@ function rayGrid(items,traffic=false) {
   return {nearby,invalidate(){dirty=true}}
 }
 
+export const TIMES_SQUARE_BLOCK = { i: -3, j: 1, side: 1, x: -260, z: 248 }
+
+export function computeCityLotFloors(x, z, r1, r2) {
+  const peak = (a, b, r) => Math.exp(-((x - a) ** 2 + (z - b) ** 2) / (r * r))
+  const density = Math.min(
+    1,
+    1.12 * peak(40, -268, 340) +
+      1.04 * peak(-260, 248, 300) +
+      0.92 * peak(410, 480, 250) +
+      0.84 * peak(-456, -240, 270) +
+      0.68 * peak(18, 340, 210)
+  )
+  let floors = Math.round(9 + r1 * 11 + density * (19 + (r2 ** 1.35) * 60))
+  if (Math.abs(x) < 56 && z > 182 && z < 295) {
+    floors = z > 250 ? (x < 0 ? 44 : 36) : (x < 0 ? 18 : 28)
+  }
+  if (x === -156 && z === 144) floors = 64
+  return Math.min(98, Math.max(6, floors))
+}
+
 export function createCity(scene) {
   let seed = 0x32bcf21
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
@@ -602,15 +622,12 @@ export function createCity(scene) {
   // Avenues lie on multiples of 104. Each district has its own height
   // envelope. Landmark towers have fixed sites to keep the initial view open.
   function lot(x,z,w,d) {
-    const peak = (a,b,r) => Math.exp(-((x-a)**2+(z-b)**2)/(r*r))
-    const density = Math.min(1,peak(40,-268,310)+.73*peak(-456,326,260)+.79*peak(430,522,210)+.56*peak(18,335,195))
-    let floors = Math.round(4 + random()*6 + density*(7+random()**2*43))
-    let style = choice(floors<=12?[2,5,2,4,5,1]:floors<23?[0,1,2,3,4,5]:[0,1,3,0,4])
+    let floors = computeCityLotFloors(x, z, random(), random())
+    let style = choice(floors<=16?[2,5,2,4,5,1]:floors<28?[0,1,2,3,4,5]:[0,1,3,0,4])
     if (Math.abs(x)<56 && z>182 && z<295) {
-      floors = z>250 ? (x<0?31:26) : (x<0?14:21)
       style = z>250 ? (x<0?4:1) : (x<0?5:0)
     }
-    if(x===-156&&z===144){floors=44;style=0}
+    if(x===-156&&z===144){floors=64;style=0}
     lots.push({id:lots.length+1,x,z,w,d,floors,style,seed:Math.floor(random()*2147483646)+1})
   }
   function park(x,z) {
@@ -621,11 +638,14 @@ export function createCity(scene) {
   }
   for (const side of [-1,1]) for(let i=-8;i<8;i++) for(let j=0;j<7;j++) {
     const x = i*104+52, z = side*(144+104*j)
-    if ((i===-3&&j===1&&side===1) || (Math.abs(x)>120 && random()<.078)) park(x,z)
+    const isTimesSquare = i===TIMES_SQUARE_BLOCK.i && j===TIMES_SQUARE_BLOCK.j && side===TIMES_SQUARE_BLOCK.side
+    if (isTimesSquare) {
+      // Reserved for illuminated Times Square Plaza (-260, 248); do not spawn park grass/trees here
+    } else if (Math.abs(x)>120 && random()<.078) park(x,z)
     else if (side<0 && j===1 && (i===0||i===-2)) {
       lot(x,z,52,56)
       // Preserve the straight-out flight path past the opposite riverbank.
-      Object.assign(lots[lots.length-1], i===0 ? {floors:68,style:1}:{floors:34,style:0})
+      Object.assign(lots[lots.length-1], i===0 ? {floors:82,style:1}:{floors:46,style:0})
     } else {
       const split = random()
       const gap = () => choice([28,32,32,36])
@@ -644,8 +664,8 @@ export function createCity(scene) {
       lamp(x+a*41.7,z,a,0,false)
       lamp(x-a*41.7,z-a*41.7,0,-a,true)
       for (const b of [-1,1]) {
-        if (random()>.25) tree(x+a*40,z+b*choice([12,16,27]),6+random()*4)
-        if (random()>.31) tree(x+b*choice([12,22,30]),z+a*40,6+random()*4)
+        if (!isTimesSquare && random()>.25) tree(x+a*40,z+b*choice([12,16,27]),6+random()*4)
+        if (!isTimesSquare && random()>.31) tree(x+b*choice([12,22,30]),z+a*40,6+random()*4)
       }
     }
   }

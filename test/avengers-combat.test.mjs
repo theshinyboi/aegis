@@ -6,6 +6,7 @@ import {
   MELEE_MOVE_SPECS,
   resolveMouseCombatIntent,
   pickNextMeleeMove,
+  resolveLockedMeleeCameraFocus,
   resolveMeleeDashTarget,
   computeOverShoulderAimFraming,
   resolveModel51PrimaryWeaponMode
@@ -147,7 +148,7 @@ test('over-the-shoulder aim framing pulls camera close behind right shoulder wit
   assert.ok(aimCam.lateralOffset >= 0.68, `expected right-shoulder offset >= 0.68, got ${aimCam.lateralOffset}`)
 })
 
-test('melee camera framing pulls back smoothly and damps roll to prevent camera flicker', () => {
+test('melee camera framing stays steady behind the player and levels roll cleanly', () => {
   const idleCam = computeRivalsIronManCamera({
     flying: false,
     speed: 0,
@@ -166,9 +167,42 @@ test('melee camera framing pulls back smoothly and damps roll to prevent camera 
     melee: 1,
     rollBoost: 0.2
   })
-  assert.ok(meleeCam.dist > idleCam.dist + 0.5, 'melee should widen chase distance cleanly')
+  assert.ok(meleeCam.dist >= idleCam.dist + 0.2 && meleeCam.dist <= idleCam.dist + 0.4, 'melee should preserve steady behind-the-player chase distance')
+  assert.ok(Math.abs(meleeCam.lateralOffset - idleCam.lateralOffset) < 0.12, 'melee should keep consistent over-shoulder alignment')
   assert.ok(meleeCam.fov > idleCam.fov + 1.5, 'melee should slightly widen FOV for combat readability')
-  assert.ok(Math.abs(meleeCam.rollAngle) < Math.abs(idleCam.rollAngle) * 0.5, 'melee should damp camera roll')
+  assert.ok(Math.abs(meleeCam.rollAngle) < Math.abs(idleCam.rollAngle) * 0.15, 'melee should strongly level camera roll')
+})
+
+test('locked close-combat melee holds camera behind player instead of snapping yaw at point-blank range', () => {
+  const closeSide = resolveLockedMeleeCameraFocus({
+    dx: 1.4,
+    dy: 0.8,
+    dz: 0.9,
+    yaw: 0.2,
+    pitch: -0.08,
+    dt: 1 / 60,
+    focused: true,
+    intercept: false,
+    isMelee: true
+  })
+  assert.equal(closeSide.heldBehindPlayer, true)
+  assert.equal(closeSide.yaw, 0.2, 'point-blank melee must not spin camera yaw around the enemy')
+  assert.ok(Math.abs(closeSide.pitch - (-0.08)) < 0.03, 'point-blank melee pitch must transition smoothly without snapping')
+
+  // Beyond 2.4m, locked melee steers smoothly with capped turn step rather than snapping 180 degrees
+  const approach = resolveLockedMeleeCameraFocus({
+    dx: 8.0,
+    dy: 0.5,
+    dz: 2.0,
+    yaw: 0,
+    pitch: 0,
+    dt: 1 / 60,
+    focused: true,
+    intercept: true,
+    isMelee: true
+  })
+  assert.equal(approach.heldBehindPlayer, false)
+  assert.ok(Math.abs(approach.yaw) <= 3.2 / 60 + 1e-6)
 })
 
 test('Model 51 fires standard repulsor by default and unlocks Tri-Pulse exclusively in Weapons power mode', () => {

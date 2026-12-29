@@ -7,6 +7,7 @@ import {
   SHORT_MELEE_DASH_MAX_RANGE,
   SHORT_MELEE_DASH_MIN_RANGE,
   pickNextMeleeMove,
+  resolveLockedMeleeCameraFocus,
   resolveMeleeDashTarget
 } from './avengers-combat.js'
 const V=T.Vector3,down=new V(0,-1,0),up=new V(0,1,0)
@@ -375,14 +376,18 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
     if(combo.includes(action)&&(dashActive||intercept||windTime||recoil.lengthSq()))airStrike()
     const nearby=focused||(incidents.active||externalFight?.())&&assist(eye(),heading,11,-1)
     stance=lerp(stance,+!!(nearby||combo.includes(action)||action==='nanoblade'||action==='block'),1-Math.exp(-dt*9))
+    const isMeleeNow=combo.includes(action)||action==='nanoblade'
     focusPoint=focused?assist(eye(),heading,SKILL_TARGET_LOCK_RANGE,.05):null
-    if((combo.includes(action)||action==='nanoblade')&&target&&phase<.6)focusPoint=target
+    if(isMeleeNow&&target&&phase<.6)focusPoint=target
     if(focusPoint){
        const d=focusPoint.clone().sub(eye())
-       const angle=Math.atan2(-d.x,-d.z)-state.yaw
-       const horizontal=Math.hypot(d.x,d.z)
-       if(!intercept||horizontal>.38)state.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*(focused?11:22)))
-       if(focused||intercept)state.pitch=lerp(state.pitch,Math.atan2(d.y-.46,horizontal+3.6),1-Math.exp(-dt*7))
+       const cam=resolveLockedMeleeCameraFocus({
+         dx:d.x,dy:d.y,dz:d.z,
+         yaw:state.yaw,pitch:state.pitch,dt,
+         focused,intercept:!!intercept,isMelee:isMeleeNow
+       })
+       state.yaw=cam.yaw
+       state.pitch=cam.pitch
     }
  }
  function punch(){

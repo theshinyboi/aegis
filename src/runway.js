@@ -231,3 +231,89 @@ export function severedBays(tower){
   }
   return spans
 }
+
+// Pure state evaluator for the W + Shift lean-forward charge & catapult launch pad mechanic.
+export function evaluateLaunchPadState({
+  pad,
+  pos,
+  yaw = 0,
+  pitch = 0,
+  dt = 0.016,
+  onDeck = false,
+  padOpen = true,
+  launchAssist = false,
+  deckLoad = 0,
+  landed = false,
+  forward = 0,
+  side = 0,
+  climb = 0,
+  accelerating = false,
+  busy = false,
+  aiming = false,
+  firing = false,
+  turning = false,
+  inEntryZone = true
+} = {}) {
+  const dirX = pad?.dirX ?? 0
+  const dirZ = pad?.dirZ ?? -1
+  // Player horizontal forward vector from yaw is (-sin(yaw), -cos(yaw)).
+  const facingDot = (-Math.sin(yaw)) * dirX + (-Math.cos(yaw)) * dirZ
+
+  let nextAssist = Boolean(launchAssist)
+  let justArmed = false
+  if (!onDeck || facingDot < 0.68 || !padOpen) {
+    nextAssist = false
+  } else if (!nextAssist && landed && inEntryZone && facingDot > 0.86) {
+    nextAssist = true
+    justArmed = true
+  }
+
+  const runIn = Boolean(
+    nextAssist &&
+    landed &&
+    forward > 0.1 &&
+    facingDot > 0.86 &&
+    accelerating &&
+    !busy &&
+    !aiming &&
+    !firing &&
+    Math.abs(side) < 0.25 &&
+    !turning
+  )
+
+  let nextDeckLoad = deckLoad || 0
+  let nextYaw = yaw
+  let nextPitch = pitch
+  let launchTriggered = false
+
+  if (!runIn || climb !== 0) {
+    nextDeckLoad = 0
+  } else {
+    nextDeckLoad = Math.min(1, nextDeckLoad + Math.max(0, dt) / 0.43)
+    const baseYaw = Math.atan2(-dirX, -dirZ)
+    const rawCenterYaw = Math.atan2(-(pad.x - pos.x), -(5 * dirZ))
+    let relOffset = Math.atan2(Math.sin(rawCenterYaw - baseYaw), Math.cos(rawCenterYaw - baseYaw))
+    relOffset = Math.max(-0.45, Math.min(0.45, relOffset))
+    const targetYaw = baseYaw + relOffset
+    const yawDiff = Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw))
+    nextYaw = yaw + yawDiff * (1 - Math.exp(-Math.max(0, dt) * 12))
+    nextPitch = pitch + (0.025 - pitch) * (1 - Math.exp(-Math.max(0, dt) * 7))
+    if (nextDeckLoad >= 1) {
+      launchTriggered = true
+      nextAssist = false
+      nextDeckLoad = 0
+    }
+  }
+
+  return {
+    launchAssist: nextAssist,
+    runIn,
+    deckLoad: nextDeckLoad,
+    nextYaw,
+    nextPitch,
+    launchTriggered,
+    justArmed,
+    facingDot
+  }
+}
+

@@ -951,7 +951,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     const built=statue?.(suitIdx)
     if(built){
       const holder=new T.Group()
-      built.rotation.y=PI
+      holder.rotation.y=PI
       holder.add(built)
       return holder
     }

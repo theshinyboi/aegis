@@ -109,14 +109,14 @@ export function generateCityIslandPlacements({
   const stanchions=[]
   const motes=[]
 
-  // Floating navigation buoys ringing Stark Island
+  // Floating navigation buoys ringing enlarged Stark Island
   const starkBuoys=Math.max(1,Math.floor(buoyCount/2))
   for(let i=0;i<starkBuoys;i++){
     const a=(i/starkBuoys)*Math.PI*2
     buoys.push({
-      x:phX+Math.cos(a)*44,
+      x:phX+Math.cos(a)*62,
       y:-4.85,
-      z:phZ+Math.sin(a)*44,
+      z:phZ+Math.sin(a)*62,
       phase:rand()*Math.PI*2,
       roxxon:false
     })
@@ -128,9 +128,9 @@ export function generateCityIslandPlacements({
     const side=i<12?-1:1
     const idx=i%12
     solar.push({
-      x:phX+side*(27.5+(idx%2)*2.1),
+      x:phX+side*(36.2+(idx%2)*2.1),
       y:1.25,
-      z:phZ-18+Math.floor(idx/2)*6.2,
+      z:phZ-22+Math.floor(idx/2)*7.2,
       yaw:side<0?Math.PI*.5:-Math.PI*.5,
       scale:1.0
     })
@@ -142,10 +142,10 @@ export function generateCityIslandPlacements({
     const side=Math.floor(i/perSide)
     const t=((i%perSide)/(perSide-1))*2-1
     let x=phX,z=phZ
-    if(side===0){x=phX+t*30.6;z=phZ-30.6}
-    else if(side===1){x=phX+t*30.6;z=phZ+30.6}
-    else if(side===2){x=phX-30.6;z=phZ+t*30.6}
-    else{x=phX+30.6;z=phZ+t*30.6}
+    if(side===0){x=phX+t*40.2;z=phZ-40.2}
+    else if(side===1){x=phX+t*40.2;z=phZ+40.2}
+    else if(side===2){x=phX-40.2;z=phZ+t*40.2}
+    else{x=phX+40.2;z=phZ+t*40.2}
     // Leave wide front entrance opening clear on south side
     if(side===1&&Math.abs(t)<0.42)continue
     stanchions.push({x,y:1.2,z})
@@ -154,9 +154,9 @@ export function generateCityIslandPlacements({
   // Ambient drifting atmospheric dust/arc motes around Stark Tower
   for(let i=0;i<moteCount;i++){
     motes.push({
-      x:(rand()-0.5)*110,
-      y:2+rand()*205,
-      z:(rand()-0.5)*110,
+      x:(rand()-0.5)*136,
+      y:2+rand()*295,
+      z:(rand()-0.5)*136,
       speed:0.3+rand()*0.9,
       phase:rand()*Math.PI*2,
       scale:0.09+rand()*0.18,

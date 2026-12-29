@@ -103,19 +103,46 @@ export function createSkillWheel({sound,onTrigger,onSelect,getSkills,getCooldown
     return list
   }
 
+  const SKILL_ICON_IDS={
+    unibeam:'i-core',rv_unibeam:'i-core',displacer:'i-core',
+    salvo:'i-rockets',rv_missiles:'i-rockets',rockets:'i-rockets',
+    fire:'i-fire',sweep:'i-sweep',
+    shield:'i-field',rv_shield:'i-field',nanoShield:'i-field',
+    tether:'i-tether',
+    shock:'i-shock',hb_clap:'i-shock',hb_slam:'i-shock',hb_breaker:'i-shock',hammer:'i-shock',
+    signature:'i-wing',hb_eject:'i-wing',
+    fracture:'i-fracture',
+    rotary:'i-gun',turret:'i-gun',crab:'i-gun',
+    blades:'i-blades',rv_blade:'i-blades',
+    drones:'i-swarm',hb_lift:'i-swarm',rv_lift:'i-swarm',
+    camo:'i-badge',
+    hb_ram:'i-flight',hb_repair:'i-stats',rv_overdrive:'i-pulse',rv_ult:'i-core',
+    forge:'i-stats',pt_event:'i-badge',pt_boss:'i-fracture',pt_ultron:'i-fracture',pt_turbine:'i-wing'
+  }
+
+  function svgAnnularWedge(cx,cy,r0,r1,a0,a1,fill,stroke,strokeWidth=1.2){
+    const x0=cx+Math.cos(a0)*r0,y0=cy+Math.sin(a0)*r0
+    const x1=cx+Math.cos(a0)*r1,y1=cy+Math.sin(a0)*r1
+    const x2=cx+Math.cos(a1)*r1,y2=cy+Math.sin(a1)*r1
+    const x3=cx+Math.cos(a1)*r0,y3=cy+Math.sin(a1)*r0
+    const large=a1-a0>Math.PI?1:0
+    const d=`M${x0.toFixed(1)},${y0.toFixed(1)} L${x1.toFixed(1)},${y1.toFixed(1)} A${r1},${r1} 0 ${large} 1 ${x2.toFixed(1)},${y2.toFixed(1)} L${x3.toFixed(1)},${y3.toFixed(1)} A${r0},${r0} 0 ${large} 0 ${x0.toFixed(1)},${y0.toFixed(1)} Z`
+    return `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"/>`
+  }
+
   function ensureBadge(){
     if(badge||typeof document==='undefined')return
     badge=document.createElement('div')
     badge.id='equippedSkillChip'
     badge.hidden=true
-    badge.style.cssText="position:fixed;right:3.5%;bottom:4.5%;z-index:26;display:none;opacity:0;align-items:center;gap:10px;padding:9px 14px;border-radius:12px;background:linear-gradient(135deg,rgba(7,15,28,.86),rgba(10,20,36,.82));border:1px solid rgba(92,236,255,.36);backdrop-filter:blur(8px);color:#eef8ff;font-family:Type,'JetBrains Mono',monospace;pointer-events:none;box-shadow:0 8px 28px rgba(0,0,0,.45);transition:transform .14s ease,border-color .14s ease,opacity .16s ease;"
+    badge.style.cssText="position:fixed;right:3.5%;bottom:4.5%;z-index:26;display:none;opacity:0;align-items:center;gap:10px;padding:9px 14px;border:1px solid rgba(110,238,255,.46);color:#eaf8ff;font-family:Type,'JetBrains Mono',monospace;pointer-events:none;transition:transform .14s ease,border-color .14s ease,opacity .16s ease;"
     badge.innerHTML=`
       <span data-dot style="width:10px;height:10px;border-radius:50%;background:#5cecff;box-shadow:0 0 10px #5cecff;flex:none;"></span>
       <span style="display:flex;flex-direction:column;line-height:1.12;min-width:124px;">
-        <strong data-name style="font-size:13px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;">UNIBEAM</strong>
-        <small data-cd style="font-size:10px;color:#8cc8e8;letter-spacing:.1em;text-transform:uppercase;">READY</small>
+        <strong data-name style="font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 0 10px rgba(92,240,255,.4);">UNIBEAM</strong>
+        <small data-cd style="font-size:10px;color:#8ee4ff;letter-spacing:.1em;text-transform:uppercase;">READY</small>
       </span>
-      <kbd style="min-width:26px;height:26px;display:grid;place-items:center;border-radius:6px;background:rgba(92,236,255,.16);border:1px solid rgba(92,236,255,.55);color:#e5feff;font-size:12px;font-weight:900;">F</kbd>
+      <kbd style="min-width:26px;height:26px;display:grid;place-items:center;border-radius:6px;background:rgba(92,236,255,.2);border:1px solid rgba(130,242,255,.65);color:#e5feff;font-size:12px;font-weight:900;box-shadow:0 0 10px rgba(92,236,255,.3);">F</kbd>
     `
     document.body.appendChild(badge)
   }
@@ -125,7 +152,7 @@ export function createSkillWheel({sound,onTrigger,onSelect,getSkills,getCooldown
     el=document.createElement('div')
     el.id='skillWheelOverlay'
     el.hidden=true
-    el.style.cssText="position:fixed;inset:0;z-index:88;display:none;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(5,12,24,.5),rgba(2,6,14,.8));backdrop-filter:blur(5px);font-family:Type,'JetBrains Mono',monospace;user-select:none;"
+    el.style.cssText="position:fixed;inset:0;z-index:88;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 50%,rgba(8,38,76,.62),rgba(2,8,20,.86));backdrop-filter:blur(10px) saturate(145%);-webkit-backdrop-filter:blur(10px) saturate(145%);font-family:Type,'JetBrains Mono',monospace;user-select:none;"
     document.body.appendChild(el)
     el.addEventListener('pointerdown',e=>{
       if(e.button===1){e.preventDefault();close(true);return}
@@ -187,51 +214,90 @@ export function createSkillWheel({sound,onTrigger,onSelect,getSkills,getCooldown
     const list=currentList()
     const n=list.length
     if(!n)return
+    const twoRing=n>16
     const innerR=n>14?168:148
-    const outerR=n>14?262:212
+    const outerR=n>14?264:212
+    const maxR=twoRing?outerR:(n>12?198:172)
+    const size=maxR*2+142
+    const cx=size/2,cy=size/2
     const activeItem=list[hoveredIdx>=0?hoveredIdx:selectedIdx]||list[0]
     const activeCd=Math.max(0,Number(getCooldown?.(activeItem.id)||0))
+    const activeColor=activeItem.color||'#5cecff'
+    const activeIcon=SKILL_ICON_IDS[activeItem.id]||'i-core'
 
-    // Use two clean concentric rings if there are many skills so labels NEVER overlap!
-    const segs=list.map((it,i)=>{
-      const twoRing=n>16
+    // Concentric holographic SVG radial wedge sectors + calibration rings
+    const wedges=list.map((it,i)=>{
       const ringIdx=twoRing?(i%2):0
       const ringCount=twoRing?(ringIdx===0?Math.ceil(n/2):Math.floor(n/2)):n
       const posInRing=twoRing?Math.floor(i/2):i
-      const R=twoRing?(ringIdx===0?innerR:outerR):(n>12?196:168)
+      const rMid=twoRing?(ringIdx===0?innerR:outerR):maxR
+      const r0=twoRing?(ringIdx===0?86:innerR+36):84
+      const r1=rMid+34
+      const step=(Math.PI*2)/ringCount
+      const angleOffset=twoRing&&ringIdx===1?(Math.PI/ringCount):0
+      const centerAngle=-Math.PI/2+angleOffset+posInRing*step
+      const pad=Math.min(0.045,step*0.08)
+      const isSel=i===selectedIdx
+      const isHov=i===hoveredIdx
+      const col=it.color||'#5cecff'
+      const fill=isHov?`${col}42`:isSel?`${col}28`:'rgba(10,38,76,0.34)'
+      const stroke=isHov?'rgba(236,253,255,0.88)':isSel?`${col}cc`:'rgba(110,238,255,0.22)'
+      return svgAnnularWedge(cx,cy,r0,r1,centerAngle-step/2+pad,centerAngle+step/2-pad,fill,stroke,isHov?1.8:1.1)
+    }).join('')
+
+    // Segment interactive holographic glass medallions with vector icons
+    const segs=list.map((it,i)=>{
+      const ringIdx=twoRing?(i%2):0
+      const ringCount=twoRing?(ringIdx===0?Math.ceil(n/2):Math.floor(n/2)):n
+      const posInRing=twoRing?Math.floor(i/2):i
+      const R=twoRing?(ringIdx===0?innerR:outerR):maxR
       const angleOffset=twoRing&&ringIdx===1?(Math.PI/ringCount):0
       const a=-Math.PI/2+angleOffset+(posInRing/ringCount)*Math.PI*2
       const x=Math.cos(a)*R,y=Math.sin(a)*R
       const isSel=i===selectedIdx
       const isHov=i===hoveredIdx
       const cd=Math.max(0,Number(getCooldown?.(it.id)||0))
-      const border=isHov?'#fff':isSel?(it.color||'#5cecff'):'rgba(255,255,255,.16)'
-      const bg=isHov||isSel?`linear-gradient(135deg,${it.color||'#5cecff'}3a,rgba(10,18,32,.95))`:'rgba(9,16,29,.9)'
+      const col=it.color||'#5cecff'
+      const iconId=SKILL_ICON_IDS[it.id]||'i-core'
+      const border=isHov?'#eefcff':isSel?col:'rgba(120,236,255,.38)'
+      const bg=isHov
+        ?`linear-gradient(138deg,${col}58,rgba(14,58,108,.92))`
+        :isSel
+          ?`linear-gradient(138deg,${col}3a,rgba(8,36,72,.88))`
+          :'linear-gradient(145deg,rgba(14,52,96,.72),rgba(4,18,38,.82))'
       return `
         <button data-skill-idx="${i}" type="button" style="
-          position:absolute;left:50%;top:50%;width:${twoRing?98:112}px;padding:6px 6px;
+          position:absolute;left:50%;top:50%;width:${twoRing?104:118}px;padding:6px 7px;
           transform:translate(calc(-50% + ${x.toFixed(1)}px),calc(-50% + ${y.toFixed(1)}px)) scale(${isHov?1.12:isSel?1.05:1});
           border-radius:10px;border:1.5px solid ${border};background:${bg};
-          color:#f0f8ff;cursor:pointer;text-align:center;
-          box-shadow:${isSel||isHov?`0 0 22px ${it.color||'#5cecff'}55`:'0 6px 18px rgba(0,0,0,.45)'};
-          transition:transform .1s ease,border-color .1s ease;">
-          <div style="font-size:9px;font-weight:900;letter-spacing:.12em;color:${it.color||'#5cecff'};">${it.short}</div>
-          <div style="font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.label}</div>
+          color:#f0faff;cursor:pointer;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px;
+          box-shadow:inset 0 1px 0 rgba(232,254,255,${isHov?.75:.42}),${isSel||isHov?`0 0 24px ${col}66`:'0 6px 18px rgba(0,8,24,.48)'};
+          transition:transform .11s ease,border-color .11s ease,box-shadow .11s ease;">
+          <div style="display:flex;align-items:center;gap:4px;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="1.9" aria-hidden="true"><use href="#${iconId}"/></svg>
+            <span style="font-size:9px;font-weight:900;letter-spacing:.12em;color:${col};">${it.short}</span>
+          </div>
+          <div style="width:100%;font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.label}</div>
           ${cd>0.05?`<div style="font-size:9px;color:#ffbf5a;font-weight:800;">${cd.toFixed(1)}s</div>`:''}
         </button>
       `
     }).join('')
 
-    const maxR=n>16?outerR:n>12?196:168
     el.innerHTML=`
-      <div style="position:relative;width:${maxR*2+130}px;height:${maxR*2+130}px;max-width:98vw;max-height:94vh;">
-        <div style="position:absolute;left:50%;top:50%;width:${maxR*2}px;height:${maxR*2}px;transform:translate(-50%,-50%);border-radius:50%;border:1px solid rgba(92,236,255,.22);box-shadow:inset 0 0 60px rgba(92,236,255,.08);"></div>
-        <div style="position:absolute;left:50%;top:50%;width:148px;height:148px;transform:translate(-50%,-50%);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px;background:radial-gradient(circle,rgba(14,28,48,.96),rgba(6,12,22,.96));border:2px solid ${activeItem.color||'#5cecff'};box-shadow:0 0 36px ${activeItem.color||'#5cecff'}44;">
-          <div style="font-size:10px;letter-spacing:.18em;color:${activeItem.color||'#5cecff'};font-weight:900;">${activeItem.short}</div>
-          <div style="font-size:13.5px;font-weight:800;color:#fff;margin-top:2px;">${activeItem.label}</div>
-          <div style="font-size:10px;color:#9cc4dc;margin-top:3px;line-height:1.25;">${activeItem.desc||''}</div>
-          <div style="font-size:9px;letter-spacing:.12em;color:${activeCd>0.05?'#ffbf5a':'#5cecff'};margin-top:5px;font-weight:800;">${activeCd>0.05?activeCd.toFixed(1)+'S CD':'CLICK / F TO USE'}</div>
-          <div style="font-size:8px;letter-spacing:.14em;color:#7fb8d4;margin-top:4px;opacity:.85;">0.25× TACTICAL SLOW</div>
+      <div style="position:relative;width:${size}px;height:${size}px;max-width:98vw;max-height:94vh;">
+        <svg viewBox="0 0 ${size} ${size}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 0 18px rgba(56,220,255,.18));">
+          <circle cx="${cx}" cy="${cy}" r="${maxR+40}" fill="rgba(6,24,52,.36)" stroke="rgba(110,238,255,.28)" stroke-width="1.2"/>
+          <circle cx="${cx}" cy="${cy}" r="${maxR+34}" fill="none" stroke="rgba(110,238,255,.16)" stroke-width="1" stroke-dasharray="6 6"/>
+          ${wedges}
+          <circle cx="${cx}" cy="${cy}" r="82" fill="none" stroke="rgba(130,244,255,.35)" stroke-width="1.2"/>
+        </svg>
+        <div style="position:absolute;left:50%;top:50%;width:154px;height:154px;transform:translate(-50%,-50%);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px;background:repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 4px),radial-gradient(circle,rgba(18,64,116,.94),rgba(5,18,38,.96));border:2px solid ${activeColor};box-shadow:inset 0 1px 0 rgba(235,254,255,.65),0 0 40px ${activeColor}55;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${activeColor}" stroke-width="1.8" aria-hidden="true" style="filter:drop-shadow(0 0 6px ${activeColor});margin-bottom:2px;"><use href="#${activeIcon}"/></svg>
+          <div style="font-size:9.5px;letter-spacing:.18em;color:${activeColor};font-weight:900;">${activeItem.short}</div>
+          <div style="font-size:13px;font-weight:800;color:#fff;margin-top:1px;line-height:1.15;">${activeItem.label}</div>
+          <div style="font-size:9.5px;color:#a9dcf4;margin-top:3px;line-height:1.2;">${activeItem.desc||''}</div>
+          <div style="font-size:9px;letter-spacing:.12em;color:${activeCd>0.05?'#ffbf5a':'#78f2ff'};margin-top:4px;font-weight:800;">${activeCd>0.05?activeCd.toFixed(1)+'S CD':'CLICK / F TO USE'}</div>
+          <div style="font-size:7.5px;letter-spacing:.14em;color:#82c9e8;margin-top:2px;opacity:.85;">0.25× TACTICAL SLOW</div>
         </div>
         ${segs}
       </div>
