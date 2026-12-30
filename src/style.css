@@ -178,15 +178,15 @@ body.overview .picker{left:50%}
 .equip>div.hot svg{color:inherit}
 #reticle{position:absolute;inset:50% auto auto 50%;width:24px;height:24px;transform:translate(-50%,-50%);border:1.5px solid #ffffffd0;border-top-color:transparent;border-bottom-color:transparent;border-radius:50%;filter:drop-shadow(0 1px 2px #071125)}
 #reticle i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:4px;height:4px;background:white;border-radius:50%}
-#chargeHud{--charge-col:#5cecff;position:absolute;left:50%;top:50%;width:72px;height:72px;transform:translate(-50%,-50%);pointer-events:none;z-index:16;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 0 8px color-mix(in srgb,var(--charge-col) 65%,transparent))}
+#chargeHud{--charge-col:#5cecff;position:absolute;left:50%;top:50%;width:60px;height:60px;transform:translate(-50%,-50%);pointer-events:none;z-index:16;display:flex;align-items:center;justify-content:center;opacity:.88;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--charge-col) 45%,transparent))}
 #chargeHud[hidden]{display:none!important}
-#chargeHud svg{width:72px;height:72px;transform:rotate(-90deg)}
-#chargeHud .charge-track{fill:none;stroke:rgba(255,255,255,.22);stroke-width:3}
-#chargeHud .charge-fill{fill:none;stroke:var(--charge-col);stroke-width:3.6;stroke-linecap:round;transition:stroke .12s linear}
+#chargeHud svg{width:60px;height:60px;transform:rotate(-90deg)}
+#chargeHud .charge-track{fill:none;stroke:rgba(255,255,255,.14);stroke-width:2}
+#chargeHud .charge-fill{fill:none;stroke:var(--charge-col);stroke-width:2.4;stroke-linecap:round;transition:stroke .12s linear}
 #chargeHud[data-weapons="true"]{--charge-col:#ffaa38}
-#chargeHud[data-ready="true"] .charge-fill{stroke:#fff3d4;stroke-width:4.2}
+#chargeHud[data-ready="true"] .charge-fill{stroke:#fff3d4;stroke-width:2.9}
 #chargeHud[data-continuous="true"]{--charge-col:#ff9c3b}
-#chargeLabel{position:absolute;top:76px;left:50%;transform:translateX(-50%);white-space:nowrap;font:800 10px/1 'JetBrains Mono',Type,monospace;letter-spacing:.12em;color:var(--charge-col);text-shadow:0 1px 4px rgba(0,0,0,.92);padding:2px 6px;background:rgba(5,12,22,.68);border-radius:3px}
+#chargeLabel{position:absolute;top:64px;left:50%;transform:translateX(-50%);white-space:nowrap;font:800 9px/1 'JetBrains Mono',Type,monospace;letter-spacing:.12em;color:var(--charge-col);text-shadow:0 1px 4px rgba(0,0,0,.92);padding:2px 6px;background:rgba(5,12,22,.54);border-radius:3px}
 #chargeHud[data-ready="true"] #chargeLabel{color:#fff3d4}
 #status,#hints{position:absolute;left:50%;transform:translateX(-50%);text-align:center}
 #status{top:14%;font-size:14px;letter-spacing:1px}

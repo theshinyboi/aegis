@@ -10,7 +10,7 @@ const TAU = PI * 2
 const clamp = (x, a, b) => max(a, min(b, x))
 const sq = (x) => x * x
 
-function makeSeededRand(seed = 1337) {
+export function makeSeededRand(seed = 1337) {
   let s = seed >>> 0
   return () => {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0
@@ -90,7 +90,7 @@ function finalizeGeometry(pos, uvs, indices, shade) {
 }
 
 // Anatomical loft builder (start seam at -Z so u = 0.5 faces directly +Z front)
-function loft(n, rows, opts = {}) {
+export function loft(n, rows, opts = {}) {
   const {
     modify = null,
     uvMode = 'atlas',
@@ -271,7 +271,7 @@ function makeUvBox(w, h, d, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, qx = 0,
   return g
 }
 
-function makeUvEllipsoid(rx, ry, rz, segW = 10, segH = 8, x = 0, y = 0, z = 0, rotX = 0, rotY = 0, rotZ = 0, qx = 1, qy = 1, unitUv = false) {
+export function makeUvEllipsoid(rx, ry, rz, segW = 10, segH = 8, x = 0, y = 0, z = 0, rotX = 0, rotY = 0, rotZ = 0, qx = 1, qy = 1, unitUv = false) {
   const g = new T.SphereGeometry(1, segW, segH)
   g.scale(rx, ry, rz)
   const uv = g.attributes.uv
@@ -312,7 +312,7 @@ function makeRod(a, b, r0, r1 = r0, segs = 7, qx = 1, qy = 1, unitUv = false) {
   return g
 }
 
-function mergeSimple(geos) {
+export function mergeSimple(geos) {
   let vCount = 0
   let iCount = 0
   for (const g of geos) {
@@ -419,7 +419,7 @@ export function buildRealisticHeadGeometry({ segs = 24, faceYMin = -0.116, faceY
   return mergeSimple(parts)
 }
 
-function buildSeamlessHairCap(radiusScale = 1.0, segs = 16) {
+export function buildSeamlessHairCap(radiusScale = 1.0, segs = 16) {
   // Single continuous dome from nape (-0.050) over occiput and crown (+0.136)
   // with closed top and generous backward volume so ZERO crack ever shows from behind!
   return loft(segs, [
@@ -456,7 +456,7 @@ function smoothstepInline(a, b, x) {
   return t * t * (3 - 2 * t)
 }
 
-function buildTorsoOuterGeometry(isTony = false) {
+export function buildTorsoOuterGeometry(isTony = false) {
   const segs = isTony ? 22 : 16
   return loft(segs, TORSO_ROWS, {
     qx: 0,
@@ -478,7 +478,7 @@ function buildTorsoOuterGeometry(isTony = false) {
   })
 }
 
-function buildNeckGeometry(isTony = false) {
+export function buildNeckGeometry(isTony = false) {
   const segs = isTony ? 14 : 10
   return loft(segs, [
     [0.460, 0.066, 0.058, 0.004],
@@ -497,7 +497,7 @@ function buildNeckGeometry(isTony = false) {
   })
 }
 
-function buildLimbSleeveGeometry(isTony = false) {
+export function buildLimbSleeveGeometry(isTony = false) {
   const segs = isTony ? 14 : 10
   return loft(segs, [
     [-0.155, 0.044, 0.046, 0.000],
@@ -516,7 +516,7 @@ function buildLimbSleeveGeometry(isTony = false) {
   })
 }
 
-function buildThighGeometry(isTony = false) {
+export function buildThighGeometry(isTony = false) {
   const segs = isTony ? 14 : 10
   return loft(segs, [
     [-0.264, 0.054, 0.058, 0.000],
@@ -539,7 +539,7 @@ function buildThighGeometry(isTony = false) {
   })
 }
 
-function buildCalfGeometry(isTony = false) {
+export function buildCalfGeometry(isTony = false) {
   const segs = isTony ? 14 : 10
   return loft(segs, [
     [-0.232, 0.057, 0.065, 0.000],
@@ -558,7 +558,7 @@ function buildCalfGeometry(isTony = false) {
   })
 }
 
-function buildShoeGeometry(part = 'upper', isTony = false) {
+export function buildShoeGeometry(part = 'upper', isTony = false) {
   const segs = isTony ? 12 : 10
   if (part === 'sole') {
     return loft(segs, [

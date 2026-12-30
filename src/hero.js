@@ -1803,25 +1803,25 @@ export function createHero(scene) {
   const wristLaserGroup=new THREE.Group();
   wristLaserGroup.name='Wrist Laser Emitter';
   const wlBody=new THREE.Mesh(
-    new THREE.BoxGeometry(0.068,0.048,0.18),
+    new THREE.BoxGeometry(0.044,0.165,0.042),
     new THREE.MeshStandardMaterial({color:0x1b2029,metalness:0.86,roughness:0.24})
   );
-  wlBody.position.set(0.036,0.055,-0.025);
+  wlBody.position.set(0.056,-0.145,0.052);
   const wlCowl=new THREE.Mesh(
-    new THREE.CylinderGeometry(0.018,0.026,0.075,10).rotateX(PI/2),
+    new THREE.CylinderGeometry(0.015,0.023,0.068,10),
     new THREE.MeshStandardMaterial({color:0xc9a04c,metalness:0.9,roughness:0.2})
   );
-  wlCowl.position.set(0.036,0.055,-0.12);
+  wlCowl.position.set(0.056,-0.238,0.052);
   const wlLensMat=new THREE.MeshBasicMaterial({color:0xff2a4b,toneMapped:false});
-  const wlLens=new THREE.Mesh(new THREE.SphereGeometry(0.017,10,8),wlLensMat);
-  wlLens.position.set(0.036,0.055,-0.155);
+  const wlLens=new THREE.Mesh(new THREE.SphereGeometry(0.015,10,8),wlLensMat);
+  wlLens.position.set(0.056,-0.272,0.052);
   const wlRail=new THREE.Mesh(
-    new THREE.BoxGeometry(0.014,0.014,0.15),
+    new THREE.BoxGeometry(0.012,0.135,0.012),
     wlLensMat
   );
-  wlRail.position.set(0.036,0.082,-0.035);
+  wlRail.position.set(0.078,-0.148,0.062);
   const wristLaserMuzzle=new THREE.Object3D();
-  wristLaserMuzzle.position.set(0.036,0.055,-0.165);
+  wristLaserMuzzle.position.set(0.056,-0.282,0.052);
   wristLaserGroup.add(wlBody,wlCowl,wlLens,wlRail,wristLaserMuzzle);
   wristLaserGroup.visible=false;
   const rightArmJoint=limbs[1]?.elbow||limbs[0]?.elbow;

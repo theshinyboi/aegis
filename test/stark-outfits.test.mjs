@@ -29,10 +29,12 @@ test('TONY_OUTFITS catalog covers Avengers 1 and Iron Man 3 outfits with unique 
   assert(ids.has('avengers_sabbath'))
   assert(ids.has('avengers_blazer'))
   assert(ids.has('im3_malibu'))
+  assert(ids.has('im3_mechanic'))
   assert(ids.has('im3_tennessee'))
   assert(ids.has('im3_mansion'))
   assert.equal(resolveTonyOutfit('avengers_sabbath').arcShape,'triangle')
   assert.equal(resolveTonyOutfit('im3_malibu').arcShape,'circle')
+  assert.equal(resolveTonyOutfit('im3_mechanic').isMechanicModel,true)
 })
 
 test('resolveTonyOutfit, cycleTonyOutfit and storage helpers wrap and fall back safely',()=>{
@@ -64,10 +66,14 @@ test('createTonyNpc switches 3D accessories and Arc Reactor shapes per outfit',(
   const mk42=tony.group.getObjectByName('Tony · Mk42 Forearm Implants')
   const diy=tony.group.getObjectByName('Tony · IM3 DIY Repulsor Gauntlet')
   const aviators=tony.group.getObjectByName('Tony · Tinted Aviators')
+  const mechModel=tony.group.getObjectByName('Tony · IM3 Mechanic Model')
+  const mechArc=tony.group.getObjectByName('Tony · Mechanic Arc Reactor')
+  const humanRig=tony.group.getObjectByName('Tony · Sculpted Human Rig')
 
   assert.equal(circleArc.visible,true)
   assert.equal(triArc.visible,false)
   assert.equal(sabbath.visible,false)
+  assert.equal(mechModel.visible,false)
 
   tony.setOutfit('avengers_sabbath')
   assert.equal(tony.outfit.id,'avengers_sabbath')
@@ -91,7 +97,15 @@ test('createTonyNpc switches 3D accessories and Arc Reactor shapes per outfit',(
   assert.equal(mk42.visible,true)
   assert.equal(aviators.visible,false)
 
+  tony.setOutfit('im3_mechanic')
+  assert.equal(tony.outfit.id,'im3_mechanic')
+  assert.equal(mechModel.visible,true,'IM3 Mechanic should display its dedicated sculpted model')
+  assert.equal(mechArc.visible,true,'IM3 Mechanic should display its segmented glowing Arc Reactor')
+  assert.equal(humanRig.visible,false,'IM3 Mechanic should hide the base Tony human rig')
+
   tony.setOutfit('im3_tennessee')
+  assert.equal(mechModel.visible,false)
+  assert.equal(humanRig.visible,true)
   assert.equal(parka.visible,true)
   assert.equal(henley.visible,false)
 

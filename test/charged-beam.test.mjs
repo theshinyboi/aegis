@@ -11,37 +11,45 @@ import {
   stepChargedBeam
 } from '../src/charged-beam.js'
 
-test('quick RMB + LMB tap under hold threshold does not charge or suppress repulsor', () => {
+test('quick RMB + LMB tap under hold threshold suppresses while held and fires single tap repulsor on release', () => {
   const s = createChargedBeamState()
   const r1 = stepChargedBeam(s, { dt: 0.10, aiming: true, lmb: true, powerMode: 'balanced', power: 1 })
   assert.equal(r1.charging, false)
-  assert.equal(r1.suppressAutoRepulsor, false)
+  assert.equal(r1.suppressAutoRepulsor, true)
   assert.equal(r1.ready, false)
   assert.equal(r1.fireChargedShot, false)
+  assert.equal(r1.fireTapRepulsor, false)
 
   const r2 = stepChargedBeam(s, { dt: 0.05, aiming: true, lmb: false, powerMode: 'balanced', power: 1 })
+  assert.equal(r2.fireTapRepulsor, true)
   assert.equal(r2.fireChargedShot, false)
   assert.equal(s.holdTime, 0)
 })
 
-test('holding RMB + LMB charges to 100% at exactly 4.0s and suppresses auto-repulsor past threshold', () => {
+test('holding RMB + LMB charges to 100% at exactly 4.0s and suppresses auto-repulsor immediately from frame 1', () => {
   const s = createChargedBeamState()
-  const start = stepChargedBeam(s, { dt: CHARGED_BEAM_HOLD_THRESHOLD + 0.01, aiming: true, lmb: true, powerMode: 'balanced', power: 1 })
+  const firstFrame = stepChargedBeam(s, { dt: 0.016, aiming: true, lmb: true, powerMode: 'balanced', power: 1 })
+  assert.equal(firstFrame.suppressAutoRepulsor, true)
+  assert.equal(firstFrame.charging, false)
+  assert.equal(firstFrame.fireTapRepulsor, false)
+
+  const start = stepChargedBeam(s, { dt: CHARGED_BEAM_HOLD_THRESHOLD, aiming: true, lmb: true, powerMode: 'balanced', power: 1 })
   assert.equal(start.charging, true)
   assert.equal(start.justStartedCharge, true)
   assert.equal(start.suppressAutoRepulsor, true)
   assert.equal(start.ready, false)
 
-  const mid = stepChargedBeam(s, { dt: 1.77, aiming: true, lmb: true, powerMode: 'balanced', power: 1 })
+  const mid = stepChargedBeam(s, { dt: 1.824, aiming: true, lmb: true, powerMode: 'balanced', power: 1 })
   assert.equal(mid.charging, true)
   assert.equal(mid.justStartedCharge, false)
   assert.ok(Math.abs(mid.progress - 0.5) < 0.02)
 
-  // Release early at 3.5s -> cancels without firing
+  // Release early at 3.5s -> cancels without firing either charged shot or tap repulsor
   stepChargedBeam(s, { dt: 1.5, aiming: true, lmb: true, powerMode: 'balanced', power: 1 })
   assert.equal(s.ready, false)
   const earlyRelease = stepChargedBeam(s, { dt: 0.016, aiming: true, lmb: false, powerMode: 'balanced', power: 1 })
   assert.equal(earlyRelease.fireChargedShot, false)
+  assert.equal(earlyRelease.fireTapRepulsor, false)
   assert.equal(s.holdTime, 0)
 })
 
@@ -59,6 +67,7 @@ test('releasing LMB at 4.0s fires heavy Charged Beam Shot in balanced, thrusters
 
     const fireStep = stepChargedBeam(s, { dt: 0.016, aiming: true, lmb: false, powerMode: mode, power: 1 })
     assert.equal(fireStep.fireChargedShot, true)
+    assert.equal(fireStep.fireTapRepulsor, false)
     assert.ok(Math.abs(fireStep.powerDrain - CHARGED_BEAM_SHOT_POWER_COST) < 1e-6)
     assert.equal(s.burstActive, true)
     assert.equal(s.ready, false)
@@ -85,10 +94,11 @@ test('Arc Power weapons mode auto-ignites continuous right-arm beam at 4.0s and 
   assert.equal(sustain.continuousActive, true)
   assert.equal(sustain.justIgnitedContinuous, false)
 
-  // Releasing LMB stops continuous beam without firing single burst
+  // Releasing LMB stops continuous beam without firing single burst or tap repulsor
   const release = stepChargedBeam(s, { dt: 0.016, aiming: true, lmb: false, powerMode: 'weapons', power: 0.7 })
   assert.equal(release.continuousActive, false)
   assert.equal(release.fireChargedShot, false)
+  assert.equal(release.fireTapRepulsor, false)
 
   // Mode switch away from weapons ends continuous beam immediately
   resetChargedBeamState(s)
@@ -113,6 +123,7 @@ test('releasing RMB cancels charge safely without misfiring', () => {
 
   const dropAim = stepChargedBeam(s, { dt: 0.016, aiming: false, lmb: true, powerMode: 'balanced', power: 1 })
   assert.equal(dropAim.fireChargedShot, false)
+  assert.equal(dropAim.fireTapRepulsor, false)
   assert.equal(s.ready, false)
   assert.equal(s.holdTime, 0)
 })

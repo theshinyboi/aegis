@@ -5,7 +5,7 @@
 // a continuous Uni-Beam-style cutting beam from the right arm repulsor ONLY while
 // RMB + LMB stays held.
 
-export const CHARGED_BEAM_HOLD_THRESHOLD = 0.22
+export const CHARGED_BEAM_HOLD_THRESHOLD = 0.16
 export const CHARGED_BEAM_CHARGE_DURATION = 4.0
 export const CHARGED_BEAM_SHOT_POWER_COST = 0.16
 export const CHARGED_BEAM_WEAPONS_DRAIN_PER_SEC = 0.15
@@ -49,11 +49,13 @@ export function stepChargedBeam(
   const safePower = Number.isFinite(power) ? Math.max(0, power) : 0
   const isWeapons = String(powerMode || '').toLowerCase() === 'weapons'
 
+  const prevHoldTime = state.holdTime
   const prevCharging = Boolean(state.charging)
   const prevReady = Boolean(state.ready)
   const prevContinuous = Boolean(state.continuousActive)
 
   let fireChargedShot = false
+  let fireTapRepulsor = false
   let powerDrain = 0
 
   if (state.burstActive) {
@@ -98,11 +100,15 @@ export function stepChargedBeam(
       }
     }
   } else {
-    if (!lmb && aiming && canFire && state.ready && !state.continuousActive) {
-      fireChargedShot = true
-      powerDrain = Math.min(safePower, CHARGED_BEAM_SHOT_POWER_COST)
-      state.burstActive = true
-      state.burstAge = 0
+    if (!lmb && aiming && canFire && !state.continuousActive) {
+      if (state.ready) {
+        fireChargedShot = true
+        powerDrain = Math.min(safePower, CHARGED_BEAM_SHOT_POWER_COST)
+        state.burstActive = true
+        state.burstAge = 0
+      } else if (prevHoldTime > 0 && prevHoldTime < CHARGED_BEAM_HOLD_THRESHOLD) {
+        fireTapRepulsor = true
+      }
     }
     state.holdTime = 0
     state.progress = 0
@@ -111,11 +117,7 @@ export function stepChargedBeam(
     state.continuousActive = false
   }
 
-  const suppressAutoRepulsor = Boolean(
-    aiming &&
-      lmb &&
-      (state.holdTime >= CHARGED_BEAM_HOLD_THRESHOLD || state.ready || state.continuousActive)
-  )
+  const suppressAutoRepulsor = Boolean(aiming && lmb)
 
   return {
     state,
@@ -128,6 +130,7 @@ export function stepChargedBeam(
     justReady: !prevReady && state.ready && !state.continuousActive,
     justIgnitedContinuous: !prevContinuous && state.continuousActive,
     fireChargedShot,
+    fireTapRepulsor,
     powerDrain
   }
 }

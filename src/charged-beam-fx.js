@@ -48,14 +48,14 @@ export function createChargedBeamFx(scene, hero) {
 
   const chargeRing = new T.Group()
   chargeRing.name = 'Right Arm Charge Rings'
-  const outerRing = new T.Mesh(new T.TorusGeometry(0.28, 0.022, 8, 28), ringMat)
-  const innerRing = new T.Mesh(new T.TorusGeometry(0.145, 0.015, 8, 22), innerRingMat)
-  const chargeOrb = new T.Mesh(new T.SphereGeometry(0.095, 16, 12), orbMat)
+  const outerRing = new T.Mesh(new T.TorusGeometry(0.18, 0.0075, 8, 28), ringMat)
+  const innerRing = new T.Mesh(new T.TorusGeometry(0.095, 0.0055, 8, 22), innerRingMat)
+  const chargeOrb = new T.Mesh(new T.SphereGeometry(0.055, 16, 12), orbMat)
   chargeRing.add(outerRing, innerRing, chargeOrb)
   chargeRing.visible = false
   group.add(chargeRing)
 
-  const light = new T.PointLight(0x7ceeff, 0, 14)
+  const light = new T.PointLight(0x7ceeff, 0, 8)
   group.add(light)
 
   const tintColor = new T.Color()
@@ -123,26 +123,26 @@ export function createChargedBeamFx(scene, hero) {
     chargeRing.position.copy(at)
     if (camera?.position) chargeRing.lookAt(camera.position)
 
-    const outerScale = ready ? 0.72 + 0.14 * Math.sin(time * 34) : 1.45 - 0.72 * p
+    const outerScale = ready ? 0.58 + 0.06 * Math.sin(time * 28) : 1.12 - 0.52 * p
     outerRing.scale.setScalar(outerScale)
-    innerRing.scale.setScalar(0.65 + 0.55 * p + (ready ? 0.1 * Math.cos(time * 40) : 0))
+    innerRing.scale.setScalar(0.55 + 0.42 * p + (ready ? 0.05 * Math.cos(time * 34) : 0))
     innerRing.rotation.z += dt * (4 + 18 * p)
     outerRing.rotation.z -= dt * (2 + 7 * p)
-    chargeOrb.scale.setScalar(0.32 + 0.92 * p + (ready ? 0.22 * pulse : 0))
+    chargeOrb.scale.setScalar(0.24 + 0.60 * p + (ready ? 0.12 * pulse : 0))
 
     ringMat.color.copy(tint)
-    ringMat.opacity = clamp(0.28 + 0.68 * p + (ready ? 0.12 : 0), 0, 0.98)
+    ringMat.opacity = clamp(0.10 + 0.30 * p + (ready ? 0.08 : 0), 0, 0.48)
     innerRingMat.color.copy(hotColor).lerp(tint, 0.35)
-    innerRingMat.opacity = clamp(0.22 + 0.74 * p, 0, 0.96)
+    innerRingMat.opacity = clamp(0.08 + 0.34 * p, 0, 0.46)
     orbMat.color.copy(hotColor).lerp(tint, 0.28)
-    orbMat.opacity = clamp(0.35 + 0.65 * p, 0, 1)
+    orbMat.opacity = clamp(0.14 + 0.36 * p, 0, 0.54)
 
     if (dir) {
-      flux.show(at, dir, tint.getHex(), 0.25 + 0.95 * p, time, -1, 0, detail)
+      flux.show(at, dir, tint.getHex(), 0.08 + 0.32 * p, time, -1, 0, detail)
     }
     light.color.copy(tint)
     light.position.copy(at)
-    light.intensity = 1.6 + 6.8 * p * p + (ready ? 3.5 * pulse : 0)
+    light.intensity = 0.45 + 2.0 * p * p + (ready ? 1.0 * pulse : 0)
   }
 
   function updateBurst({

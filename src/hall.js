@@ -3,6 +3,7 @@ import {assemblyDuration} from './assembly.js'
 import {isNanotechSuitUp,NANOTECH_DURATION} from './nanotech-suitup.js'
 import {TONY_OUTFITS,resolveTonyOutfit,cycleTonyOutfit,loadTonyOutfitId,saveTonyOutfitId} from './stark-outfits.js'
 import {createTonyNewOutfitModel} from './tony-new-outfit-model.js'
+import {createTonyMechanicModel} from './tony-mechanic-model.js'
 import {createTonyHumanRig} from './human-models.js'
 
 const {sin,cos,min,max,sqrt,PI}=Math
@@ -414,17 +415,21 @@ export function createTonyNpc(parent,initialOutfitId){
     shoes:0x17181f,accent:0x111620,bag:0x1c222e,look:1.2
   }
   const glbOutfit=createTonyNewOutfitModel(group)
+  const mechanicOutfit=createTonyMechanicModel(group)
   let currentOutfit=TONY_OUTFITS[0]
   let lastPoseArgs={}
 
   function syncGlbVisibility(){
     const glbLive=!!(currentOutfit?.isGlbOutfit&&glbOutfit.isActiveAndReady())
-    humanRig.root.visible=!glbLive
-    arcAnchor.visible=!glbLive
-    headAnchor.visible=!glbLive
-    for(const a of upperAnchors)a.visible=!glbLive
-    for(const a of wristAnchors)a.visible=!glbLive
+    const mechLive=!glbLive&&!!currentOutfit?.isMechanicModel
+    const showHuman=!glbLive&&!mechLive
+    humanRig.root.visible=showHuman
+    arcAnchor.visible=showHuman
+    headAnchor.visible=showHuman
+    for(const a of upperAnchors)a.visible=showHuman
+    for(const a of wristAnchors)a.visible=showHuman
     glbOutfit.root.visible=glbLive
+    mechanicOutfit.root.visible=mechLive
     return glbLive
   }
 
@@ -511,6 +516,10 @@ export function createTonyNpc(parent,initialOutfitId){
     lastPoseArgs={phase,weight,run,time,bodyYaw,lookYaw,lookPitch,turnRate,callArm}
     if(syncGlbVisibility()){
       glbOutfit.pose(lastPoseArgs)
+      return
+    }
+    if(currentOutfit?.isMechanicModel){
+      mechanicOutfit.pose(lastPoseArgs)
       return
     }
     const {width}=p
@@ -601,7 +610,7 @@ export function createTonyNpc(parent,initialOutfitId){
   applyOutfit(initialOutfitId??loadTonyOutfitId())
   pose()
   return {
-    group,pose,setOutfit,glbOutfit,
+    group,pose,setOutfit,glbOutfit,mechanicOutfit,
     get outfit(){return currentOutfit},
     fitted:!!fitted
   }
