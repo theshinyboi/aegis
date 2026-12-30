@@ -1,0 +1,569 @@
+{
+  "packName": "AEGIS Character & GTA III NPC Pack",
+  "exportedAt": "2026-12-30T20:59:26.876Z",
+  "upAxis": "+Y",
+  "forwardAxis": "+Z",
+  "rotationOrder": "YXZ",
+  "bones": [
+    {
+      "id": "hip",
+      "parent": null,
+      "pos": [
+        0,
+        0.9,
+        0.01
+      ]
+    },
+    {
+      "id": "spine",
+      "parent": "hip",
+      "pos": [
+        0,
+        0.12,
+        0
+      ]
+    },
+    {
+      "id": "head",
+      "parent": "spine",
+      "pos": [
+        0,
+        0.44,
+        0
+      ]
+    },
+    {
+      "id": "armL",
+      "parent": "spine",
+      "pos": [
+        0.225,
+        0.365,
+        0
+      ]
+    },
+    {
+      "id": "elbowL",
+      "parent": "armL",
+      "pos": [
+        0.025,
+        -0.265,
+        0
+      ]
+    },
+    {
+      "id": "armR",
+      "parent": "spine",
+      "pos": [
+        -0.225,
+        0.365,
+        0
+      ]
+    },
+    {
+      "id": "elbowR",
+      "parent": "armR",
+      "pos": [
+        -0.025,
+        -0.265,
+        0
+      ]
+    },
+    {
+      "id": "thighL",
+      "parent": "hip",
+      "pos": [
+        0.1,
+        -0.04,
+        0
+      ]
+    },
+    {
+      "id": "kneeL",
+      "parent": "thighL",
+      "pos": [
+        0,
+        -0.4,
+        0
+      ]
+    },
+    {
+      "id": "ankleL",
+      "parent": "kneeL",
+      "pos": [
+        0,
+        -0.37,
+        0
+      ]
+    },
+    {
+      "id": "thighR",
+      "parent": "hip",
+      "pos": [
+        -0.1,
+        -0.04,
+        0
+      ]
+    },
+    {
+      "id": "kneeR",
+      "parent": "thighR",
+      "pos": [
+        0,
+        -0.4,
+        0
+      ]
+    },
+    {
+      "id": "ankleR",
+      "parent": "kneeR",
+      "pos": [
+        0,
+        -0.37,
+        0
+      ]
+    }
+  ],
+  "modelCount": 12,
+  "models": [
+    {
+      "id": "tony_claude",
+      "name": "Tony Stark (Claude Base)",
+      "role": "Player · Infinity War Stealth Track Suit",
+      "file": "glb/aegis_tony_claude.glb",
+      "bytes": 1513844,
+      "sha256": "5ac467670e1e7cce30e370d99dd072229ecf83f91b659caf71cbd0aac6c09faa",
+      "targetHeightMeters": 1.81,
+      "triangles": 2855,
+      "vertices": 2011,
+      "meshes": 4,
+      "hipRestPos": [
+        -0.00452,
+        0.96982,
+        -0.00034
+      ],
+      "animations": [
+        {
+          "name": "idle",
+          "durationSec": 3.2,
+          "tracks": 14
+        },
+        {
+          "name": "walk",
+          "durationSec": 1.02,
+          "tracks": 14
+        },
+        {
+          "name": "run",
+          "durationSec": 0.66,
+          "tracks": 14
+        },
+        {
+          "name": "jump",
+          "durationSec": 1.24,
+          "tracks": 14
+        },
+        {
+          "name": "fall",
+          "durationSec": 1.35,
+          "tracks": 14
+        },
+        {
+          "name": "wave",
+          "durationSec": 2,
+          "tracks": 14
+        },
+        {
+          "name": "check_wrist",
+          "durationSec": 2.6,
+          "tracks": 14
+        },
+        {
+          "name": "look_around",
+          "durationSec": 3.4,
+          "tracks": 14
+        }
+      ]
+    },
+    {
+      "id": "gta_navy_suit",
+      "name": "Navy Suit Pedestrian",
+      "role": "GTA III NPC · Suit & Fedora",
+      "file": "glb/aegis_gta_navy_suit.glb",
+      "bytes": 159632,
+      "sha256": "ee10588f95bb9cdf3898aadd6dc2385af2ed9ecbd7c9aba3af90f13fcfdabcc3",
+      "targetHeightMeters": 1.81,
+      "triangles": 840,
+      "vertices": 1399,
+      "meshes": 1,
+      "hipRestPos": [
+        0,
+        0.9,
+        0.01
+      ],
+      "animations": [
+        {
+          "name": "walk",
+          "durationSec": 1.02,
+          "tracks": 14
+        },
+        {
+          "name": "run",
+          "durationSec": 0.66,
+          "tracks": 14
+        }
+      ]
+    },
+    {
+      "id": "gta_olive_suit",
+      "name": "Olive Suit Pedestrian",
+      "role": "GTA III NPC · Olive Overcoat",
+      "file": "glb/aegis_gta_olive_suit.glb",
+      "bytes": 158688,
+      "sha256": "9c24d5ed7556274988f3289cf98c4eaec0d4ce33f89efdb7dc2c496242cf9b1b",
+      "targetHeightMeters": 1.8,
+      "triangles": 874,
+      "vertices": 1416,
+      "meshes": 1,
+      "hipRestPos": [
+        0,
+        0.9,
+        0.01
+      ],
+      "animations": [
+        {
+          "name": "walk",
+          "durationSec": 1.02,
+          "tracks": 14
+        },
+        {
+          "name": "run",
+          "durationSec": 0.66,
+          "tracks": 14
+        }
+      ]
+    },
+    {
+      "id": "gta_lc_red",
+      "name": "LC Street Guy",
+      "role": "GTA III NPC · Red Vest & Jeans",
+      "file": "glb/aegis_gta_lc_red.glb",
+      "bytes": 151808,
+      "sha256": "346982778de536704d95b46d6ccd3e5514820917e599595f459998c5f9150fdf",
+      "targetHeightMeters": 1.78,
+      "triangles": 804,
+      "vertices": 1095,
+      "meshes": 4,
+      "hipRestPos": [
+        0,
+        0.9,
+        0.01
+      ],
+      "animations": [
+        {
+          "name": "walk",
+          "durationSec": 1.02,
+          "tracks": 14
+        },
+        {
+          "name": "run",
+          "durationSec": 0.66,
+          "tracks": 14
+        }
+      ]
+    },
+    {
+      "id": "gta_brown_coat",
+      "name": "Brown Coat Woman",
+      "role": "GTA III NPC · Downtown Citizen",
+      "file": "glb/aegis_gta_brown_coat.glb",
+      "bytes": 162756,
+      "sha256": "7dd14914424d6c0fcbab599206b0429fde7d76737adb49fe927cde611c412cae",
+      "targetHeightMeters": 1.73,
+      "triangles": 860,
+      "vertices": 1316,
+      "meshes": 4,
+      "hipRestPos": [
+        0,
+        0.9,
+        0.01
+      ],
+      "animations": [
+        {
+          "name": "walk",
+          "durationSec": 1.02,
+          "tracks": 14
+        },
+        {
+          "name": "run",
+          "durationSec": 0.66,
+          "tracks": 14
+        }
+      ]
+    },
+    {
+      "id": "gta_dark_jacket",
+      "name": "Dark Jacket Guy",
+      "role": "GTA III NPC · Charcoal Street Jacket",
+      "file": "glb/aegis_gta_dark_jacket.glb",
+      "bytes": 170980,
+      "sha256": "3934e2f521b06cf54a7f06f73aeb9b76a3eef841063ad2a30b1bc7dc8fd9764b",
+      "targetHeightMeters": 1.82,
+      "triangles": 869,
+      "vertices": 1306,
+      "meshes": 4,
+      "hipRestPos": [
+        0,
+        0.9,
+        0.01
+      ],
+      "animations": [
+        {
+          "name": "walk",
+          "durationSec": 1.02,
+          "tracks": 14
+        },
+        {
+          "name": "run",
+          "durationSec": 0.66,
+          "tracks": 14
+        }
+      ]
+    },
+    {
+      "id": "gta_dark_blazer",
+      "name": "Businesswoman (Dark Suit)",
+      "role": "GTA III NPC · Tower Executive",
+      "file": "glb/aegis_gta_dark_blazer.glb",
+      "bytes": 152320,
+      "sha256": "9175b00a8841db14239dddb2d8f3c1b01efc07762813b14a85f8822c9db13fed",
+      "targetHeightMeters": 1.74,
+      "triangles": 920,
+      "vertices": 1282,
+      "meshes": 1,
+      "hipRestPos": [
+        0,
+        0.9,
+        0.01
+      ],
+      "animations": [
+        {
+          "name": "walk",
+          "durationSec": 1.02,
+          "tracks": 14
+        },
+        {
+          "name": "run",
+          "durationSec": 0.66,
+          "tracks": 14
+        }
+      ]
+    },
+    {
+      "id": "gta_lib_worker",
+      "name": "FBI Agent",
+      "role": "GTA III NPC · Suit & Khaki Pants",
+      "file": "glb/aegis_gta_lib_worker.glb",
+      "bytes": 160336,
+      "sha256": "228cb17a0f2aaed587201aceee13eff4ebe254a13b716f8eb769a0aba61f9dc7",
+      "targetHeightMeters": 1.82,
+      "triangles": 842,
+      "vertices": 1118,
+      "meshes": 4,
+      "hipRestPos": [
+        0,
+        0.9,
+        0.01
+      ],
+      "animations": [
+        {
+          "name": "walk",
+          "durationSec": 1.02,
+          "tracks": 14
+        },
+        {
+          "name": "run",
+          "durationSec": 0.66,
+          "tracks": 14
+        }
+      ]
+    },
+    {
+      "id": "gta_purple_coat",
+      "name": "Purple Coat Woman",
+      "role": "GTA III NPC · Midtown Pedestrian",
+      "file": "glb/aegis_gta_purple_coat.glb",
+      "bytes": 179544,
+      "sha256": "03e1c148da00dd33a0e952b23d4f84600902661eead2d86e3974c05da01c9eee",
+      "targetHeightMeters": 1.75,
+      "triangles": 995,
+      "vertices": 1698,
+      "meshes": 1,
+      "hipRestPos": [
+        0,
+        0.9,
+        0.01
+      ],
+      "animations": [
+        {
+          "name": "walk",
+          "durationSec": 1.02,
+          "tracks": 14
+        },
+        {
+          "name": "run",
+          "durationSec": 0.66,
+          "tracks": 14
+        }
+      ]
+    },
+    {
+      "id": "gta_charcoal_suit",
+      "name": "Charcoal Suit Guy",
+      "role": "GTA III NPC · Executive Bodyguard",
+      "file": "glb/aegis_gta_charcoal_suit.glb",
+      "bytes": 150392,
+      "sha256": "55a4aaef3ac326d77fb6c68e594189930765d8cf0ebe5a5d12255e99527fefa7",
+      "targetHeightMeters": 1.8,
+      "triangles": 830,
+      "vertices": 1137,
+      "meshes": 4,
+      "hipRestPos": [
+        0,
+        0.9,
+        0.01
+      ],
+      "animations": [
+        {
+          "name": "walk",
+          "durationSec": 1.02,
+          "tracks": 14
+        },
+        {
+          "name": "run",
+          "durationSec": 0.66,
+          "tracks": 14
+        }
+      ]
+    },
+    {
+      "id": "gta_tan_suit",
+      "name": "Tan Suit Woman",
+      "role": "GTA III NPC · City Commuter",
+      "file": "glb/aegis_gta_tan_suit.glb",
+      "bytes": 180000,
+      "sha256": "db53f9c904c59c3b18053a5ab4ddc9abd928b8c72c72499c9fe3762bb6b05ada",
+      "targetHeightMeters": 1.74,
+      "triangles": 1051,
+      "vertices": 1761,
+      "meshes": 1,
+      "hipRestPos": [
+        0,
+        0.9,
+        0.01
+      ],
+      "animations": [
+        {
+          "name": "walk",
+          "durationSec": 1.02,
+          "tracks": 14
+        },
+        {
+          "name": "run",
+          "durationSec": 0.66,
+          "tracks": 14
+        }
+      ]
+    },
+    {
+      "id": "gta_bomber_jacket",
+      "name": "Pinstripe Mobster",
+      "role": "GTA III NPC · High-Detail Pinstripe Suit",
+      "file": "glb/aegis_gta_bomber_jacket.glb",
+      "bytes": 325060,
+      "sha256": "299a1d24454a5393fb66cfa918460f1d8301a67cb10606f23fac61165d8489e0",
+      "targetHeightMeters": 1.83,
+      "triangles": 2628,
+      "vertices": 2892,
+      "meshes": 1,
+      "hipRestPos": [
+        0,
+        0.9,
+        0.01
+      ],
+      "animations": [
+        {
+          "name": "walk",
+          "durationSec": 1.02,
+          "tracks": 14
+        },
+        {
+          "name": "run",
+          "durationSec": 0.66,
+          "tracks": 14
+        }
+      ]
+    }
+  ],
+  "manifestFiles": {
+    "models/glb/aegis_tony_claude.glb": {
+      "sha256": "5ac467670e1e7cce30e370d99dd072229ecf83f91b659caf71cbd0aac6c09faa",
+      "bytes": 1513844,
+      "triangles": 2855
+    },
+    "models/glb/aegis_gta_navy_suit.glb": {
+      "sha256": "ee10588f95bb9cdf3898aadd6dc2385af2ed9ecbd7c9aba3af90f13fcfdabcc3",
+      "bytes": 159632,
+      "triangles": 840
+    },
+    "models/glb/aegis_gta_olive_suit.glb": {
+      "sha256": "9c24d5ed7556274988f3289cf98c4eaec0d4ce33f89efdb7dc2c496242cf9b1b",
+      "bytes": 158688,
+      "triangles": 874
+    },
+    "models/glb/aegis_gta_lc_red.glb": {
+      "sha256": "346982778de536704d95b46d6ccd3e5514820917e599595f459998c5f9150fdf",
+      "bytes": 151808,
+      "triangles": 804
+    },
+    "models/glb/aegis_gta_brown_coat.glb": {
+      "sha256": "7dd14914424d6c0fcbab599206b0429fde7d76737adb49fe927cde611c412cae",
+      "bytes": 162756,
+      "triangles": 860
+    },
+    "models/glb/aegis_gta_dark_jacket.glb": {
+      "sha256": "3934e2f521b06cf54a7f06f73aeb9b76a3eef841063ad2a30b1bc7dc8fd9764b",
+      "bytes": 170980,
+      "triangles": 869
+    },
+    "models/glb/aegis_gta_dark_blazer.glb": {
+      "sha256": "9175b00a8841db14239dddb2d8f3c1b01efc07762813b14a85f8822c9db13fed",
+      "bytes": 152320,
+      "triangles": 920
+    },
+    "models/glb/aegis_gta_lib_worker.glb": {
+      "sha256": "228cb17a0f2aaed587201aceee13eff4ebe254a13b716f8eb769a0aba61f9dc7",
+      "bytes": 160336,
+      "triangles": 842
+    },
+    "models/glb/aegis_gta_purple_coat.glb": {
+      "sha256": "03e1c148da00dd33a0e952b23d4f84600902661eead2d86e3974c05da01c9eee",
+      "bytes": 179544,
+      "triangles": 995
+    },
+    "models/glb/aegis_gta_charcoal_suit.glb": {
+      "sha256": "55a4aaef3ac326d77fb6c68e594189930765d8cf0ebe5a5d12255e99527fefa7",
+      "bytes": 150392,
+      "triangles": 830
+    },
+    "models/glb/aegis_gta_tan_suit.glb": {
+      "sha256": "db53f9c904c59c3b18053a5ab4ddc9abd928b8c72c72499c9fe3762bb6b05ada",
+      "bytes": 180000,
+      "triangles": 1051
+    },
+    "models/glb/aegis_gta_bomber_jacket.glb": {
+      "sha256": "299a1d24454a5393fb66cfa918460f1d8301a67cb10606f23fac61165d8489e0",
+      "bytes": 325060,
+      "triangles": 2628
+    }
+  }
+}
