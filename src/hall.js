@@ -1,38 +1,12 @@
 import * as T from 'three'
-import {streetKit} from './people21.js'
 import {assemblyDuration} from './assembly.js'
 import {isNanotechSuitUp,NANOTECH_DURATION} from './nanotech-suitup.js'
 import {TONY_OUTFITS,resolveTonyOutfit,cycleTonyOutfit,loadTonyOutfitId,saveTonyOutfitId} from './stark-outfits.js'
 import {createTonyNewOutfitModel} from './tony-new-outfit-model.js'
+import {createTonyHumanRig} from './human-models.js'
 
 const {sin,cos,min,max,sqrt,PI}=Math
 const TAU=2*PI,clamp=(x,a,b)=>max(a,min(b,x))
-
-// Lathed procedural fallback matching src/pedestrians.js classic() when
-// people21 GLB primitives are unavailable (e.g. lightweight Node unit tests).
-function form(n,rows,modify){
-  const pos=[],tint=[],index=[]
-  const last=n*(rows.length-1)
-  for(let j=0;j<rows.length;j++){
-    const [y,rx,rz,z=0]=rows[j]
-    for(let i=0;i<n;i++){
-      const a=i*TAU/n,x=cos(a),f=sin(a)
-      pos.push(rx*x,y+(modify?modify(j,x,f):0),z+rz*f)
-      const l=j===0?.59:j===1?.79:j===rows.length-1?.94:1
-      tint.push(l,l,l)
-      if(j){
-        const k=(j-1)*n+i,b=(j-1)*n+(i+1)%n
-        index.push(k,k+n,b,b,k+n,b+n)
-      }
-    }
-  }
-  for(let i=1;i<n-1;i++)index.push(0,i,i+1,last,last+i+1,last+i)
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  g.setAttribute('color',new T.Float32BufferAttribute(tint,3))
-  g.setIndex(index);g.computeVertexNormals()
-  return g
-}
 
 // Procedural vintage aviation-rock graphic decal for the Avengers (2012) tee.
 function makeSabbathTeeTexture(){
@@ -113,50 +87,9 @@ export function createTonyNpc(parent,initialOutfitId){
   group.name='Tony Stark NPC'
   parent.add(group)
 
-  const meshes=[]
-  const cloth=new T.MeshLambertMaterial({vertexColors:true}),matte=new T.MeshLambertMaterial()
-  function batch(name,geometry,capacity,material=cloth){
-    const count=max(4,capacity*2)
-    const m=new T.InstancedMesh(geometry,material,count)
-    m.name='Tony · '+name
-    m.count=0;m.frustumCulled=false
-    m.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(count*3),3)
-    m.instanceColor.setUsage(T.DynamicDrawUsage)
-    meshes.push(m);group.add(m)
-    return m
-  }
-  function classic(){
-    const jackets=batch('Coats',form(10,[
-      [-.079,.184,.129],[-.063,.193,.144],[.018,.187,.136],
-      [.19,.157,.116,.008],[.347,.184,.131,.014],[.438,.201,.117],
-      [.484,.162,.103],[.516,.08,.08]]),1)
-    const legs=batch('Trousers',form(7,[
-      [-.53,.21,.23],[-.46,.38,.42],[-.17,.42,.49],[.15,.49,.53],[.39,.46,.46],[.51,.22,.21]]),4)
-    const arms=batch('Sleeves',form(7,[
-      [-.61,.14,.17],[-.48,.39,.42],[.18,.48,.5],[.4,.51,.5],[.55,.42,.39],[.635,.19,.17]]),4)
-    const heads=batch('Faces',form(12,[
-      [-.12,.04,.055,.036],[-.096,.074,.081,.017],[-.04,.086,.093,.017],
-      [.008,.095,.105,.004],[.065,.09,.1],[.1,.07,.092],[.127,.04,.056]]),1)
-    const styles=batch('Hair',form(10,[
-      [-.037,.092,.107,.002],[.038,.106,.114],[.094,.088,.103],[.13,.061,.071],[.139,.027,.039]],
-      (j,x,f)=>j<2?max(0,f)*(.091-.019*j+.018*x)+min(0,f)*.037:0),1)
-    const shoe=batch('Shoes',form(8,[
-      [-.086,.053,.121,.046],[-.072,.063,.137,.047],[-.052,.064,.136,.047],
-      [-.021,.062,.133,.044],[.011,.052,.095,.003],[.034,.046,.069,-.011]]),2)
-    const detail=batch('Garment details',new T.BoxGeometry(),16,matte)
-    const soft=batch('Facial details',new T.SphereGeometry(.5,8,5),16,matte)
-    return {jackets,legs,arms,heads,styles,shoe,detail,soft}
-  }
-
-  const fitted=streetKit(batch)
-  const {jackets,legs,calves,arms,heads,styles,shoe,detail,soft}=fitted||classic()
-  const shadeMat=new T.ShaderMaterial({
-    transparent:true,depthWrite:false,
-    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
-    fragmentShader:'varying vec2 v;void main(){float a=1.-smoothstep(.0,.5,length(v-.5));gl_FragColor=vec4(.011,.013,.022,.52*a);}'
-  })
-  const contact=batch('Contact shadows',new T.PlaneGeometry().rotateX(-PI*.5),3,shadeMat)
+  const fitted=true
+  const humanRig=createTonyHumanRig(group)
+  humanRig.mainShadow.matrixAutoUpdate=false
 
   // Trunk-mounted Arc Reactor (both Circular and Avengers 1 Triangular New Element)
   const arcAnchor=new T.Group()
@@ -168,31 +101,31 @@ export function createTonyNpc(parent,initialOutfitId){
 
   const circleArc=new T.Group()
   circleArc.name='Tony · Circle Arc Reactor'
-  const bezel=new T.Mesh(new T.CylinderGeometry(.044,.048,.018,18),arcMetalMat)
-  bezel.rotation.x=PI*.5;bezel.position.set(0,.338,.133)
-  const core=new T.Mesh(new T.CylinderGeometry(.033,.033,.022,18),arcCoreMat)
-  core.rotation.x=PI*.5;core.position.set(0,.338,.135)
-  const coreRing=new T.Mesh(new T.TorusGeometry(.021,.0045,6,18),arcRingMat)
-  coreRing.position.set(0,.338,.147)
+  const bezel=new T.Mesh(new T.CylinderGeometry(.042,.046,.018,20),arcMetalMat)
+  bezel.rotation.x=PI*.5;bezel.position.set(0,.338,.150)
+  const core=new T.Mesh(new T.CylinderGeometry(.032,.032,.020,20),arcCoreMat)
+  core.rotation.x=PI*.5;core.position.set(0,.338,.152)
+  const coreRing=new T.Mesh(new T.TorusGeometry(.020,.0042,6,20),arcRingMat)
+  coreRing.position.set(0,.338,.163)
   circleArc.add(bezel,core,coreRing)
 
   const triangleArc=new T.Group()
   triangleArc.name='Tony · Triangle Arc Reactor'
   const triBezel=new T.Mesh(
-    new T.ExtrudeGeometry(makeTriangleShape(.052),{depth:.014,bevelEnabled:true,bevelSegments:2,bevelSize:.004,bevelThickness:.004}),
+    new T.ExtrudeGeometry(makeTriangleShape(.050),{depth:.014,bevelEnabled:true,bevelSegments:2,bevelSize:.004,bevelThickness:.004}),
     arcMetalMat
   )
-  triBezel.position.set(0,.342,.130)
+  triBezel.position.set(0,.342,.146)
   const triCore=new T.Mesh(
-    new T.ExtrudeGeometry(makeTriangleShape(.038),{depth:.016,bevelEnabled:false}),
+    new T.ExtrudeGeometry(makeTriangleShape(.036),{depth:.016,bevelEnabled:false}),
     arcCoreMat
   )
-  triCore.position.set(0,.342,.133)
+  triCore.position.set(0,.342,.149)
   const triInner=new T.Mesh(
-    new T.ExtrudeGeometry(makeTriangleShape(.021),{depth:.018,bevelEnabled:false}),
+    new T.ExtrudeGeometry(makeTriangleShape(.019),{depth:.018,bevelEnabled:false}),
     arcRingMat
   )
-  triInner.position.set(0,.342,.134)
+  triInner.position.set(0,.342,.150)
   triangleArc.add(triBezel,triCore,triInner)
   triangleArc.visible=false
   arcAnchor.add(circleArc,triangleArc)
@@ -223,37 +156,37 @@ export function createTonyNpc(parent,initialOutfitId){
     polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
   })
   const chestDecal=new T.Mesh(
-    new T.CylinderGeometry(.138,.132,.23,16,1,true,-PI*.33,PI*.66),
+    new T.PlaneGeometry(.21,.22),
     sabbathMat
   )
-  chestDecal.position.set(0,.285,.006)
+  chestDecal.position.set(0,.285,.146)
   const backDecal=new T.Mesh(
     new T.BoxGeometry(.155,.11,.008),
     new T.MeshStandardMaterial({color:0x36343a,roughness:.9,metalness:.02})
   )
-  backDecal.position.set(0,.335,-.126)
+  backDecal.position.set(0,.335,-.128)
   const backStripe=new T.Mesh(new T.BoxGeometry(.115,.018,.01),new T.MeshStandardMaterial({color:0xd89c3a,roughness:.85}))
-  backStripe.position.set(0,.365,-.128)
+  backStripe.position.set(0,.365,-.130)
   sabbathGroup.add(chestDecal,backDecal,backStripe)
   arcAnchor.add(sabbathGroup)
 
   // 2. Avengers 1 · Stark Tower Open Blazer (sculpted lapels, inner dark tee, pocket square)
   const openBlazerGroup=new T.Group()
   openBlazerGroup.name='Tony · Outfit openBlazer'
-  const innerV=new T.Mesh(new T.CylinderGeometry(.112,.092,.25,12,1,true,-PI*.24,PI*.48),innerTeeMat)
-  innerV.position.set(0,.335,.032)
+  const innerV=new T.Mesh(new T.PlaneGeometry(.12,.25),innerTeeMat)
+  innerV.position.set(0,.345,.137)
   const leftLapel=new T.Mesh(makeLapelGeometry(1),blazerClothMat)
-  leftLapel.position.set(0,0,.134)
+  leftLapel.position.set(0,0,.144)
   const rightLapel=new T.Mesh(makeLapelGeometry(-1),blazerClothMat)
-  rightLapel.position.set(0,0,.134)
+  rightLapel.position.set(0,0,.144)
   const pocketSquare=new T.Mesh(new T.BoxGeometry(.044,.014,.012),pocketSqMat)
-  pocketSquare.position.set(.096,.342,.135)
+  pocketSquare.position.set(.096,.342,.146)
   pocketSquare.rotation.z=.09
   const blazerCollarBack=new T.Mesh(new T.TorusGeometry(.092,.015,6,14,PI*1.15),blazerClothMat)
   blazerCollarBack.rotation.x=PI*.5;blazerCollarBack.rotation.z=PI*.92
   blazerCollarBack.position.set(0,.478,-.008)
   const buttonTop=new T.Mesh(new T.CylinderGeometry(.009,.009,.008,8),darkMetalMat)
-  buttonTop.rotation.x=PI*.5;buttonTop.position.set(.018,.155,.124)
+  buttonTop.rotation.x=PI*.5;buttonTop.position.set(.018,.155,.134)
   openBlazerGroup.add(innerV,leftLapel,rightLapel,pocketSquare,blazerCollarBack,buttonTop)
   arcAnchor.add(openBlazerGroup)
 
@@ -261,24 +194,24 @@ export function createTonyNpc(parent,initialOutfitId){
   const henleyGroup=new T.Group()
   henleyGroup.name='Tony · Outfit henleyPlacket'
   const placket=new T.Mesh(new T.BoxGeometry(.034,.115,.012),henleyMat)
-  placket.position.set(0,.428,.116)
+  placket.position.set(0,.428,.126)
   placket.rotation.x=-.24
   henleyGroup.add(placket)
   for(let b=0;b<3;b++){
     const btn=new T.Mesh(new T.CylinderGeometry(.0055,.0055,.006,8),darkMetalMat)
     btn.rotation.x=PI*.5
-    btn.position.set(0,.456-b*.028,.116+b*.006)
+    btn.position.set(0,.456-b*.028,.126+b*.006)
     henleyGroup.add(btn)
   }
   arcAnchor.add(henleyGroup)
 
   const beltGroup=new T.Group()
   beltGroup.name='Tony · Outfit workshopBelt'
-  const beltBand=new T.Mesh(new T.CylinderGeometry(.172,.178,.044,16),leatherMat)
-  beltBand.scale.set(1.02,1,.74)
-  beltBand.position.set(0,.018,.002)
+  const beltBand=new T.Mesh(new T.CylinderGeometry(.175,.181,.044,18),leatherMat)
+  beltBand.scale.set(1.02,1,.76)
+  beltBand.position.set(0,.018,.003)
   const beltBuckle=new T.Mesh(new T.BoxGeometry(.054,.048,.018),brushedSilverMat)
-  beltBuckle.position.set(0,.018,.134)
+  beltBuckle.position.set(0,.018,.138)
   beltGroup.add(beltBand,beltBuckle)
   arcAnchor.add(beltGroup)
 
@@ -293,15 +226,15 @@ export function createTonyNpc(parent,initialOutfitId){
   backHood.rotation.x=-.95
   backHood.position.set(0,.44,-.115)
   const stormFlap=new T.Mesh(new T.BoxGeometry(.038,.44,.014),parkaFabricMat)
-  stormFlap.position.set(0,.22,.135)
+  stormFlap.position.set(0,.22,.142)
   parkaGroup.add(furCollar,backHood,stormFlap)
   for(const s of [-1,1]){
     const chestPocket=new T.Mesh(new T.BoxGeometry(.074,.078,.018),parkaFabricMat)
-    chestPocket.position.set(s*.098,.305,.124)
+    chestPocket.position.set(s*.098,.305,.134)
     const flap=new T.Mesh(new T.BoxGeometry(.078,.018,.022),darkMetalMat)
-    flap.position.set(s*.098,.338,.128)
+    flap.position.set(s*.098,.338,.138)
     const lowerPocket=new T.Mesh(new T.BoxGeometry(.082,.092,.024),parkaFabricMat)
-    lowerPocket.position.set(s*.104,.072,.122)
+    lowerPocket.position.set(s*.104,.072,.130)
     parkaGroup.add(chestPocket,flap,lowerPocket)
   }
   arcAnchor.add(parkaGroup)
@@ -310,16 +243,16 @@ export function createTonyNpc(parent,initialOutfitId){
   const tacticalGroup=new T.Group()
   tacticalGroup.name='Tony · Outfit tacticalRig'
   const strapFront=new T.Mesh(new T.BoxGeometry(.044,.52,.016),nylonMat)
-  strapFront.position.set(-.01,.255,.134)
+  strapFront.position.set(-.01,.255,.142)
   strapFront.rotation.z=-.52
   const strapBack=new T.Mesh(new T.BoxGeometry(.044,.52,.016),nylonMat)
-  strapBack.position.set(-.01,.255,-.126)
+  strapBack.position.set(-.01,.255,-.128)
   strapBack.rotation.z=.52
   const chestClasp=new T.Mesh(new T.BoxGeometry(.054,.044,.024),brushedSilverMat)
-  chestClasp.position.set(-.064,.355,.140)
+  chestClasp.position.set(-.064,.355,.148)
   chestClasp.rotation.z=-.52
-  const tacBelt=new T.Mesh(new T.CylinderGeometry(.175,.181,.048,16),nylonMat)
-  tacBelt.scale.set(1.03,1,.76)
+  const tacBelt=new T.Mesh(new T.CylinderGeometry(.178,.184,.048,18),nylonMat)
+  tacBelt.scale.set(1.03,1,.78)
   tacBelt.position.set(0,.02,.002)
   tacticalGroup.add(strapFront,strapBack,chestClasp,tacBelt)
   for(const [px,pz,glow] of [[.14,.08,true],[-.14,.08,false],[0,-.132,true]]){
@@ -412,16 +345,17 @@ export function createTonyNpc(parent,initialOutfitId){
     }
   }
 
-  // Head anchor: Tony's sculpted goatee + optional Avengers/IM3 tinted aviator lenses
+  // Head anchor: Tony's contoured 3D goatee + optional Avengers/IM3 tinted aviator lenses
   const headAnchor=new T.Group()
   headAnchor.matrixAutoUpdate=false
-  const beardMat=new T.MeshStandardMaterial({color:0x191310,roughness:.82})
-  const stache=new T.Mesh(new T.BoxGeometry(.054,.013,.018),beardMat)
-  stache.position.set(0,-.046,.103)
-  const chinBeard=new T.Mesh(new T.BoxGeometry(.042,.024,.022),beardMat)
-  chinBeard.position.set(0,-.083,.095)
-  const soulPatch=new T.Mesh(new T.BoxGeometry(.016,.022,.018),beardMat)
-  soulPatch.position.set(0,-.066,.101)
+  const beardMat=new T.MeshStandardMaterial({color:0x191310,roughness:.84,metalness:.02})
+  const stache=new T.Mesh(new T.SphereGeometry(.032,12,8).scale(1.18,.26,.46),beardMat)
+  stache.position.set(0,-.045,.103)
+  const chinBeard=new T.Mesh(new T.SphereGeometry(.028,12,8).scale(1.12,.42,.58),beardMat)
+  chinBeard.position.set(0,-.088,.089)
+  chinBeard.rotation.x=.22
+  const soulPatch=new T.Mesh(new T.SphereGeometry(.012,8,6).scale(.72,1.15,.55),beardMat)
+  soulPatch.position.set(0,-.068,.099)
 
   const aviatorGroup=new T.Group()
   aviatorGroup.name='Tony · Tinted Aviators'
@@ -445,27 +379,31 @@ export function createTonyNpc(parent,initialOutfitId){
   aviatorGroup.visible=false
 
   // Sculpted full rear-crown, occipital & nape hair cap so no bald patch ever shows behind Tony's head
-  const backHairMat=new T.MeshStandardMaterial({color:0x1a1412,roughness:.84,metalness:.04})
+  const backHairMat=new T.MeshStandardMaterial({color:0x1a1412,roughness:.74,metalness:.04})
   const backHairGroup=new T.Group()
   backHairGroup.name='Tony · Rear Hair Volume'
-  const crownCap=new T.Mesh(new T.SphereGeometry(.104,16,12),backHairMat)
-  crownCap.scale.set(1.01,.96,.92)
-  crownCap.position.set(0,.036,-.024)
-  const occiputCap=new T.Mesh(new T.SphereGeometry(.094,14,10),backHairMat)
-  occiputCap.scale.set(.97,.88,.84)
-  occiputCap.position.set(0,-.014,-.032)
-  const napeTaper=new T.Mesh(new T.CylinderGeometry(.072,.054,.062,12),backHairMat)
-  napeTaper.scale.set(1.06,1,.64)
-  napeTaper.position.set(0,-.052,-.046)
+  const crownCap=new T.Mesh(new T.SphereGeometry(.101,16,12),backHairMat)
+  crownCap.scale.set(.98,.94,.90)
+  crownCap.position.set(0,.038,-.024)
+  const occiputCap=new T.Mesh(new T.SphereGeometry(.092,14,10),backHairMat)
+  occiputCap.scale.set(.95,.86,.82)
+  occiputCap.position.set(0,-.012,-.032)
+  const napeTaper=new T.Mesh(new T.CylinderGeometry(.070,.052,.062,12),backHairMat)
+  napeTaper.scale.set(1.04,1,.62)
+  napeTaper.position.set(0,-.050,-.046)
   napeTaper.rotation.x=.22
   backHairGroup.add(crownCap,occiputCap,napeTaper)
   for(const s of [-1,1]){
-    const rearTemple=new T.Mesh(new T.SphereGeometry(.052,10,8),backHairMat)
-    rearTemple.scale.set(.62,1.16,1.02)
-    rearTemple.position.set(s*.076,.014,-.024)
+    const rearTemple=new T.Mesh(new T.SphereGeometry(.049,10,8),backHairMat)
+    rearTemple.scale.set(.60,1.12,1.00)
+    rearTemple.position.set(s*.074,.014,-.024)
     backHairGroup.add(rearTemple)
   }
 
+  stache.visible=false
+  chinBeard.visible=false
+  soulPatch.visible=false
+  backHairGroup.visible=false
   headAnchor.add(stache,chinBeard,soulPatch,aviatorGroup,backHairGroup)
   group.add(headAnchor)
 
@@ -475,14 +413,13 @@ export function createTonyNpc(parent,initialOutfitId){
     skin:0xd9a17f,handColor:null,hair:0x1a1412,pants:0x1d2330,
     shoes:0x17181f,accent:0x111620,bag:0x1c222e,look:1.2
   }
-  const wardrobeProxy={...p}
   const glbOutfit=createTonyNewOutfitModel(group)
   let currentOutfit=TONY_OUTFITS[0]
   let lastPoseArgs={}
 
   function syncGlbVisibility(){
     const glbLive=!!(currentOutfit?.isGlbOutfit&&glbOutfit.isActiveAndReady())
-    for(const m of meshes)m.visible=!glbLive
+    humanRig.root.visible=!glbLive
     arcAnchor.visible=!glbLive
     headAnchor.visible=!glbLive
     for(const a of upperAnchors)a.visible=!glbLive
@@ -533,6 +470,10 @@ export function createTonyNpc(parent,initialOutfitId){
     triangleArc.scale.setScalar(arcScale)
     arcCoreMat.color.setHex(o.arcColor??0x84f3ff)
 
+    // Sync dedicated sculpted human rig PBR materials & hair color
+    humanRig.applyOutfit(o)
+    beardMat.color.setHex(p.hair)
+
     // Tinted aviator overlay
     aviatorGroup.visible=!!o.glassesTint
     if(o.glassesTint){
@@ -552,30 +493,18 @@ export function createTonyNpc(parent,initialOutfitId){
   }
 
   const root=new T.Matrix4(),trunk=new T.Matrix4(),head=new T.Matrix4(),ankle=new T.Matrix4()
-  const swatches=new Map(),local=new T.Matrix4()
+  const local=new T.Matrix4()
   const v=new T.Vector3(),sc=new T.Vector3(),orient=new T.Quaternion(),eu=new T.Euler()
   const dirs=[-1,1]
 
-  function joint(m,parentMat,x,y,z,rx=0,ry=0,rz=0){
+  function joint(m,parentMat,x,y,z,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1){
     orient.setFromEuler(eu.set(rx,ry,rz,'YXZ'))
-    local.compose(v.set(x,y,z),orient,sc.set(1,1,1))
+    local.compose(v.set(x,y,z),orient,sc.set(sx,sy,sz))
     m.multiplyMatrices(parentMat,local)
   }
-  function draw(inst,parentMat,tint,x,y,z,w=1,h=1,d=1,rx=0,ry=0,rz=0){
-    const i=inst.count++,arr=inst.instanceMatrix.array,k=i*16
-    const m=parentMat.elements
-    const r=rx||ry||rz?local.makeRotationFromEuler(eu.set(rx,ry,rz,'YXZ')).elements:null
-    for(let j=0;j<3;j++){
-      const a=m[j],b=m[j+4],c=m[j+8]
-      arr[k+j]=w*(r?a*r[0]+b*r[1]+c*r[2]:a)
-      arr[k+j+4]=h*(r?a*r[4]+b*r[5]+c*r[6]:b)
-      arr[k+j+8]=d*(r?a*r[8]+b*r[9]+c*r[10]:c)
-      arr[k+j+12]=a*x+b*y+c*z+m[j+12]
-    }
-    arr[k+3]=arr[k+7]=arr[k+11]=0;arr[k+15]=1
-    let c=swatches.get(tint)
-    if(!c){c=new T.Color(tint);swatches.set(tint,c)}
-    inst.setColorAt(i,c)
+  function setObjTransform(obj,parentMat,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0){
+    joint(obj.matrix,parentMat,x,y,z,rx,ry,rz,sx,sy,sz)
+    obj.matrixWorldNeedsUpdate=true
   }
 
   function pose({phase=0,weight=0,run=0,time=0,bodyYaw=PI,lookYaw=0,lookPitch=0,turnRate=0,callArm=0}={}){
@@ -584,16 +513,14 @@ export function createTonyNpc(parent,initialOutfitId){
       glbOutfit.pose(lastPoseArgs)
       return
     }
-    for(const m of meshes)m.count=0
-    const {coat,upperArm,forearm,skin,handColor,hair,pants,width}=p
-    const handTint=handColor??skin
+    const {width}=p
     const stride=1.38+1.15*run
     const stepAngle=TAU*phase
     const wave=sin(stepAngle+.18)*weight
     const strike=cos((phase-.125)*TAU*2)
     const idle=1-weight
     const breath=idle*sin(2.3*time)
-    const hip=.916-.048*run+.026*strike*weight+.018*idle+.007*breath
+    const hip=.916-.048*run+.026*strike*weight+.056*idle+.007*breath
     const bend=.04+.19*run*weight+.024*strike*weight-.028*idle+.012*breath
     const sway=.016*sin(stepAngle)*weight+.012*idle*sin(time*.9)
     const headTurn=clamp(lookYaw,-.72,.72)-.14*wave
@@ -601,35 +528,12 @@ export function createTonyNpc(parent,initialOutfitId){
 
     orient.setFromEuler(eu.set(0,bodyYaw,0))
     root.compose(v.set(0,0,0),orient,sc.setScalar(p.scale))
-    draw(contact,root,0xffffff,0,.012,0,.78,1,1.12)
+    setObjTransform(humanRig.mainShadow,root,0,.012,0,1,1,1)
     joint(trunk,root,sway,hip,0,bend,.18*wave,-.032*wave-clamp(turnRate*.08,-.14,.14))
-
-    if(fitted)fitted.style(jackets,p,skin)
-    draw(jackets,trunk,coat,0,0,0,width,1,1)
+    setObjTransform(humanRig.torso,trunk,0,0,0,width,1,1)
 
     joint(head,trunk,0,.655,.029,nod,headTurn,.02*wave)
-    if(fitted){
-      fitted.style(heads,p,hair)
-      draw(heads,head,skin,0,0,0,.99,1)
-      fitted.style(styles,p,p.accent)
-      draw(styles,head,hair,0,0,0,.99,1)
-      wardrobeProxy.style=p.wardrobeStyle
-      wardrobeProxy.glasses=p.glasses
-      wardrobeProxy.look=p.look
-      fitted.style(detail,wardrobeProxy,p.accent,p.bag,pants)
-      draw(detail,trunk,coat,0,0,0,width,1,1)
-    }else{
-      draw(soft,trunk,skin,0,.526,.015,.142,.163,.136)
-      draw(heads,head,skin,0,0,0)
-      draw(styles,head,hair,0,0,0)
-      draw(soft,head,skin,0,-.028,.105,.035,.064,.048,.29)
-      if(p.wardrobeStyle===0)draw(detail,trunk,p.accent,0,.31,.126,.11,.24,.016)
-      if(p.glasses){
-        draw(detail,head,0x1d222c,0,.011,.115,.149,.01,.011)
-        for(const s of dirs)draw(soft,head,currentOutfit.glassesLens??0x1a2230,s*.041,.006,.104,.082,.052,.027,0,s*.245)
-      }
-      for(const s of dirs)draw(soft,head,skin,s*.092,-.008,0,.044,.063,.039)
-    }
+    setObjTransform(humanRig.head,head,0,0,0,.99,1,1)
 
     arcAnchor.matrix.copy(trunk)
     arcAnchor.matrixWorldNeedsUpdate=true
@@ -650,20 +554,14 @@ export function createTonyNpc(parent,initialOutfitId){
       const dist=max(.05,sqrt(dy*dy+footZ*footZ))
       const rise=sqrt(max(0,.448*.448-.25*dist*dist))/dist
       const kneeY=(hip+footY)*.5+footZ*rise,kneeZ=footZ*.5+dy*rise
-      if(fitted){
-        draw(legs,root,pants,lx,(hip+kneeY)*.5,kneeZ*.5,width,1,1,Math.atan2(-kneeZ,hip-kneeY))
-        draw(calves,root,pants,lx,(kneeY+footY)*.5,(kneeZ+footZ)*.5,width,1,1,Math.atan2(kneeZ-footZ,kneeY-footY))
-        joint(ankle,root,lx,footY,footZ,footAngle,.065*s)
-        fitted.style(shoe,p,0xffffff,0xdbd6cb)
-        draw(shoe,ankle,p.shoes,0,0,0)
-      }else{
-        draw(legs,root,pants,lx,(hip+kneeY)*.5,kneeZ*.5,.158*width,.475,.17,Math.atan2(-kneeZ,hip-kneeY))
-        draw(legs,root,pants,lx,(kneeY+footY)*.5,(kneeZ+footZ)*.5,.126*width,.495,.13,Math.atan2(kneeZ-footZ,kneeY-footY))
-        joint(ankle,root,lx,footY,footZ,footAngle,.065*s)
-        draw(shoe,ankle,p.shoes,0,0,0)
-        draw(soft,root,pants,lx,kneeY,kneeZ,.138*width,.124,.134)
-      }
-      draw(contact,root,0xffffff,lx,.014,footZ+.028,.28*(1-.65*lift*weight),1,.45*(1-.65*lift*weight))
+      const legSet=humanRig.legs[idx]
+      setObjTransform(legSet.thigh,root,lx,(hip+kneeY)*.5,kneeZ*.5,width,1,1,Math.atan2(-kneeZ,hip-kneeY),0,0)
+      setObjTransform(legSet.calf,root,lx,(kneeY+footY)*.5,(kneeZ+footZ)*.5,width,1,1,Math.atan2(kneeZ-footZ,kneeY-footY),0,0)
+      joint(ankle,root,lx,footY,footZ,footAngle,.065*s)
+      legSet.shoe.matrix.copy(ankle)
+      legSet.shoe.matrixWorldNeedsUpdate=true
+      legSet.footShadow.matrixAutoUpdate=false
+      setObjTransform(legSet.footShadow,root,lx,.014,footZ+.028,1-.65*lift*weight,1,1-.65*lift*weight)
 
       const cycle=cos(TAU*(step+.25-.5*stance))*weight
       const reachOut=s>0?callArm:0
@@ -681,29 +579,16 @@ export function createTonyNpc(parent,initialOutfitId){
       const wristY=elbowY-fore*cos(lower),wristZ=elbowZ-fore*sin(lower)
       const handX=wristX+.057*sin(cross),handY=wristY-.057*cos(cross)*cos(lower)
       const handZ=wristZ-.057*cos(cross)*sin(lower)
-      if(fitted){
-        draw(arms,trunk,upperArm,(shoulder+elbowX)*.5,(.414+elbowY)*.5,elbowZ*.5,1,1,1,angle,0,spread)
-        draw(arms,trunk,forearm,(elbowX+wristX)*.5,(elbowY+wristY)*.5,(elbowZ+wristZ)*.5,.82,.84,.83,lower,0,cross)
-        fitted.style(soft,p,pants)
-        draw(soft,trunk,handTint,handX,handY,handZ,1,1-.18*run*weight,1,lower+.071,0,cross)
-      }else{
-        draw(arms,trunk,upperArm,(shoulder+elbowX)*.5,(.414+elbowY)*.5,elbowZ*.5,.137,.324,.14,angle,0,spread)
-        draw(arms,trunk,forearm,(elbowX+wristX)*.5,(elbowY+wristY)*.5,(elbowZ+wristZ)*.5,.105,.268,.108,lower,0,cross)
-        draw(soft,trunk,handTint,handX,handY,handZ,.081,.14-.035*run*weight,.097,lower+.071,0,cross)
-      }
+
+      const armSet=humanRig.arms[idx]
+      setObjTransform(armSet.upperArm,trunk,(shoulder+elbowX)*.5,(.414+elbowY)*.5,elbowZ*.5,1,1,1,angle,0,spread)
+      setObjTransform(armSet.forearm,trunk,(elbowX+wristX)*.5,(elbowY+wristY)*.5,(elbowZ+wristZ)*.5,.82,.84,.83,lower,0,cross)
+      setObjTransform(armSet.hand,trunk,handX,handY,handZ,1,1-.18*run*weight,1,lower+.071,0,cross)
+
       joint(upperAnchors[idx].matrix,trunk,elbowX,elbowY,elbowZ,angle,0,spread)
       upperAnchors[idx].matrixWorldNeedsUpdate=true
       joint(wristAnchors[idx].matrix,trunk,wristX,wristY,wristZ,lower,0,cross)
       wristAnchors[idx].matrixWorldNeedsUpdate=true
-    }
-
-    for(const m of meshes){
-      if(!m.count)continue
-      for(const attr of [m.instanceMatrix,m.instanceColor,...(m.userData.dyes||[])]){
-        attr.clearUpdateRanges()
-        attr.addUpdateRange(0,m.count*attr.itemSize)
-        attr.needsUpdate=true
-      }
     }
   }
 

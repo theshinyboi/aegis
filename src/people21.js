@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {model19} from './assets19.js'
-import {accessories} from './people25.js'
+import {buildStreetHumanParts,getStreetTextures} from './human-models.js'
 
 // Materials in the local Blender file are keyed by a finish (linear RGB) and
 // a dye channel. A-D are per person, E is an illuminated insert, F is fixed.
@@ -10,14 +10,22 @@ const dyes='ABCDEF'
 function join(parts) {
   const count=parts.reduce((n,p)=>n+p.geometry.attributes.position.count,0)
   const g=new T.BufferGeometry(),verts=new Float32Array(count*3),norms=new Float32Array(count*3)
+  const uvs=new Float32Array(count*2)
   const tint=new Float32Array(count*3),selector=new Float32Array(count*2),indices=[]
   let v=0
   for(const {geometry:m,name,color,material} of parts){
     const n=m.attributes.position.count
     const slot=dyes.indexOf(material[0]),rule=+(name.split('__')[2]||0)
     verts.set(m.attributes.position.array,v*3);norms.set(m.attributes.normal.array,v*3)
+    if(m.attributes.uv)uvs.set(m.attributes.uv.array,v*2)
+    else{for(let i=0;i<n;i++){uvs[(v+i)*2]=.5;uvs[(v+i)*2+1]=.5}}
+    const vCol=m.attributes.color
     for(let i=0;i<n;i++){
-      color.toArray(tint,(v+i)*3)
+      if(vCol){
+        tint[(v+i)*3]=color.r*vCol.getX(i)
+        tint[(v+i)*3+1]=color.g*vCol.getY(i)
+        tint[(v+i)*3+2]=color.b*vCol.getZ(i)
+      }else color.toArray(tint,(v+i)*3)
       selector[(v+i)*2]=slot
       selector[(v+i)*2+1]=rule
     }
@@ -26,6 +34,7 @@ function join(parts) {
   }
   g.setAttribute('position',new T.BufferAttribute(verts,3))
   g.setAttribute('normal',new T.BufferAttribute(norms,3))
+  g.setAttribute('uv',new T.BufferAttribute(uvs,2))
   g.setAttribute('color',new T.BufferAttribute(tint,3))
   g.setAttribute('dyeRule',new T.BufferAttribute(selector,2))
   g.setIndex(indices)
@@ -35,9 +44,30 @@ function join(parts) {
 // All styles use the same articulated batches. Only hair/accessory meshes
 // have alternative layers. Strip inactive layers in the shared vertex shader
 // so the silhouette can change without measuring or uploading vertices.
-function fabric(){
-  const m=new T.MeshStandardMaterial({roughness:.79,metalness:.015,vertexColors:true})
-  m.name='Meridian | Street wardrobe'
+function fabric(kind='cloth'){
+  const tex=getStreetTextures()
+  const opts={roughness:.79,metalness:.025,vertexColors:true}
+  if(kind==='face'&&tex){
+    opts.map=tex.faceMap
+    opts.bumpMap=tex.faceBump
+    opts.bumpScale=.0026
+    opts.roughness=.58
+    opts.metalness=.02
+  }else if(kind==='hair'&&tex){
+    opts.map=tex.hairMap
+    opts.bumpMap=tex.hairBump
+    opts.bumpScale=.003
+    opts.roughness=.68
+    opts.metalness=.05
+  }else if(tex){
+    opts.map=tex.clothMap
+    opts.bumpMap=tex.clothBump
+    opts.bumpScale=.0028
+    opts.roughness=.78
+    opts.metalness=.04
+  }
+  const m=new T.MeshStandardMaterial(opts)
+  m.name='Meridian | Street '+kind
   m.onBeforeCompile=shader=>{
     shader.vertexShader=`
       attribute vec2 dyeRule;
@@ -66,17 +96,19 @@ function fabric(){
 }
 
 export function streetKit(batch){
-  const models=catalog()
-  if(!models.length)return null
-  const mat=fabric(),textures=new Map()
+  const glb=catalog()
+  if(!glb.length)return null
+  const models=buildStreetHumanParts()
+  const matCloth=fabric('cloth'),matFace=fabric('face'),matHair=fabric('hair')
+  const textures=new Map()
   function tint(hex){
     if(!textures.has(hex))textures.set(hex,new T.Color(hex))
     return textures.get(hex)
   }
-  function kit(name,key,n){
+  function kit(name,key,n,mat=matCloth){
     const p=models.filter(m=>m.name.split('__')[0]==='street'&&m.name.split('__')[1]===key)
     if(!p.length)throw Error('Missing people21 module '+key)
-    const g=join([...p,...accessories(key)]),o=batch(name,g,n,mat)
+    const g=join(p),o=batch(name,g,n,mat)
     g.name='Meridian · '+key
     o.receiveShadow=true
     const extra=[]
@@ -88,14 +120,14 @@ export function streetKit(batch){
     o.userData.dyes=extra
     return o
   }
-  const jackets=kit('Coats','coat',1)
-  const legs=kit('Trousers','thigh',2),calves=kit('Shins','calf',2)
-  const arms=kit('Sleeves','sleeve',4)
-  const heads=kit('Faces','face',1),styles=kit('Hair','hair',1)
-  const shoe=kit('Shoes','shoe',2)
-  const distant=kit('Street silhouettes','proxy',10)
-  const detail=kit('Garment details','wardrobe',1)
-  const soft=kit('Facial details and accessories','hand',2)
+  const jackets=kit('Coats','coat',1,matCloth)
+  const legs=kit('Trousers','thigh',2,matCloth),calves=kit('Shins','calf',2,matCloth)
+  const arms=kit('Sleeves','sleeve',4,matCloth)
+  const heads=kit('Faces','face',1,matFace),styles=kit('Hair','hair',1,matHair)
+  const shoe=kit('Shoes','shoe',2,matCloth)
+  const distant=kit('Street silhouettes','proxy',10,matCloth)
+  const detail=kit('Garment details','wardrobe',1,matCloth)
+  const soft=kit('Facial details and accessories','hand',2,matCloth)
   function style(batch,p,b=0xffffff,c=0xffffff,d=0xffffff) {
     const [B,C,D]=batch.userData.dyes,i=batch.count
     const x=tint(b),y=tint(c),z=tint(d)

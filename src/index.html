@@ -173,6 +173,13 @@
  </div>
  <div id="race"></div><div id="marker"></div>
  <div id="reticle"><i></i></div>
+ <div id="chargeHud" hidden aria-hidden="true">
+  <svg viewBox="0 0 64 64" aria-hidden="true">
+   <circle class="charge-track" cx="32" cy="32" r="24"/>
+   <circle id="chargeRingPath" class="charge-fill" cx="32" cy="32" r="24" stroke-dasharray="150.796" stroke-dashoffset="150.796"/>
+  </svg>
+  <span id="chargeLabel">CHARGE 0.0s</span>
+ </div>
  <div id="dmgArc" aria-hidden="true"></div>
  <div id="comboHud" hidden aria-live="polite"><strong>0 HIT · ×1</strong><small>0 PTS</small></div>
  <div id="bottom">
