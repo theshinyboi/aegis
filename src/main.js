@@ -7,6 +7,7 @@ import {gamepad32} from './gamepad32.js'
 import {makeOptions,readOptions,computeBenchmarkStats} from './settings32.js'
 import {createAdvancedCombatFlight} from './combat-advanced.js'
 import {createHeavyUnitsSystem} from './heavy-units.js'
+import {ensureCharacterPackLoaded} from './aegis-character-pack.js'
 import {createWorldLandmarks2} from './world-landmarks2.js'
 import {createDamageControlSystem} from './damage-control.js'
 import {createWorkshopNpcs} from './workshop-npcs.js'
@@ -135,6 +136,7 @@ async function launch(){
  land.ground=f1Ground
  scene.userData.ground=f1Ground
  sound.prepare()
+ ensureCharacterPackLoaded()
  // Start the audio graph on a real gesture while the button is still down.
  // Direct keyboard/gamepad actions retain the normal init path.
  by('menu').addEventListener('pointerdown',()=>sound.init(),{once:true,passive:true})

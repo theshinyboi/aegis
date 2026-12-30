@@ -2,6 +2,7 @@ import {steer,separate} from './walk28.js'
 import {streetKit} from './people21.js'
 import * as T from 'three'
 import {promenade,circuit,fairPoint} from './people25.js'
+import {isCharacterPackReady,createGtaNpcInstance,pickNpcArchetype,ensureCharacterPackLoaded} from './aegis-character-pack.js'
 
 // The clear strip is between the shop fronts (38 m from block centre)
 // and the tree trunks (40 m). Round the corners to maintain a continuous
@@ -618,8 +619,55 @@ function figures(scene) {
 function byRange(a,b){return a.distance-b.distance}
 export function createCrowd(scene,city) {
   const {blocks,total,residents,visitors}=population()
+  let nextGid=1
+  for(const b of blocks)for(const p of b.people)p.gid=nextGid++
   const actors=figures(scene),active=[]
   let time=0,visible=0,running=0,alerted=0
+
+  // Pooled GTA III SkinnedMesh pedestrians (all 11 archetypes, SkeletonUtils.clone)
+  // Drives baked walk (~1.42 m/s) & run (~4.8 m/s) clips with 0.20s crossfades while
+  // preserving each GLB's baked stature scale (1.73 m–1.83 m).
+  ensureCharacterPackLoaded()
+  const MAX_GTA_PEDS=28
+  const MAX_GTA_RANGE=82
+  const gtaGroup=new T.Group()
+  gtaGroup.name='GTA3 City Pedestrians'
+  scene.add(gtaGroup)
+  const gtaShadowGeo=new T.CircleGeometry(.38,14)
+  gtaShadowGeo.rotateX(-PI*.5)
+  const gtaShadowMat=new T.MeshBasicMaterial({color:0x04060c,transparent:true,opacity:.36,depthWrite:false})
+  const gtaAssigned=new Map()
+  const gtaFreeByType=new Map()
+  const gtaActiveSet=new Set()
+  const gtaCandidates=[]
+
+  function acquireGtaSlot(archId){
+    const bucket=gtaFreeByType.get(archId)
+    if(bucket&&bucket.length)return bucket.pop()
+    const npc=createGtaNpcInstance(archId)
+    if(!npc)return null
+    const wrapper=new T.Group()
+    wrapper.name=`Pedestrian · ${archId}`
+    wrapper.add(npc.root)
+    const shadow=new T.Mesh(gtaShadowGeo,gtaShadowMat)
+    shadow.position.y=.02
+    wrapper.add(shadow)
+    wrapper.visible=false
+    gtaGroup.add(wrapper)
+    return {archId,wrapper,npc}
+  }
+
+  function releaseAllGtaSlots(){
+    for(const slot of gtaAssigned.values()){
+      slot.wrapper.visible=false
+      let bucket=gtaFreeByType.get(slot.archId)
+      if(!bucket){bucket=[];gtaFreeByType.set(slot.archId,bucket)}
+      bucket.push(slot)
+    }
+    gtaAssigned.clear()
+    gtaActiveSet.clear()
+  }
+
   // Each zebra has a resident commuter. The full body rig is shared with
   // the sidewalk crowd, including waiting, stride and emergency sprint.
   const network=city.streets29,commuters=network?.walkers??[]
@@ -630,7 +678,7 @@ export function createCrowd(scene,city) {
       const x=b.x-52,z=b.z-52*Math.sign(b.z)
       if(abs(x)>728||abs(z)<196||z>716||z< -1028)continue
       for(const h of [true,false]){
-        const p={...b.people[+h],crosswalk:true,w:.64,d:.64,horizontal:h,b,x0:x,z0:z}
+        const p={...b.people[+h],gid:50000+commuters.length,crosswalk:true,w:.64,d:.64,horizontal:h,b,x0:x,z0:z}
         commuters.push(p)
       }
     }
@@ -723,6 +771,7 @@ export function createCrowd(scene,city) {
       for(const p of block.people)start(block,p)
     }
     actors.begin()
+    releaseAllGtaSlots()
   }
   // Populate a newly visible block at the right walking distance. Alarms
   // can also wake a block outside the camera radius, e.g. a distant laser hit.
@@ -873,10 +922,56 @@ export function createCrowd(scene,city) {
       if(!camera)visible=active.length
     }
     actors.budget(active)
-    for(const p of active)actors.skin(p,time,ground,p.distance)
+
+    // Render closest visible pedestrians using all 11 rigged GTA III GLB NPCs;
+    // distant crowd members fall back to instanced silhouettes seamlessly.
+    gtaActiveSet.clear()
+    if(isCharacterPackReady()){
+      gtaCandidates.length=0
+      for(const p of active){
+        if(p.distance<=MAX_GTA_RANGE)gtaCandidates.push(p)
+      }
+      if(gtaCandidates.length>MAX_GTA_PEDS){
+        gtaCandidates.sort(byRange)
+        gtaCandidates.length=MAX_GTA_PEDS
+      }
+      for(const p of gtaCandidates)gtaActiveSet.add(p)
+      for(const [ped,slot] of gtaAssigned.entries()){
+        if(!gtaActiveSet.has(ped)){
+          slot.wrapper.visible=false
+          let bucket=gtaFreeByType.get(slot.archId)
+          if(!bucket){bucket=[];gtaFreeByType.set(slot.archId,bucket)}
+          bucket.push(slot)
+          gtaAssigned.delete(ped)
+        }
+      }
+      for(const p of gtaCandidates){
+        let slot=gtaAssigned.get(p)
+        if(!slot){
+          const arch=pickNpcArchetype(p.gid??Math.round((p.look||0)*100),'city')
+          slot=acquireGtaSlot(arch.id)
+          if(!slot){gtaActiveSet.delete(p);continue}
+          gtaAssigned.set(p,slot)
+        }
+        const gy=ground(p.x,p.z)
+        slot.wrapper.visible=true
+        slot.wrapper.position.set(p.x,gy,p.z)
+        slot.wrapper.rotation.set(0,p.yaw,0)
+        const spd=p.speed||0
+        const isRun=p.run>.45||spd>2.8
+        slot.npc.setLocomotion(dt,spd,isRun)
+      }
+    }else if(gtaAssigned.size){
+      releaseAllGtaSlots()
+    }
+
+    for(const p of active){
+      if(gtaActiveSet.has(p))continue
+      actors.skin(p,time,ground,p.distance)
+    }
     actors.end()
   }
-  function stats(){return {visible,running,alerted,total:total+commuters.length,residents,visitors,crossing:commuters.filter(p=>p.crossing).length}}
+  function stats(){return {visible,running,alerted,gtaActive:gtaAssigned.size,total:total+commuters.length,residents,visitors,crossing:commuters.filter(p=>p.crossing).length}}
   reset()
   function nearby(point,radius){
     const rows=[]

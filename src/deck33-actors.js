@@ -2,6 +2,7 @@ import {polish} from './titanSurface.js'
 import * as T from 'three'
 import { model19 } from './assets19.js'
 import { patrolKit } from './people21.js'
+import { isCharacterPackReady, onCharacterPackReady, createGtaNpcInstance, pickNpcArchetype, ensureCharacterPackLoaded } from './aegis-character-pack.js'
 
 const { sin, cos, abs, max, min } = Math
 const geometry = new Map()
@@ -125,7 +126,23 @@ export function deckActor(type,id) {
   root.name='Meridian · '+type+' '+(id+1)
   root.add(body)
   const p=root.position
-  return {type,crew,robot,height,root,p,body,near,far,hips,chest,head,legs,arms,id,phase:id*1.72}
+  const actor={type,crew,robot,height,root,p,body,near,far,hips,chest,head,legs,arms,id,phase:id*1.72,gtaNpc:null}
+  if(!robot) {
+    ensureCharacterPackLoaded()
+    const mountGtaDeckActor=()=>{
+      if(actor.gtaNpc||!isCharacterPackReady())return
+      const arch=pickNpcArchetype(id,crew?'crew':'gang')
+      const npc=createGtaNpcInstance(arch.id)
+      if(!npc)return
+      npc.setStatureMultiplier(height)
+      actor.gtaNpc=npc
+      root.add(npc.root)
+      body.visible=false
+    }
+    mountGtaDeckActor()
+    onCharacterPackReady(mountGtaDeckActor)
+  }
+  return actor
 }
 
 export function pose(a,dt,time,panic,cheer) {
@@ -162,6 +179,17 @@ export function pose(a,dt,time,panic,cheer) {
     arm.rotation.set(s*step*.68-(crew?.04:.29)-a.crouch*.68-(lead?charge*.75+attack*1.45:0)-signal*2.95,
       -s*charge*.18,s*(.16+.2*a.crouch+.54*hit+signal*(.56+.21*sin(time*10))))
     elbow.rotation.x=-.25-a.gait*.58-(crew?0:.62)-a.crouch*1.32+(lead?attack*.78:0)-signal*.35
+  }
+  if(a.gtaNpc) {
+    const npc=a.gtaNpc
+    npc.root.rotation.x=-down*1.56
+    npc.root.position.y=down*.19
+    const useProcedural=down>.02||hit>.02||attack>.02||charge>.02||a.crouch>.12||greeting>.1
+    if(useProcedural) {
+      npc.syncFromProceduralRig(a,0.93)
+    } else {
+      npc.setLocomotion(dt,a.speed||0,(a.speed||0)>2.6)
+    }
   }
 }
 

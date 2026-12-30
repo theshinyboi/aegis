@@ -7,10 +7,10 @@ export const TONY_OUTFIT_STORAGE_KEY='aegis.tonyOutfit.v1'
 export const TONY_OUTFITS=[
   {
     id:'stark_executive',
-    name:'Stark Executive',
-    shortName:'Executive',
-    era:'Stark Tower',
-    summary:'Tailored navy suit, dark tie & aviators',
+    name:'Tony Stark · Stealth Track Suit',
+    shortName:'Stealth Suit',
+    era:'Infinity War',
+    summary:'Infinity War stealth track suit GLB with glowing Mark 50 Arc Reactor & 8 baked animations',
     hairStyle:0,
     wardrobeStyle:0,
     glasses:true,
@@ -32,7 +32,8 @@ export const TONY_OUTFITS=[
     arcScale:1,
     arcVisible:true,
     arcColor:0x84f3ff,
-    accessories:[]
+    accessories:[],
+    isTonyClaudeGlb:true
   },
   {
     id:'avengers_sabbath',
@@ -237,7 +238,8 @@ export const TONY_OUTFITS=[
     arcVisible:false,
     arcColor:0x84f3ff,
     accessories:[],
-    isGlbOutfit:true
+    isGlbOutfit:true,
+    isTonyClaudeGlb:true
   }
 ]
 

@@ -25,10 +25,11 @@ async function readOptional(url) {
   try { return await readFile(url) } catch { return null }
 }
 
-async function loadFile(relPath, immutable = false) {
-  const fileUrl = new URL('../dist/' + relPath, import.meta.url)
+async function loadFile(relPath, immutable = false, baseDir = '../dist/') {
+  const cacheKey = baseDir + relPath
+  const fileUrl = new URL(baseDir + relPath, import.meta.url)
   const info = await stat(fileUrl)
-  const cached = cache.get(relPath)
+  const cached = cache.get(cacheKey)
   if (cached && cached.mtimeMs === info.mtimeMs && cached.size === info.size) {
     return cached
   }
@@ -36,8 +37,8 @@ async function loadFile(relPath, immutable = false) {
   const ext = extname(relPath).toLowerCase()
   const contentType = MIME[ext] || 'application/octet-stream'
   const compressible = COMPRESSIBLE.has(ext) && raw.length >= 1024
-  let br = compressible ? await readOptional(new URL('../dist/' + relPath + '.br', import.meta.url)) : null
-  let gz = compressible ? await readOptional(new URL('../dist/' + relPath + '.gz', import.meta.url)) : null
+  let br = compressible ? await readOptional(new URL(baseDir + relPath + '.br', import.meta.url)) : null
+  let gz = compressible ? await readOptional(new URL(baseDir + relPath + '.gz', import.meta.url)) : null
   if (compressible && !br) {
     br = brotliCompressSync(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 } })
   }
@@ -46,7 +47,7 @@ async function loadFile(relPath, immutable = false) {
   }
   const etag = '"' + createHash('sha1').update(raw).digest('hex').slice(0, 16) + '"'
   const entry = { mtimeMs: info.mtimeMs, size: info.size, raw, br, gz, etag, contentType, immutable }
-  cache.set(relPath, entry)
+  cache.set(cacheKey, entry)
   return entry
 }
 
@@ -60,6 +61,11 @@ function resolveRoute(urlPath) {
     const clean = normalize(urlPath.slice(1)).replace(/^(\.\.[/\\])+/, '')
     if (!clean.startsWith('assets/') || clean.includes('..') || clean.endsWith('.br') || clean.endsWith('.gz')) return null
     return { rel: 'web/' + clean, immutable: true }
+  }
+  if (urlPath.startsWith('/models/glb/') && urlPath.endsWith('.glb')) {
+    const clean = normalize(urlPath.slice(1)).replace(/^(\.\.[/\\])+/, '')
+    if (!clean.startsWith('models/glb/') || clean.includes('..')) return null
+    return { rel: clean, immutable: false, baseDir: '../' }
   }
   return null
 }
@@ -76,7 +82,7 @@ const server = createServer(async (req, res) => {
   try {
     let entry
     try {
-      entry = await loadFile(route.rel, route.immutable)
+      entry = await loadFile(route.rel, route.immutable, route.baseDir)
     } catch {
       if (route.rel === 'web/index.html') {
         entry = await loadFile('AEGIS.html', false)

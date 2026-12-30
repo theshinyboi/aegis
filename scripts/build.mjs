@@ -27,7 +27,8 @@ const js = await build({
   define: {
     ...embed19(undefined, true),
     __RIVALS_ENDGAME_GLB__: JSON.stringify(optionalGlb('models/marvel_rivals_endgame_iron_man.glb')),
-    __TONY_NEW_GLB__: JSON.stringify(optionalGlb('models/tony_stark_anthony_edward_stark.glb')),
+    __TONY_NEW_GLB__: JSON.stringify(optionalGlb('models/glb/aegis_tony_claude.glb') || optionalGlb('models/tony_stark_anthony_edward_stark.glb')),
+    __CHAR_PACK_URL__: JSON.stringify(''),
     __IRON_MONGER_GLB__: JSON.stringify(optionalGlb('models/iron_man_mark_1.glb')),
     MOTOR_WORKER: JSON.stringify(motors.outputFiles[0].text),
     DEBUG: JSON.stringify(test)
@@ -129,6 +130,45 @@ if (!test) {
   const tonyNewGlbUrl = emitLazyAsset('models/tony_stark_anthony_edward_stark.glb', 'tony-new-outfit', 'glb')
   const ironMongerGlbUrl = emitLazyAsset('models/iron_man_mark_1.glb', 'iron-monger', 'glb')
 
+  // 2c. Single 4-byte-aligned Character & NPC GLB pack (Tony Stark + 11 GTA III NPCs)
+  const charEntries = [
+    ['tony_claude', 'models/glb/aegis_tony_claude.glb'],
+    ['gta_navy_suit', 'models/glb/aegis_gta_navy_suit.glb'],
+    ['gta_olive_suit', 'models/glb/aegis_gta_olive_suit.glb'],
+    ['gta_lc_red', 'models/glb/aegis_gta_lc_red.glb'],
+    ['gta_brown_coat', 'models/glb/aegis_gta_brown_coat.glb'],
+    ['gta_dark_jacket', 'models/glb/aegis_gta_dark_jacket.glb'],
+    ['gta_dark_blazer', 'models/glb/aegis_gta_dark_blazer.glb'],
+    ['gta_lib_worker', 'models/glb/aegis_gta_lib_worker.glb'],
+    ['gta_purple_coat', 'models/glb/aegis_gta_purple_coat.glb'],
+    ['gta_charcoal_suit', 'models/glb/aegis_gta_charcoal_suit.glb'],
+    ['gta_tan_suit', 'models/glb/aegis_gta_tan_suit.glb'],
+    ['gta_bomber_jacket', 'models/glb/aegis_gta_bomber_jacket.glb']
+  ]
+  const charChunks = []
+  const charManifest = []
+  for (const [id, filePath] of charEntries) {
+    if (!existsSync(filePath)) continue
+    const bytes = read(filePath)
+    const pad = (4 - (bytes.length % 4)) % 4
+    charManifest.push(pad ? [id, bytes.length, pad] : [id, bytes.length])
+    charChunks.push(bytes)
+    if (pad) charChunks.push(Buffer.alloc(pad))
+  }
+  let charPackUrl = ''
+  let charSz = { raw: 0, br: 0, gz: 0 }
+  if (charChunks.length) {
+    let charHeader = Buffer.from(JSON.stringify(charManifest), 'utf8')
+    const charHeaderPad = (4 - (charHeader.length % 4)) % 4
+    if (charHeaderPad) charHeader = Buffer.concat([charHeader, Buffer.alloc(charHeaderPad, 0x20)])
+    const charLen = Buffer.alloc(4)
+    charLen.writeUInt32LE(charHeader.length, 0)
+    const charPack = Buffer.concat([charLen, charHeader, ...charChunks])
+    const charPackFile = `characters.${hashOf(charPack)}.pack`
+    charSz = writeCompressed('dist/web/assets/' + charPackFile, charPack)
+    charPackUrl = '/assets/' + charPackFile
+  }
+
   // 3. Core app JS bundle (audio31 stays bundled to eliminate an extra HTTP request; fleet33 is lazy)
   const lazyFleetPlugin = {
     name: 'lazy-fleet33',
@@ -155,6 +195,7 @@ if (!test) {
       __ASSETS19__: JSON.stringify('/assets/' + mediaPackFile),
       __RIVALS_ENDGAME_GLB__: JSON.stringify(rivalsGlbUrl),
       __TONY_NEW_GLB__: JSON.stringify(tonyNewGlbUrl),
+      __CHAR_PACK_URL__: JSON.stringify(charPackUrl),
       __IRON_MONGER_GLB__: JSON.stringify(ironMongerGlbUrl),
       MOTOR_WORKER: JSON.stringify(motors.outputFiles[0].text),
       DEBUG: 'false'
@@ -165,7 +206,7 @@ if (!test) {
   const appSz = writeCompressed('dist/web/assets/' + appFile, appBuf)
 
   // 4. Sequential, CacheStorage-backed, 429-resilient inline bootstrapper
-  const keepList = ['/assets/' + mediaPackFile, '/assets/' + appFile, '/assets/' + fleetFile, rivalsGlbUrl, tonyNewGlbUrl, ironMongerGlbUrl].filter(Boolean)
+  const keepList = ['/assets/' + mediaPackFile, '/assets/' + appFile, '/assets/' + fleetFile, charPackUrl, rivalsGlbUrl, tonyNewGlbUrl, ironMongerGlbUrl].filter(Boolean)
   const bootstrap = `
 (async()=>{
   const btn=document.querySelector('#start span');
@@ -223,6 +264,17 @@ if (!test) {
     }
     return fleetPromise;
   };
+  let charPackPromise=null;
+  globalThis.__fetchCharPack__=()=>{
+    const u=${JSON.stringify(charPackUrl)};
+    if(!u)return Promise.resolve(null);
+    if(!charPackPromise){
+      charPackPromise=fetchCached(u,'characters')
+        .then(({buf})=>buf)
+        .catch(err=>{charPackPromise=null;throw err});
+    }
+    return charPackPromise;
+  };
   openCache().then(pruneCache);
   setStatus('Loading city & suits…');
   const m=await fetchCached(${JSON.stringify('/assets/' + mediaPackFile)},'models');
@@ -261,6 +313,7 @@ if (!test) {
     'html', Math.round(htmlSz.br / 1024) + 'KiB',
     '+ media', (mediaSz.br / 1048576).toFixed(2) + 'MB',
     '+ app', (appSz.br / 1048576).toFixed(2) + 'MB',
+    '+ chars', (charSz.br / 1048576).toFixed(2) + 'MB',
     '(lazy fleet:', (fleetSz.br / 1048576).toFixed(2) + 'MB)'
   )
 }

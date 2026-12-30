@@ -5,6 +5,7 @@ import {TONY_OUTFITS,resolveTonyOutfit,cycleTonyOutfit,loadTonyOutfitId,saveTony
 import {createTonyNewOutfitModel} from './tony-new-outfit-model.js'
 import {createTonyMechanicModel} from './tony-mechanic-model.js'
 import {createTonyHumanRig} from './human-models.js'
+import {createTonyClaudeModel} from './aegis-character-pack.js'
 
 const {sin,cos,min,max,sqrt,PI}=Math
 const TAU=2*PI,clamp=(x,a,b)=>max(a,min(b,x))
@@ -418,19 +419,22 @@ export function createTonyNpc(parent,initialOutfitId){
   const mechanicOutfit=createTonyMechanicModel(group)
   let currentOutfit=TONY_OUTFITS[0]
   let lastPoseArgs={}
+  const claudeOutfit=createTonyClaudeModel(group,{onReady:()=>syncGlbVisibility()})
 
   function syncGlbVisibility(){
-    const glbLive=!!(currentOutfit?.isGlbOutfit&&glbOutfit.isActiveAndReady())
-    const mechLive=!glbLive&&!!currentOutfit?.isMechanicModel
-    const showHuman=!glbLive&&!mechLive
+    const claudeLive=!!(currentOutfit?.isTonyClaudeGlb&&claudeOutfit.isActiveAndReady())
+    const glbLive=!claudeLive&&!!(currentOutfit?.isGlbOutfit&&glbOutfit.isActiveAndReady())
+    const mechLive=!claudeLive&&!glbLive&&!!currentOutfit?.isMechanicModel
+    const showHuman=!claudeLive&&!glbLive&&!mechLive
     humanRig.root.visible=showHuman
     arcAnchor.visible=showHuman
     headAnchor.visible=showHuman
     for(const a of upperAnchors)a.visible=showHuman
     for(const a of wristAnchors)a.visible=showHuman
+    claudeOutfit.root.visible=claudeLive
     glbOutfit.root.visible=glbLive
     mechanicOutfit.root.visible=mechLive
-    return glbLive
+    return claudeLive||glbLive
   }
 
   const accessoryMap={
@@ -492,7 +496,8 @@ export function createTonyNpc(parent,initialOutfitId){
       const on=activeSet.has(key)
       for(const item of list)item.visible=on
     }
-    glbOutfit.setActive(!!o.isGlbOutfit)
+    claudeOutfit.setActive(!!o.isTonyClaudeGlb)
+    glbOutfit.setActive(!!o.isGlbOutfit&&!o.isTonyClaudeGlb)
     syncGlbVisibility()
     return currentOutfit
   }
@@ -512,10 +517,14 @@ export function createTonyNpc(parent,initialOutfitId){
     obj.matrixWorldNeedsUpdate=true
   }
 
-  function pose({phase=0,weight=0,run=0,time=0,bodyYaw=PI,lookYaw=0,lookPitch=0,turnRate=0,callArm=0}={}){
-    lastPoseArgs={phase,weight,run,time,bodyYaw,lookYaw,lookPitch,turnRate,callArm}
+  function pose({phase=0,weight=0,run=0,time=0,dt,speed=0,airborne=false,jumping=false,vy=0,calling=false,bodyYaw=PI,lookYaw=0,lookPitch=0,turnRate=0,callArm=0}={}){
+    lastPoseArgs={phase,weight,run,time,dt,speed,airborne,jumping,vy,calling,bodyYaw,lookYaw,lookPitch,turnRate,callArm}
     if(syncGlbVisibility()){
-      glbOutfit.pose(lastPoseArgs)
+      if(claudeOutfit.isActiveAndReady()){
+        claudeOutfit.pose(lastPoseArgs)
+      }else{
+        glbOutfit.pose(lastPoseArgs)
+      }
       return
     }
     if(currentOutfit?.isMechanicModel){
@@ -607,10 +616,14 @@ export function createTonyNpc(parent,initialOutfitId){
     return next
   }
 
+  function triggerEmote(name){
+    return claudeOutfit.triggerEmote(name)
+  }
+
   applyOutfit(initialOutfitId??loadTonyOutfitId())
   pose()
   return {
-    group,pose,setOutfit,glbOutfit,mechanicOutfit,
+    group,pose,setOutfit,triggerEmote,claudeOutfit,glbOutfit,mechanicOutfit,
     get outfit(){return currentOutfit},
     fitted:!!fitted
   }
@@ -1264,6 +1277,13 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     announce(wingTitles[wing]||('Wing '+(wing+1)),1.4)
   }
 
+  let hallEmoteIdx=0
+  const HALL_EMOTES=[
+    {clip:'wave',label:'Wave'},
+    {clip:'check_wrist',label:'Check Wrist'},
+    {clip:'look_around',label:'Look Around'}
+  ]
+
   function onKeyDown(e){
     if(!active)return
     const k=e.code
@@ -1276,6 +1296,15 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     if(k==='KeyP'){cycleShowcasePose();return}
     if(k==='KeyL'){cycleLightingMood();return}
     if(k==='KeyC'){if(e.ctrlKey)e.preventDefault();cycleOutfit(e.ctrlKey?-1:1);return}
+    if(k==='KeyV'&&!wearingSuit){
+      const em=HALL_EMOTES[hallEmoteIdx%HALL_EMOTES.length]
+      hallEmoteIdx++
+      if(tony.triggerEmote(em.clip)){
+        outfitPreviewTimer=2.4
+        announce(`Tony Emote · ${em.label}`,1.4)
+      }
+      return
+    }
     if((k==='KeyX'||e.key==='<'||(k==='IntlBackslash'&&!e.shiftKey&&e.key!=='>'))&&wearingSuit){stepOutOfArmor();return}
     if((k==='KeyG'||k==='Enter')&&nearBay&&nearBay.suitIdx>=0){
       e.preventDefault?.()
@@ -1435,6 +1464,8 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
         weight:walkWeight,
         run:runBlend,
         time:hallTime,
+        dt,
+        speed:moveSpeed,
         bodyYaw:PI+bodyOffsetYaw,
         lookYaw:-bodyOffsetYaw*.65,
         lookPitch:pitch,

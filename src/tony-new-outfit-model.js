@@ -13,6 +13,7 @@ import {
   computeTonyNewPose,
   computeTonyNewVertexWeights
 } from './tony-new-outfit-rig.js'
+import { computeHipDeltaPosition, HIP_BASELINE_Y } from './aegis-character-pack.js'
 
 function resolveTonyNewUrl() {
   if (typeof __TONY_NEW_GLB__ === 'string') return __TONY_NEW_GLB__
@@ -74,6 +75,7 @@ export function createTonyNewOutfitModel(parentGroup) {
 
     const { byId, skeleton } = createBoneSkeleton(TONY_NEW_BONE_SPECS)
     bones = byId
+    if (bones.hip) bones.hip.userData.restPos = bones.hip.position.clone()
     body.add(byId.hip)
     body.updateMatrixWorld(true)
     skeleton.calculateInverses()
@@ -156,7 +158,9 @@ export function createTonyNewOutfitModel(parentGroup) {
     root.rotation.set(0, args.bodyYaw ?? Math.PI, 0)
 
     const p = computeTonyNewPose(args)
-    bones.hip.position.set(p.hipX, p.hipY, 0.02)
+    const hipRest = bones.hip.userData.restPos
+    const [hx, hy, hz] = computeHipDeltaPosition(hipRest, p.hipX, p.hipY, HIP_BASELINE_Y)
+    bones.hip.position.set(hx, hy, hz)
     bones.hip.rotation.set(0, p.hipYaw, 0)
     bones.spine.rotation.set(p.spinePitch, p.spineYaw, p.spineRoll)
     bones.head.rotation.set(p.headPitch, p.headYaw, 0)

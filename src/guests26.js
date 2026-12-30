@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {isCharacterPackReady,createGtaNpcInstance,pickNpcArchetype,ensureCharacterPackLoaded} from './aegis-character-pack.js'
 
 // One 50-texel row per guest: 14 affine joint transforms, seven fabric
 // colours and the current accessories. The wheel, chairs and train supply
@@ -386,12 +387,54 @@ export function guestRenderer(parent,capacity=256){
   const rig=skeleton(),basis=new T.Matrix4(),shadow=new T.Matrix4(),scale=new T.Vector3(),left=new T.Vector3()
   const records=Array.from({length:capacity},()=>({actor:null,d2:0}))
   const list=[],byRange=(a,b)=>a.d2-b.d2
+
+  // Pooled GTA III SkinnedMesh layer for close Northstar Pier guests (all 11 archetypes)
+  ensureCharacterPackLoaded()
+  const MAX_GTA_GUESTS=22
+  const MAX_GTA_DIST2=72*72
+  const gtaLayer=new T.Group()
+  gtaLayer.name='Northstar • GTA3 guests'
+  parent.add(gtaLayer)
+  const gtaAssigned=new Map()
+  const gtaFree=new Map()
+  const gtaSelected=new Set()
+  const prevPos=new WeakMap()
+  const tmpQuat=new T.Quaternion()
+  let lastDrawTime=null
+
+  function acquireGuestSlot(archId){
+    const bucket=gtaFree.get(archId)
+    if(bucket&&bucket.length)return bucket.pop()
+    const npc=createGtaNpcInstance(archId)
+    if(!npc)return null
+    const wrapper=new T.Group()
+    wrapper.name=`Pier Guest · ${archId}`
+    wrapper.add(npc.root)
+    wrapper.visible=false
+    gtaLayer.add(wrapper)
+    return {archId,wrapper,npc}
+  }
+
+  function releaseUnusedGuests(){
+    for(const [actor,slot] of gtaAssigned.entries()){
+      if(!gtaSelected.has(actor)){
+        slot.wrapper.visible=false
+        let bucket=gtaFree.get(slot.archId)
+        if(!bucket){bucket=[];gtaFree.set(slot.archId,bucket)}
+        bucket.push(slot)
+        gtaAssigned.delete(actor)
+      }
+    }
+  }
+
   function dirty(attr,count){
     attr.clearUpdateRanges()
     attr.addUpdateRange(0,attr.itemSize*count)
     attr.needsUpdate=true
   }
   function draw(guests,viewer,time){
+    const dt=lastDrawTime===null?1/60:min(.1,max(0,time-lastDrawTime))
+    lastDrawTime=time
     stats.visible=stats.close=stats.mid=stats.far=stats.seated=stats.staff=stats.draws=stats.triangles=0
     for(const mesh of root.children){mesh.count=0;mesh.visible=false}
     list.length=0
@@ -402,8 +445,20 @@ export function guestRenderer(parent,capacity=256){
       item.actor=actor;item.d2=d2;list.push(item)
       if(list.length===capacity)break
     }
-    if(!list.length)return
+    gtaSelected.clear()
+    if(!list.length){
+      if(gtaAssigned.size)releaseUnusedGuests()
+      return
+    }
     list.sort(byRange)
+    const useGta=isCharacterPackReady()
+    if(useGta){
+      for(let i=0;i<list.length&&gtaSelected.size<MAX_GTA_GUESTS;i++){
+        if(list[i].d2<=MAX_GTA_DIST2)gtaSelected.add(list[i].actor)
+      }
+    }
+    releaseUnusedGuests()
+
     // Reserve enough triangles for a far proxy for every visible guest
     // before distributing the rest by distance. No one drops out in a line.
     let remaining=155000-(per[2]+2)*list.length
@@ -411,11 +466,6 @@ export function guestRenderer(parent,capacity=256){
       const {actor,d2}=list[i],style=look[actor.id&255],r=i*ROW
       const {position,up,forward,right}=actor
       const seat=actor.seat||0,staff=!!actor.staff
-      rig.wardrobe(data,r,style,staff)
-      rig.pose(data,r,actor,style,time)
-      const full=d2<25*25&&sets[0].count<32
-      const tier=full&&per[0]-per[2]<=remaining?0:d2<70*70&&per[1]-per[2]<=remaining?1:2
-      remaining-=per[tier]-per[2]
       left.copy(right).negate()
       basis.makeBasis(left,up,forward).setPosition(position)
       if(seat<.17&&d2<90*90){
@@ -423,13 +473,51 @@ export function guestRenderer(parent,capacity=256){
         shadow.elements[13]+=.024
         contact.setMatrixAt(contact.count++,shadow)
       }
+      if(seat>=.5)stats.seated++
+      if(staff)stats.staff++
+
+      if(useGta&&gtaSelected.has(actor)){
+        let slot=gtaAssigned.get(actor)
+        if(!slot){
+          const arch=pickNpcArchetype(actor.id??i,staff?'crew':'pier')
+          slot=acquireGuestSlot(arch.id)
+          if(slot)gtaAssigned.set(actor,slot)
+        }
+        if(slot){
+          slot.wrapper.visible=true
+          slot.wrapper.position.copy(position)
+          tmpQuat.setFromRotationMatrix(basis)
+          slot.wrapper.quaternion.copy(tmpQuat)
+          let prev=prevPos.get(actor)
+          let speed=0
+          if(prev&&dt>1e-4){
+            speed=Math.hypot(position.x-prev.x,position.z-prev.z)/dt
+            prev.copy(position)
+          }else{
+            prevPos.set(actor,position.clone())
+            speed=(actor.walk||0)*1.42
+          }
+          if(seat>=.35){
+            slot.npc.setSeatedPose(seat,sin(time*2.2+(actor.id||0)))
+          }else{
+            const moveSpd=actor.walk>.05?max(speed,actor.walk*1.42):0
+            slot.npc.setLocomotion(dt,moveSpd,(actor.panic||0)>.3||moveSpd>2.8)
+          }
+          stats.close++
+          continue
+        }
+      }
+
+      rig.wardrobe(data,r,style,staff)
+      rig.pose(data,r,actor,style,time)
+      const full=d2<25*25&&sets[0].count<32
+      const tier=full&&per[0]-per[2]<=remaining?0:d2<70*70&&per[1]-per[2]<=remaining?1:2
+      remaining-=per[tier]-per[2]
       const m=sets[tier],index=m.count++
       const size=mix(style.size,1,seat*.81)
       basis.scale(scale.set(size*style.width,size,size))
       m.setMatrixAt(index,basis)
       m.geometry.attributes.passenger.setX(index,i)
-      if(seat>=.5)stats.seated++
-      if(staff)stats.staff++
     }
     poses.needsUpdate=true
     for(const m of root.children){
@@ -440,7 +528,7 @@ export function guestRenderer(parent,capacity=256){
       stats.triangles+=m.geometry.index.count*m.count/3
       stats.draws++
     }
-    stats.visible=list.length;stats.close=sets[0].count;stats.mid=sets[1].count;stats.far=sets[2].count
+    stats.visible=list.length;stats.close+=sets[0].count;stats.mid=sets[1].count;stats.far=sets[2].count
   }
   return {draw,get stats(){return stats}}
 }

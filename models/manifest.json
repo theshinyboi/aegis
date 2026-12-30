@@ -1,47 +1,11 @@
 {
-  "models/glb/architecture21.glb": {
-    "sha256": "c61031b93c7f00bfae45bab24bc6813c88916e45d90ebb4e12e483792c111e0b",
-    "bytes": 272796
-  },
-  "models/glb/astoria.glb": {
-    "sha256": "37d9deb6046f66bab9ca256325d1c2ba7111b74dc40ffcf68ddf7d715da9c46d",
-    "bytes": 357296
-  },
-  "models/glb/district20.glb": {
-    "sha256": "94a2cb2c0a4075b752f3c8c6826b77c115dc005736321bd83967f38d8b71ee09",
-    "bytes": 615092
-  },
-  "models/glb/forge20.glb": {
-    "sha256": "abb6303627360efa84ba5ad8187e6fe5e3fd68dd655815a16a2f8214f156655c",
-    "bytes": 1430696
-  },
-  "models/glb/people21.glb": {
-    "sha256": "cd4b5ecce797ffea44cfc47af219e9bfe9f3218b7569d2f134e055a45ccc3017",
-    "bytes": 875892
-  },
-  "models/glb/rig23.glb": {
-    "sha256": "0ccc280d90b53ae6a6051cbf8af1b970fdfe37e542be9210f479a18cd999efab",
-    "bytes": 307656
-  },
-  "models/glb/street.glb": {
-    "sha256": "667d654bd324ce204789f3428b13f7039e35cf9df42fbbc1fba0b1f3fb37888a",
-    "bytes": 292392
-  },
-  "models/glb/titan.glb": {
-    "sha256": "16a6f7cfd186404be1e7e571489f9d7cb05efb8dc9d775dced91abf79f8c8f04",
-    "bytes": 1575836
-  },
-  "models/glb/tower.glb": {
-    "sha256": "b1c03c04c55c6ea45e7c66c4c901beb33bfe8954ac0c13fb1496145fda7a74d1",
-    "bytes": 1135952
-  },
-  "models/glb/vehicles21.glb": {
-    "sha256": "24dbfc0dedda76e645d9391db9c68e5aa156fcfe42d772de8dac7f2377695a33",
-    "bytes": 5004448
-  },
-  "models/glb/wardrobe.glb": {
-    "sha256": "4f152d678bbc282d8325b83d1159a412d28c16605a93a7e6a6716f4839526336",
-    "bytes": 2096348
+  "models/blender/v19/Astoria Street.blend": {
+    "sha256": "9b91f71085ea84c5cb75fe4f3bb3be26cc1a7ddd793ffc676ade5d3b6a8b32dc",
+    "bytes": 965843,
+    "objects": 3,
+    "meshes": 3,
+    "actions": 0,
+    "polygons": 2244
   },
   "models/blender/v19/astoria/astoria.blend": {
     "sha256": "6e774179ff18bbeaad604645119cbc15e2fe467bd75fc922fd917e21a00297c3",
@@ -50,14 +14,6 @@
     "meshes": 19,
     "actions": 0,
     "polygons": 2925
-  },
-  "models/blender/v19/Astoria Street.blend": {
-    "sha256": "9b91f71085ea84c5cb75fe4f3bb3be26cc1a7ddd793ffc676ade5d3b6a8b32dc",
-    "bytes": 965843,
-    "objects": 3,
-    "meshes": 3,
-    "actions": 0,
-    "polygons": 2244
   },
   "models/blender/v20/district/Meridian.blend": {
     "sha256": "331118c2c700c87bdfbbaa194f1c2b2695958544d5abb3360c1d5ff6a04af5b9",
@@ -306,5 +262,97 @@
     "meshes": 42,
     "actions": 21,
     "polygons": 11503
+  },
+  "models/glb/aegis_gta_bomber_jacket.glb": {
+    "bytes": 325060,
+    "sha256": "299a1d24454a5393fb66cfa918460f1d8301a67cb10606f23fac61165d8489e0"
+  },
+  "models/glb/aegis_gta_brown_coat.glb": {
+    "bytes": 162756,
+    "sha256": "7dd14914424d6c0fcbab599206b0429fde7d76737adb49fe927cde611c412cae"
+  },
+  "models/glb/aegis_gta_charcoal_suit.glb": {
+    "bytes": 150392,
+    "sha256": "55a4aaef3ac326d77fb6c68e594189930765d8cf0ebe5a5d12255e99527fefa7"
+  },
+  "models/glb/aegis_gta_dark_blazer.glb": {
+    "bytes": 152320,
+    "sha256": "9175b00a8841db14239dddb2d8f3c1b01efc07762813b14a85f8822c9db13fed"
+  },
+  "models/glb/aegis_gta_dark_jacket.glb": {
+    "bytes": 170980,
+    "sha256": "3934e2f521b06cf54a7f06f73aeb9b76a3eef841063ad2a30b1bc7dc8fd9764b"
+  },
+  "models/glb/aegis_gta_lc_red.glb": {
+    "bytes": 151808,
+    "sha256": "346982778de536704d95b46d6ccd3e5514820917e599595f459998c5f9150fdf"
+  },
+  "models/glb/aegis_gta_lib_worker.glb": {
+    "bytes": 160336,
+    "sha256": "228cb17a0f2aaed587201aceee13eff4ebe254a13b716f8eb769a0aba61f9dc7"
+  },
+  "models/glb/aegis_gta_navy_suit.glb": {
+    "bytes": 159632,
+    "sha256": "ee10588f95bb9cdf3898aadd6dc2385af2ed9ecbd7c9aba3af90f13fcfdabcc3"
+  },
+  "models/glb/aegis_gta_olive_suit.glb": {
+    "bytes": 158688,
+    "sha256": "9c24d5ed7556274988f3289cf98c4eaec0d4ce33f89efdb7dc2c496242cf9b1b"
+  },
+  "models/glb/aegis_gta_purple_coat.glb": {
+    "bytes": 179544,
+    "sha256": "03e1c148da00dd33a0e952b23d4f84600902661eead2d86e3974c05da01c9eee"
+  },
+  "models/glb/aegis_gta_tan_suit.glb": {
+    "bytes": 180000,
+    "sha256": "db53f9c904c59c3b18053a5ab4ddc9abd928b8c72c72499c9fe3762bb6b05ada"
+  },
+  "models/glb/aegis_tony_claude.glb": {
+    "bytes": 1513844,
+    "sha256": "5ac467670e1e7cce30e370d99dd072229ecf83f91b659caf71cbd0aac6c09faa"
+  },
+  "models/glb/architecture21.glb": {
+    "sha256": "c61031b93c7f00bfae45bab24bc6813c88916e45d90ebb4e12e483792c111e0b",
+    "bytes": 272796
+  },
+  "models/glb/astoria.glb": {
+    "sha256": "37d9deb6046f66bab9ca256325d1c2ba7111b74dc40ffcf68ddf7d715da9c46d",
+    "bytes": 357296
+  },
+  "models/glb/district20.glb": {
+    "sha256": "94a2cb2c0a4075b752f3c8c6826b77c115dc005736321bd83967f38d8b71ee09",
+    "bytes": 615092
+  },
+  "models/glb/forge20.glb": {
+    "sha256": "abb6303627360efa84ba5ad8187e6fe5e3fd68dd655815a16a2f8214f156655c",
+    "bytes": 1430696
+  },
+  "models/glb/people21.glb": {
+    "sha256": "cd4b5ecce797ffea44cfc47af219e9bfe9f3218b7569d2f134e055a45ccc3017",
+    "bytes": 875892
+  },
+  "models/glb/rig23.glb": {
+    "sha256": "0ccc280d90b53ae6a6051cbf8af1b970fdfe37e542be9210f479a18cd999efab",
+    "bytes": 307656
+  },
+  "models/glb/street.glb": {
+    "sha256": "667d654bd324ce204789f3428b13f7039e35cf9df42fbbc1fba0b1f3fb37888a",
+    "bytes": 292392
+  },
+  "models/glb/titan.glb": {
+    "sha256": "16a6f7cfd186404be1e7e571489f9d7cb05efb8dc9d775dced91abf79f8c8f04",
+    "bytes": 1575836
+  },
+  "models/glb/tower.glb": {
+    "sha256": "b1c03c04c55c6ea45e7c66c4c901beb33bfe8954ac0c13fb1496145fda7a74d1",
+    "bytes": 1135952
+  },
+  "models/glb/vehicles21.glb": {
+    "sha256": "24dbfc0dedda76e645d9391db9c68e5aa156fcfe42d772de8dac7f2377695a33",
+    "bytes": 5004448
+  },
+  "models/glb/wardrobe.glb": {
+    "sha256": "4f152d678bbc282d8325b83d1159a412d28c16605a93a7e6a6716f4839526336",
+    "bytes": 2096348
   }
 }
