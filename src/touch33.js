@@ -97,11 +97,10 @@ export function touch33({canvas,mode,aim,shoot,pause,riding,dead,options}){
  const meters=new MutationObserver(refresh)
  function refresh(){
    for(const [b,src] of controls){
-     if(!src)continue
      b.disabled=src.hidden
-     const val=src.lastElementChild?.textContent||''
+     const val=src.lastElementChild.textContent
      const caption=val.includes('.')?val:b.getAttribute('aria-label')
-     if(b.lastElementChild&&b.lastElementChild.textContent!==caption)b.lastElementChild.textContent=caption
+     if(b.lastElementChild.textContent!==caption)b.lastElementChild.textContent=caption
      b.classList.toggle('charged',src.classList.contains('hot'))
    }
  }
@@ -109,7 +108,7 @@ export function touch33({canvas,mode,aim,shoot,pause,riding,dead,options}){
    meters.disconnect()
    for(const el of panel.querySelectorAll('[data-bank]'))el.hidden=el.dataset.bank!==name
    if(name==='skills'||name==='nano'){
-     for(const [,src] of controls)if(src)meters.observe(src,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']})
+     for(const [,src] of controls)meters.observe(src,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']})
      refresh()
    }
  }

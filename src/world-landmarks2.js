@@ -60,7 +60,6 @@ export function createWorldLandmarks2(scene,{fx,sound,notify,onCollateral}={}){
 
   function damageBlockPower(){}
 
-  const _up=new V(0,1,0)
   function damage(center,radius,amount){
     let hits=0
     for(const d of destructibles){
@@ -73,7 +72,7 @@ export function createWorldLandmarks2(scene,{fx,sound,notify,onCollateral}={}){
           d.destroyed=true
           d.group.visible=false
           fx?.wave?.(d.pos,14)
-          fx?.hit?.(d.pos,_up,2.0)
+          fx?.hit?.(d.pos,new V(0,1,0),2.0)
           sound?.impact?.(true)
           onCollateral?.(40,d)
           notify?.(`${d.name.toUpperCase()} DESTROYED!`,1.8)
@@ -100,8 +99,7 @@ export function createWorldLandmarks2(scene,{fx,sound,notify,onCollateral}={}){
     return true
   }
 
-  function update(_dt,_time,arg){
-    const activeMap=arg?.activeMap??'city'
+  function update(_dt,_time,{activeMap='city'}={}){
     root.visible=activeMap==='city'
   }
 

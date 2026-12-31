@@ -383,10 +383,10 @@ export function createBossSystem(scene,{
   const ultronRelays=[]
 
   function clearHazards(){
-    while(icePatches.length){const m=icePatches.pop().mesh;hazardsGroup.remove(m);disposeRig(m)}
-    while(iceWalls.length){const m=iceWalls.pop().mesh;hazardsGroup.remove(m);disposeRig(m)}
-    while(masqueDecoys.length){const m=masqueDecoys.pop().mesh;hazardsGroup.remove(m);disposeRig(m)}
-    while(ultronRelays.length){const m=ultronRelays.pop().mesh;hazardsGroup.remove(m);disposeRig(m)}
+    while(icePatches.length)hazardsGroup.remove(icePatches.pop().mesh)
+    while(iceWalls.length)hazardsGroup.remove(iceWalls.pop().mesh)
+    while(masqueDecoys.length)hazardsGroup.remove(masqueDecoys.pop().mesh)
+    while(ultronRelays.length)hazardsGroup.remove(ultronRelays.pop().mesh)
   }
 
   // Item 43: Blizzard Ground-Ice & Jagged 3D Cryo Ice Walls
@@ -432,7 +432,6 @@ export function createBossSystem(scene,{
       const w=iceWalls[i]
       if(w.pos.distanceTo(center)<=radius+w.radius){
         hazardsGroup.remove(w.mesh)
-        disposeRig(w.mesh)
         iceWalls.splice(i,1)
         fx?.wave?.(w.pos.clone().setY(w.pos.y+1.8),7.5)
         fx?.flash?.(w.pos.clone().setY(w.pos.y+1.8),0x9ceeff,2.2,.14)
@@ -443,7 +442,6 @@ export function createBossSystem(scene,{
       const p=icePatches[i]
       if(p.pos.distanceTo(center)<=radius+p.radius){
         hazardsGroup.remove(p.mesh)
-        disposeRig(p.mesh)
         icePatches.splice(i,1)
         melted++
       }
@@ -464,19 +462,15 @@ export function createBossSystem(scene,{
 
   // Item 44: Madame Masque 3 Holographic Decoys
   function spawnMasqueDecoys(center){
-    while(masqueDecoys.length){const m=masqueDecoys.pop().mesh;hazardsGroup.remove(m);disposeRig(m)}
+    while(masqueDecoys.length)hazardsGroup.remove(masqueDecoys.pop().mesh)
     const holoMat=new T.MeshStandardMaterial({color:0xffd24c,emissive:0xffb830,emissiveIntensity:1.8,transparent:true,opacity:.62,roughness:.2})
-    const maskMat=new T.MeshBasicMaterial({color:0xffe680})
-    const torsoGeo=new T.CapsuleGeometry(.32,1.15,6,10)
-    const maskGeo=new T.BoxGeometry(.28,.34,.14)
-    const boardGeo=new T.BoxGeometry(.95,.1,1.8)
     for(let i=0;i<3;i++){
       const g=new T.Group()
-      const torso=new T.Mesh(torsoGeo,holoMat)
+      const torso=new T.Mesh(new T.CapsuleGeometry(.32,1.15,6,10),holoMat)
       torso.position.y=1.25
-      const mask=new T.Mesh(maskGeo,maskMat)
+      const mask=new T.Mesh(new T.BoxGeometry(.28,.34,.14),new T.MeshBasicMaterial({color:0xffe680}))
       mask.position.set(0,1.98,-.22)
-      const board=new T.Mesh(boardGeo,holoMat)
+      const board=new T.Mesh(new T.BoxGeometry(.95,.1,1.8),holoMat)
       board.position.y=.22
       g.add(torso,mask,board)
       const ang=(i/3)*PI*2
@@ -488,16 +482,14 @@ export function createBossSystem(scene,{
 
   // Item 42: Ultron Phase II Network Hijack Relay Drones
   function spawnUltronRelays(center){
-    while(ultronRelays.length){const m=ultronRelays.pop().mesh;hazardsGroup.remove(m);disposeRig(m)}
+    while(ultronRelays.length)hazardsGroup.remove(ultronRelays.pop().mesh)
     const hullMat=new T.MeshStandardMaterial({color:0x222630,metalness:.9,roughness:.2})
     const redMat=new T.MeshStandardMaterial({color:0xff2233,emissive:0xff1828,emissiveIntensity:3.4})
-    const coreGeo=new T.OctahedronGeometry(.88,0)
-    const ringGeo=new T.TorusGeometry(1.35,.09,8,18)
     for(let i=0;i<2;i++){
       const g=new T.Group()
-      const core=new T.Mesh(coreGeo,hullMat)
-      const ringA=new T.Mesh(ringGeo,redMat)
-      const ringB=new T.Mesh(ringGeo,redMat)
+      const core=new T.Mesh(new T.OctahedronGeometry(.88,0),hullMat)
+      const ringA=new T.Mesh(new T.TorusGeometry(1.35,.09,8,18),redMat)
+      const ringB=new T.Mesh(new T.TorusGeometry(1.35,.09,8,18),redMat)
       ringB.rotation.x=PI*.5
       g.add(core,ringA,ringB)
       const ang=i*PI
@@ -506,7 +498,7 @@ export function createBossSystem(scene,{
       ultronRelays.push({mesh:g,ringA,ringB,angle:ang,hp:110,alive:true})
     }
     onBossEffect?.('ultron_hijack',{active:true,relays:2})
-    notify?.('ULTRON NETWORK HIJACK   /   Destroy both crimson Relay Drones to free your Suit & HUD!',2.8)
+    notify?.('ULTRON NETWORK HIJACK   /   Destroy both crimson Relay Drones to free your Legion & HUD!',2.8)
   }
 
   function buildBossRig(def){
@@ -699,11 +691,11 @@ export function createBossSystem(scene,{
       skel.hips.add(skimmer,trimEdge,underGlow);plumes.push(underGlow)
 
       const droneGeo=decodeFleetGeometry('fighter',pal)
-      const droneMatTemplate=new T.MeshStandardMaterial({color:0x222029,metalness:.85,roughness:.24,transparent:true,opacity:.85})
+      const droneMat=new T.MeshStandardMaterial({color:0x222029,metalness:.85,roughness:.24,transparent:true,opacity:.85})
       for(const s of [-1,1]){
         const d=new T.Group()
         d.name='Maggia Cloaking Skimmer '+s
-        const mesh=new T.Mesh(droneGeo,s<0?droneMatTemplate:droneMatTemplate.clone())
+        const mesh=new T.Mesh(droneGeo,droneMat.clone())
         mesh.scale.setScalar(.28)
         const eye=new T.Mesh(new T.SphereGeometry(.12,10,8),glowMat)
         eye.position.set(0,.05,-.45)
@@ -741,27 +733,17 @@ export function createBossSystem(scene,{
     }
   }
 
-  let hudDom=null,lastHudHidden=true,lastHudTitle='',lastHudPhase='',lastHudPct=''
   function syncHud(){
     if(typeof document==='undefined')return
-    if(!hudDom){
-      hudDom={
-        hud:document.getElementById('bossHud'),
-        titleEl:document.getElementById('bossTitle'),
-        phaseEl:document.getElementById('bossPhase'),
-        barEl:document.getElementById('bossBar')
-      }
-    }
-    const {hud,titleEl,phaseEl,barEl}=hudDom
+    const hud=document.getElementById('bossHud')
     if(!hud)return
-    if(!boss){
-      if(!lastHudHidden){hud.hidden=true;lastHudHidden=true}
-      return
-    }
-    if(lastHudHidden){hud.hidden=false;lastHudHidden=false}
+    if(!boss){hud.hidden=true;return}
+    hud.hidden=false
+    const titleEl=document.getElementById('bossTitle')
+    const phaseEl=document.getElementById('bossPhase')
+    const barEl=document.getElementById('bossBar')
     const wp=getActiveWeakpoint()
-    const title=boss.def.title+(wp?` · [TAB] ${wp.name}`:'')
-    if(titleEl&&title!==lastHudTitle){titleEl.textContent=title;lastHudTitle=title}
+    if(titleEl)titleEl.textContent=boss.def.title+(wp?` · [TAB] ${wp.name}`:'')
     const escortCount=boss.rig.escorts.filter(e=>e.alive).length
     const relayCount=ultronRelays.filter(r=>r.alive).length
     const phaseText=boss.clashTimer>0
@@ -777,13 +759,11 @@ export function createBossSystem(scene,{
               :escortCount>0
                 ?`PHASE ${boss.phase} · ${escortCount} ESCORTS`
                 :boss.phase===2?'PHASE II · OVERDRIVE':'PHASE I'
-    if(phaseEl&&phaseText!==lastHudPhase){phaseEl.textContent=phaseText;lastHudPhase=phaseText}
-    const pct=(max(0,boss.hp/boss.maxHp)*100).toFixed(1)+'%'
-    if(barEl&&pct!==lastHudPct){barEl.style.width=pct;lastHudPct=pct}
+    if(phaseEl)phaseEl.textContent=phaseText
+    if(barEl)barEl.style.width=(max(0,boss.hp/boss.maxHp)*100).toFixed(1)+'%'
   }
 
   function disposeRig(group){
-    if(!group)return
     const geometries=new Set(),materials=new Set()
     group.traverse(object=>{
       if(object.geometry)geometries.add(object.geometry)
@@ -791,15 +771,8 @@ export function createBossSystem(scene,{
         for(const material of Array.isArray(object.material)?object.material:[object.material])materials.add(material)
       }
     })
-    for(const geometry of geometries)geometry.dispose?.()
-    for(const material of materials)material.dispose?.()
-  }
-
-  function cancelTelegraph(b){
-    if(!b)return
-    b.telegraphTimer=0
-    b.rig.telegraph.visible=false
-    b.rig.telegraphMat.uniforms.progress.value=0
+    for(const geometry of geometries)geometry.dispose()
+    for(const material of materials)material.dispose()
   }
 
   function clear(){
@@ -871,13 +844,12 @@ export function createBossSystem(scene,{
     return boss
   }
 
-  const _wpWorldPos=new V()
-  function getActiveWeakpoint(useScratch=false){
+  function getActiveWeakpoint(){
     if(!boss||!boss.rig.weakpoints.length)return null
     const alive=boss.rig.weakpoints.filter(w=>!w.destroyed)
     if(!alive.length)return null
     const wp=alive[boss.weakpointIdx%alive.length]
-    const worldPos=wp.mesh.getWorldPosition(useScratch?_wpWorldPos:new V())
+    const worldPos=wp.mesh.getWorldPosition(new V())
     return {...wp,worldPos}
   }
 
@@ -904,7 +876,6 @@ export function createBossSystem(scene,{
       boss.clashProgress=0
       boss.clashCooldown=14
       boss.staggerTimer=2.8
-      cancelTelegraph(boss)
       fx?.wave?.(boss.pos.clone().setY(boss.pos.y+1.6),20)
       sound?.impact?.(true)
       notify?.('GRAPPLE CLASH WON   /   Crimson Dynamo slammed back (+260 DMG)!',2.2)
@@ -961,7 +932,7 @@ export function createBossSystem(scene,{
 
     // Weakpoint critical damage check (Item 41)
     let mult=boss.staggerTimer>0?2.0:1.0
-    const wp=getActiveWeakpoint(true)
+    const wp=getActiveWeakpoint()
     if(wp&&hitPos){
       const wpHit=wp.worldPos.distanceTo(hitPos)<(wp.radius*boss.def.scale+.35)
       if(wpHit){
@@ -973,7 +944,6 @@ export function createBossSystem(scene,{
             rawWp.destroyed=true
             rawWp.mesh.visible=false
             boss.staggerTimer=2.5
-            cancelTelegraph(boss)
             mult=2.0
             fx?.wave?.(wp.worldPos,11)
             fx?.flash?.(wp.worldPos,0xffd84a,3.0,.18)
@@ -1172,18 +1142,6 @@ export function createBossSystem(scene,{
         }
       }
     }
-    // Check Madame Masque holographic decoys
-    for(const decoy of masqueDecoys){
-      if(!decoy.alive)continue
-      toCenter.copy(decoy.mesh.position).sub(origin)
-      const t=toCenter.dot(dir)
-      if(t>0&&t<maxDist){
-        closestPt.copy(origin).addScaledVector(dir,t)
-        if(closestPt.distanceTo(decoy.mesh.position)<1.8+r){
-          return {distance:t,point:closestPt.clone(),normal:dir.clone().negate(),boss:true,isDecoy:true}
-        }
-      }
-    }
     const centerY=boss.pos.y+boss.height*.52
     toCenter.set(boss.pos.x-origin.x,centerY-origin.y,boss.pos.z-origin.z)
     const t=toCenter.dot(dir)
@@ -1203,9 +1161,9 @@ export function createBossSystem(scene,{
 
   function target(origin,dir,range=140,cone=.52){
     if(!boss)return null
-    const wp=getActiveWeakpoint(true)
+    const wp=getActiveWeakpoint()
     const aim=wp?wp.worldPos.clone():new V(boss.pos.x,boss.pos.y+boss.height*.56,boss.pos.z)
-    const delta=toCenter.copy(aim).sub(origin),len=delta.length()
+    const delta=aim.clone().sub(origin),len=delta.length()
     if(len>range||len<.05)return null
     if(delta.divideScalar(len).dot(dir)<cone&&len>2.2)return null
     return aim
@@ -1213,37 +1171,17 @@ export function createBossSystem(scene,{
 
   function damage(center,radius,amount){
     if(!boss||amount<=0)return 0
-    let hitAny=0
-    // Allow splash damage to hit relays, decoys, and ice walls
+    // Allow splash damage to hit relays/decoys/walls
     for(const r of ultronRelays){
       if(r.alive&&r.mesh.position.distanceTo(center)<=radius+2.2){
-        hitAny+=hurtBoss(amount,r.mesh.position)
-      }
-    }
-    for(const d of masqueDecoys){
-      if(d.alive&&d.mesh.position.distanceTo(center)<=radius+2.4){
-        hitAny+=hurtBoss(amount,d.mesh.position)
-      }
-    }
-    for(let i=iceWalls.length-1;i>=0;i--){
-      const w=iceWalls[i]
-      if(w.pos.distanceTo(center)<=radius+w.radius){
-        w.hp-=amount
-        hitAny++
-        if(w.hp<=0){
-          hazardsGroup.remove(w.mesh)
-          disposeRig(w.mesh)
-          iceWalls.splice(i,1)
-          fx?.wave?.(w.pos.clone().setY(w.pos.y+1.8),7.5)
-          notify?.('CRYO BARRIER SHATTERED!',1.1)
-        }
+        hurtBoss(amount,r.mesh.position)
       }
     }
     const cy=boss.pos.y+boss.height*.5
     const d=hypot(center.x-boss.pos.x,center.y-cy,center.z-boss.pos.z)
-    if(d>radius+boss.radius+.45)return hitAny
+    if(d>radius+boss.radius+.45)return 0
     const falloff=1-min(.55,max(0,d-boss.radius)/max(1,radius))
-    return hitAny+hurtBoss(amount*falloff,center)
+    return hurtBoss(amount*falloff)
   }
 
   const attackFrom=new V(),attackTo=new V(),attackDir=new V()
@@ -1252,19 +1190,11 @@ export function createBossSystem(scene,{
     // Update ice hazards TTL
     for(let i=icePatches.length-1;i>=0;i--){
       icePatches[i].ttl-=dt
-      if(icePatches[i].ttl<=0){
-        const old=icePatches.splice(i,1)[0]
-        hazardsGroup.remove(old.mesh)
-        disposeRig(old.mesh)
-      }
+      if(icePatches[i].ttl<=0){hazardsGroup.remove(icePatches[i].mesh);icePatches.splice(i,1)}
     }
     for(let i=iceWalls.length-1;i>=0;i--){
       iceWalls[i].ttl-=dt
-      if(iceWalls[i].ttl<=0){
-        const old=iceWalls.splice(i,1)[0]
-        hazardsGroup.remove(old.mesh)
-        disposeRig(old.mesh)
-      }
+      if(iceWalls[i].ttl<=0){hazardsGroup.remove(iceWalls[i].mesh);iceWalls.splice(i,1)}
     }
     if(!boss)return
     const {def,rig}=boss
@@ -1274,7 +1204,7 @@ export function createBossSystem(scene,{
     if(boss.clashCooldown>0)boss.clashCooldown=max(0,boss.clashCooldown-dt)
 
     // Animate Weakpoint lock-on rings
-    const activeWp=getActiveWeakpoint(true)
+    const activeWp=getActiveWeakpoint()
     for(const wp of rig.weakpoints){
       if(wp.destroyed)continue
       const selected=activeWp&&activeWp.id===wp.id
@@ -1306,7 +1236,7 @@ export function createBossSystem(scene,{
       boss.clashProgress=max(0,boss.clashProgress-dt*.12)
       syncHud()
       if(boss.clashTimer===0){
-        hitPlayer?.(24,attackDir.set(0,0,1))
+        hitPlayer?.(24,new V(0,0,1))
         fx?.wave?.(boss.pos.clone().setY(boss.pos.y+1.5),14)
         notify?.('CRIMSON DYNAMO WON THE CLASH!',1.6)
         boss.clashCooldown=12
@@ -1367,10 +1297,7 @@ export function createBossSystem(scene,{
       rig.barrierMat.uniforms.flash.value*=Math.exp(-dt*9)
     }
 
-    if(boss.staggerTimer>0){
-      if(boss.telegraphTimer>0)cancelTelegraph(boss)
-      syncHud();return
-    }
+    if(boss.staggerTimer>0){syncHud();return}
 
     if(boss.telegraphTimer>0){
       boss.telegraphTimer=max(0,boss.telegraphTimer-dt)
@@ -1435,16 +1362,13 @@ export function createBossSystem(scene,{
           notify?.(`${def.title}   /   Heavy attack incoming — Guard or Dodge!`,1.0)
         }
       }else{
+        // New boss attack variety: Dash Tackle burst (close-mid) & Sweeping Barrage Arc (Phase 2 / ranged)
         const roll=Math.random()
         if(dist3>16&&dist3<56&&roll<.26){
+          // High-velocity Dash Tackle lunge toward player with shock trail
           const invD=1/max(1,dist)
           boss.pos.x+=dx*invD*min(14,dist-6)
           boss.pos.z+=dz*invD*min(14,dist-6)
-          const rDist=hypot(boss.pos.x,boss.pos.z)
-          if(rDist>950){boss.pos.x*=950/rDist;boss.pos.z*=950/rDist}
-          const gyDash=max(0,land?.ground?.(boss.pos.x,boss.pos.z)??0)+.03
-          boss.pos.y=(def.id==='hammer_drones'||def.id==='ultron'||def.id==='madame_masque')?max(gyDash+3.8,boss.pos.y):gyDash
-          rig.group.position.copy(boss.pos)
           boss.strikeTimer=.34
           boss.attackCD=1.15
           fx?.wave?.(boss.pos.clone().setY(boss.pos.y+1.6),7.5)
@@ -1462,25 +1386,15 @@ export function createBossSystem(scene,{
         attackFrom.copy(boss.pos).setY(boss.pos.y+boss.height*.68)
         attackTo.copy(playerPos).setY(playerPos.y+1.05)
         if(def.id==='hammer_drones'||(boss.phase===2&&roll<.58)){
+          // Sweeping 3-shot barrage fan arc
           for(const sOff of [-3.2,0,3.2]){
             const f=attackFrom.clone();f.x+=sOff
             fx?.shot?.(f,attackTo,true)
           }
         }else if(def.id==='madame_masque'&&roll<.28){
-          let bx=playerPos.x,bz=playerPos.z
-          for(let aTry=0;aTry<8;aTry++){
-            const bAng=Math.random()*Math.PI*2
-            const cx=playerPos.x+Math.cos(bAng)*26
-            const cz=playerPos.z+Math.sin(bAng)*26
-            const rC=hypot(cx,cz)
-            bx=rC>950?cx*950/rC:cx
-            bz=rC>950?cz*950/rC:cz
-            if(!land?.ground?.isWater?.(bx,bz))break
-          }
-          boss.pos.x=bx;boss.pos.z=bz
-          const gyBlink=max(0,land?.ground?.(bx,bz)??0)+.03
-          boss.pos.y=max(gyBlink+3.8,boss.pos.y)
-          rig.group.position.copy(boss.pos)
+          const bAng=Math.random()*Math.PI*2
+          boss.pos.x=playerPos.x+Math.cos(bAng)*26
+          boss.pos.z=playerPos.z+Math.sin(bAng)*26
           fx?.flash?.(attackFrom,0xffd24c,2.2,.16)
           fx?.shot?.(attackFrom,attackTo,true)
         }else if(def.id==='whiplash'){

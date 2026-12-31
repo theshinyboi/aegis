@@ -10,14 +10,12 @@ export const DEFAULT_KEYBINDS={
   signature:  {label:'Suit Signature Ultimate',defaultCode:'KeyQ',        code:'KeyQ',        hint:'Q (unique per suit)'},
   carLift:    {label:'Lift / Throw Car',       defaultCode:'KeyT',        code:'KeyT',        hint:'Model 51 & Hulkbuster'},
   nanoblades: {label:'Forearm Blades Slash',   defaultCode:'KeyY',        code:'KeyY',        hint:'Close-quarters slash'},
-  airReversal:{label:'Air Reversal (180° Turn)',defaultCode:'KeyZ',       code:'KeyZ',        hint:'Z in flight (mirrors touch/pad)'},
-  radialWheel:{label:'Arc Radial Wheel',       defaultCode:'Period',      code:'Period',      hint:'Suits, biomes & tools (. or Alt+Z)'}
+  radialWheel:{label:'Arc Radial Wheel',       defaultCode:'KeyZ',        code:'KeyZ',        hint:'Suits, biomes & tools'}
 }
 
 export function formatKeyLabel(code){
   if(!code)return '?'
   if(code==='<')return '<'
-  if(code==='Period')return '.'
   if(code.startsWith('Key'))return code.slice(3)
   if(code.startsWith('Digit'))return code.slice(5)
   return code
@@ -35,10 +33,6 @@ export function createKeybindManager({storage=globalThis.localStorage,notify,sou
       if(saved&&typeof saved==='object'){
         for(const [id,code] of Object.entries(saved)){
           if(binds[id]&&typeof code==='string'&&code.length>0)binds[id].code=code
-        }
-        // Migrate unmodified legacy radialWheel='KeyZ' binding to Period so KeyZ stays dedicated to flight reversal.
-        if(saved.radialWheel==='KeyZ'&&(!saved.airReversal||saved.airReversal==='KeyZ')){
-          binds.radialWheel.code='Period'
         }
       }
     }

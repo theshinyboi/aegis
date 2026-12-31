@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {SKILL_TARGET_LOCK_RANGE} from './target-lock.js'
 
 const {PI,sin,cos,abs,min,max,hypot,exp}=Math
@@ -128,45 +127,39 @@ export function createAdvancedCombatFlight(scene,{
   scene.add(root)
 
   // Reusable scratch vectors (zero per-frame allocations)
-  const _v1=new V(),_v2=new V(),_v3=new V(),_heading=new V(),_lateral=new V(),_up=new V(0,1,0),_fwdZ=new V(0,0,1)
+  const _v1=new V(),_v2=new V(),_v3=new V()
 
-  // ── 1. Procedural 3D Crater Decals Pool (merged cracks + shared craterMat) ──
+  // ── 1. Procedural 3D Crater Decals Pool (Items 2 & 8) ────────────────────
   const craters=[]
-  const craterBaseGeo=new T.RingGeometry(0.45,3.6,20,2).rotateX(-PI/2)
-  const crackParts=[craterBaseGeo.index?craterBaseGeo.toNonIndexed():craterBaseGeo.clone()]
-  for(let i=0;i<7;i++){
-    const ang=(i/7)*PI*2+(i%2)*0.22
-    const c=new T.PlaneGeometry(0.14,3.4).rotateX(-PI/2)
-    c.rotateY(ang)
-    c.translate(sin(ang)*1.8,0.01,cos(ang)*1.8)
-    crackParts.push(c.index?c.toNonIndexed():c)
-  }
-  const mergedCraterGeo=mergeGeometries(crackParts,false)||craterBaseGeo
-  for(const p of crackParts)if(p!==mergedCraterGeo)p.dispose()
-  if(mergedCraterGeo!==craterBaseGeo)craterBaseGeo.dispose()
+  const craterGeo=new T.RingGeometry(0.45,3.6,20,2).rotateX(-PI/2)
   const craterCoreGeo=new T.CircleGeometry(1.1,16).rotateX(-PI/2)
+  const crackGeo=new T.PlaneGeometry(0.14,3.4).rotateX(-PI/2)
   const craterMat=new T.MeshStandardMaterial({
     color:0x1b1d22,roughness:0.92,metalness:0.08,transparent:true,opacity:0.88,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2
   })
   const scorchMat=new T.MeshBasicMaterial({
     color:0xff7b34,transparent:true,opacity:0.75,blending:T.AdditiveBlending,depthWrite:false
   })
-  function disposeCrater(c){
-    root.remove(c.group)
-    c.core.material.dispose()
-  }
   function spawnCrater(pos,scale=1){
     const g=new T.Group()
-    const base=new T.Mesh(mergedCraterGeo,craterMat)
+    const base=new T.Mesh(craterGeo,craterMat.clone())
     const core=new T.Mesh(craterCoreGeo,scorchMat.clone())
     core.position.y=0.015
     g.add(base,core)
+    for(let i=0;i<7;i++){
+      const ang=(i/7)*PI*2+(i%2)*0.22
+      const crack=new T.Mesh(crackGeo,craterMat.clone())
+      crack.rotation.y=ang
+      crack.position.set(sin(ang)*1.8,0.01,cos(ang)*1.8)
+      g.add(crack)
+    }
     g.position.set(pos.x,pos.y+0.04,pos.z)
     g.scale.setScalar(scale)
     root.add(g)
     craters.push({group:g,core,age:0,maxAge:18})
     if(craters.length>14){
-      disposeCrater(craters.shift())
+      const old=craters.shift()
+      root.remove(old.group)
     }
   }
 
@@ -189,7 +182,7 @@ export function createAdvancedCombatFlight(scene,{
     const mat=new T.MeshBasicMaterial({color,transparent:true,opacity:0.72,depthWrite:false})
     const m=new T.Mesh(smokeRingGeo,mat)
     m.position.copy(origin)
-    m.quaternion.setFromUnitVectors(_fwdZ,dir)
+    m.quaternion.setFromUnitVectors(new V(0,0,1),dir)
     root.add(m)
     smokeRings.push({mesh:m,mat,age:0,dir:dir.clone()})
   }
@@ -211,7 +204,6 @@ export function createAdvancedCombatFlight(scene,{
       if(wakeDrops.length>wakeMax*2){
         const old=wakeDrops.shift()
         root.remove(old.mesh)
-        old.mesh.material.dispose()
       }
     }
   }
@@ -227,21 +219,23 @@ export function createAdvancedCombatFlight(scene,{
   const innerGlow=new T.Mesh(new T.TorusGeometry(15.1,0.32,10,48),ringGlowMat)
   innerGlow.rotation.x=PI/2
   satRing.add(mainTorus,innerGlow)
-  const finGeo=new T.BoxGeometry(1.4,3.4,2.8)
   for(let i=0;i<6;i++){
     const a=i*PI/3
-    const fin=new T.Mesh(finGeo,ringMat)
+    const fin=new T.Mesh(new T.BoxGeometry(1.4,3.4,2.8),ringMat)
     fin.position.set(cos(a)*16.8,0,sin(a)*16.8)
     fin.rotation.y=-a
     satRing.add(fin)
   }
   root.add(satRing)
 
-  // ── 6. Pooled Diamond Paint Brackets (zero innerHTML churn) ──────────────
-  const MAX_PAINT_DIAMONDS=9
-  const paintDiamonds=[]
+  // ── 6. High-altitude re-entry thermal cone removed (keep light wind only) ──
 
-  // ── 7. HUD Elements: Diamond Paint Brackets, Finisher Prompt, Shimmer Callout
+  // ── 7. Curved Homing Micro-Missiles Pool (Item 6) ────────────────────────
+  const paintedMissiles=[]
+  const missileGeo=new T.ConeGeometry(0.11,0.68,8).rotateX(PI/2)
+  const missileMat=new T.MeshStandardMaterial({color:0xf2f4f8,metalness:0.8,roughness:0.22,emissive:0xff6a24,emissiveIntensity:0.8})
+
+  // ── 8. HUD Elements: Diamond Paint Brackets, Finisher Prompt, Shimmer Callout
   let hudLayer=null,finisherEl=null,shimmerEl=null,paintLayer=null
   function ensureHud(){
     if(hudLayer||typeof document==='undefined')return
@@ -251,13 +245,6 @@ export function createAdvancedCombatFlight(scene,{
     hudLayer.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:34;font-family:Type,"JetBrains Mono",monospace;'
     paintLayer=document.createElement('div')
     paintLayer.style.cssText='position:absolute;inset:0;pointer-events:none;'
-    for(let i=0;i<MAX_PAINT_DIAMONDS;i++){
-      const d=document.createElement('div')
-      d.hidden=true
-      d.style.cssText='position:absolute;left:0;top:0;width:24px;height:24px;margin:-12px 0 0 -12px;border:2px solid #ffbe3b;box-shadow:0 0 12px rgba(255,190,59,.75);will-change:transform;'
-      paintLayer.appendChild(d)
-      paintDiamonds.push(d)
-    }
     finisherEl=document.createElement('div')
     finisherEl.hidden=true
     finisherEl.style.cssText='position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);padding:10px 20px;border:2px solid #ffbe3b;background:rgba(12,18,30,.9);color:#fff2cc;font-weight:900;font-size:14px;letter-spacing:.14em;text-transform:uppercase;box-shadow:0 0 28px rgba(255,190,59,.45);'
@@ -267,9 +254,6 @@ export function createAdvancedCombatFlight(scene,{
     shimmerEl.style.cssText='position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);padding:7px 18px;border-bottom:2px solid #66f0ff;background:linear-gradient(90deg,transparent,rgba(8,22,38,.88),transparent);color:#bff7ff;font-weight:900;font-size:15px;letter-spacing:.18em;text-transform:uppercase;text-shadow:0 0 14px #55e8ff;'
     hudLayer.append(paintLayer,finisherEl,shimmerEl)
     host.appendChild(hudLayer)
-  }
-  function hidePaintDiamonds(){
-    for(const d of paintDiamonds)if(!d.hidden)d.hidden=true
   }
 
   // ── Runtime State ────────────────────────────────────────────────────────
@@ -319,21 +303,21 @@ export function createAdvancedCombatFlight(scene,{
     const dist=_v1.length()
     if(dist>115||dist<1.5)return false
     _v1.divideScalar(dist)
-    _v2.copy(lockedTarget.pos).addScaledVector(_v1,-2.2)
-    pos.lerp(_v2,0.78)
+    // Supersonic jet-boosted lunge directly into target
+    const snapPos=lockedTarget.pos.clone().addScaledVector(_v1,-2.2)
+    pos.lerp(snapPos,0.78)
     vel.copy(_v1).multiplyScalar(68)
     state.meteorLungeTimer=0.35
-    const slamPt=_v2.copy(lockedTarget.pos)
+    const slamPt=lockedTarget.pos.clone()
     const dmg=92*(kit?.damage||1)*meleeMult
-    doDamage?.(slamPt,9.5,dmg,_v1,'slam',true)
+    damageAll?.(slamPt,9.5,dmg,_v1,'slam',true)
     const groundY=land?.ground?.(slamPt.x,slamPt.z)??0
-    _v3.set(slamPt.x,min(slamPt.y,groundY+0.2),slamPt.z)
-    spawnCrater(_v3,1.25)
+    spawnCrater(new V(slamPt.x,min(slamPt.y,groundY+0.2),slamPt.z),1.25)
     fx?.wave?.(slamPt,11)
-    fx?.hit?.(slamPt,_up,1.8)
+    fx?.hit?.(slamPt,new V(0,1,0),1.8)
     sound?.sonicBoom?.()
     notify?.('METEOR PUNCH   /   Supersonic Lock-On Slam!',1.2)
-    doStunt(250,'METEOR PUNCH')
+    onStuntScore?.(250,'METEOR PUNCH')
     return true
   }
 
@@ -344,12 +328,11 @@ export function createAdvancedCombatFlight(scene,{
     state.finisherActive=true
     state.finisherTimer=1.65
     state.finisherBoss=b
+    // Launch uppercut close-in
     pos.set(b.pos.x,b.pos.y+1.2,b.pos.z+2.6)
     vel.set(0,18,0)
-    _v1.set(b.pos.x,b.pos.y+1.6,b.pos.z)
-    fx?.wave?.(_v1,14)
-    _v1.y+=0.6
-    fx?.flash?.(_v1,kit?.color||0x66f0ff,3.4,0.22)
+    fx?.wave?.(b.pos.clone().setY(b.pos.y+1.6),14)
+    fx?.flash?.(b.pos.clone().setY(b.pos.y+2.2),kit?.color||0x66f0ff,3.4,0.22)
     sound?.impact?.(true)
     showShimmer('CINEMATIC FINISHER   /   UNIBEAM EXECUTION',1.8)
     return true
@@ -363,20 +346,82 @@ export function createAdvancedCombatFlight(scene,{
     state.overchargeReady=false
     chargeRing.visible=false
     const hit=trace?.(origin,dir,320,0.35,true)
-    const end=hit?.point||_v1.copy(origin).addScaledVector(dir,260)
+    const end=hit?.point||origin.clone().addScaledVector(dir,260)
     fx?.shot?.(origin,end,true)
     fx?.wave?.(end,8+charge*7)
-    fx?.hit?.(end,hit?.normal||_v2.copy(dir).negate(),1.8+charge)
+    fx?.hit?.(end,hit?.normal||dir.clone().negate(),1.8+charge)
     const dmg=(68+charge*64)*(kit?.damage||1)*powerMult
-    doDamage?.(end,7.5+charge*4,dmg,dir,'shock',true)
+    damageAll?.(end,7.5+charge*4,dmg,dir,'shock',true)
     if(hit?.building&&blocks?.damage){
       blocks.damage(end,6.5+charge*5,dir,hit,true)
     }
-    _v3.copy(origin).addScaledVector(dir,1.2)
-    spawnSmokeRing(_v3,dir,kit?.color||0x7beeff)
+    spawnSmokeRing(origin.clone().addScaledVector(dir,1.2),dir,kit?.color||0x7beeff)
     sound?.sonicBoom?.()
     notify?.('REPULSOR OVERCHARGE   /   Concussive Blast!',1.1)
     return true
+  }
+
+  // ── Item 6: Multi-Target Painted Micro-Missile Lock ──────────────────────
+  function updateMissilePaint(dt,holding,{camPos,camDir,cap=6,kit}){
+    ensureHud()
+    if(holding){
+      state.paintingMissiles=true
+      state.paintTick-=dt
+      if(state.paintTick<=0&&state.paintedTargets.length<cap){
+        state.paintTick=0.14
+        const list=getHostiles?.()||[]
+        let best=null,bestDot=0.78
+        for(const h of list){
+          const hp=Array.isArray(h.pos)?new V(h.pos[0],h.pos[1]+1.1,h.pos[2]):h.pos
+          if(!hp)continue
+          const id=h.id||`${Math.round(hp.x)}_${Math.round(hp.z)}`
+          if(state.paintedTargets.some(t=>t.id===id))continue
+          const dist=camPos.distanceTo(hp)
+          if(dist<2||dist>SKILL_TARGET_LOCK_RANGE)continue
+          const dot=_v1.copy(hp).sub(camPos).divideScalar(dist).dot(camDir)
+          if(dot>bestDot){bestDot=dot;best={id,pos:hp.clone(),label:(h.type||'TARGET').toUpperCase(),isBoss:!!h.isBoss}}
+        }
+        if(best){
+          state.paintedTargets.push(best)
+          sound?.lockChime?.()
+        }
+      }
+      // Render diamond lock brackets on HUD
+      if(paintLayer&&camera){
+        let html=''
+        for(let i=0;i<state.paintedTargets.length;i++){
+          const t=state.paintedTargets[i]
+          _v2.copy(t.pos).project(camera)
+          if(_v2.z>1)continue
+          const sx=(_v2.x*0.5+0.5)*innerWidth
+          const sy=(-_v2.y*0.5+0.5)*innerHeight
+          html+=`<div style="position:absolute;left:${sx.toFixed(1)}px;top:${sy.toFixed(1)}px;transform:translate(-50%,-50%) rotate(45deg);width:26px;height:26px;border:2px solid #ffbe3b;box-shadow:0 0 10px rgba(255,190,59,.75);"></div>
+          <div style="position:absolute;left:${sx.toFixed(1)}px;top:${(sy-24).toFixed(1)}px;transform:translate(-50%,-50%);font-size:9px;font-weight:800;color:#ffe699;text-shadow:0 1px 3px #000;">LOCK 0${i+1}</div>`
+        }
+        paintLayer.innerHTML=html
+      }
+      return 0
+    }else if(state.paintingMissiles){
+      state.paintingMissiles=false
+      if(paintLayer)paintLayer.innerHTML=''
+      const targets=state.paintedTargets.splice(0)
+      if(!targets.length)return 0
+      const launchFrom=hero?.root?.position?hero.root.position.clone().add(new V(0,1.55,0)):camPos.clone()
+      for(let i=0;i<targets.length;i++){
+        const tgt=targets[i]
+        const mesh=new T.Mesh(missileGeo,missileMat.clone())
+        const side=i%2?1:-1
+        const start=launchFrom.clone().add(new V(side*0.45,0.2+i*0.06,0))
+        const mid=start.clone().lerp(tgt.pos,0.45).add(new V(side*(5+i*1.8),4+i*1.1,0))
+        mesh.position.copy(start)
+        root.add(mesh)
+        paintedMissiles.push({mesh,start,mid,end:tgt.pos.clone(),t:0,dur:clamp(start.distanceTo(tgt.pos)/92,0.35,1.5),dmg:42*(kit?.damage||1),color:kit?.color||0xffbe3b})
+      }
+      sound?.combat?.('orb')
+      notify?.(`MICRO-MISSILE SALVO   /   ${targets.length} PAINTED LOCKS LAUNCHED!`,1.3)
+      return targets.length
+    }
+    return 0
   }
 
   // ── Item 7: Mid-Air Parry & Shock-Counter ────────────────────────────────
@@ -394,12 +439,11 @@ export function createAdvancedCombatFlight(scene,{
     fx?.flash?.(origin,0x66f0ff,2.8,0.16)
     if(attackerPos){
       fx?.shot?.(origin,attackerPos,true)
-      _v1.copy(attackerPos).sub(origin).normalize()
-      doDamage?.(attackerPos,4.2,damageAmt*res.reflectMult*(kit?.damage||1),_v1,'parry',true)
+      damageAll?.(attackerPos,4.2,damageAmt*res.reflectMult*(kit?.damage||1),attackerPos.clone().sub(origin).normalize(),'parry',true)
     }
     sound?.combat?.('absorb')
     showShimmer('SHOCK-COUNTER PARRY   /   +10% ARC POWER',1.4)
-    doStunt(180,'SHOCK PARRY')
+    onStuntScore?.(180,'SHOCK PARRY')
     return res
   }
 
@@ -417,10 +461,8 @@ export function createAdvancedCombatFlight(scene,{
     const res=evaluateBackblast({firing,boosting,aimDotForward:dot})
     if(!res.triggered)return false
     vel.addScaledVector(heading,res.speedKick)
-    _v1.set(pos.x,pos.y+1.1,pos.z)
-    _v2.copy(aimDir).negate()
-    spawnSmokeRing(_v1,_v2,kit?.color||0x7beeff)
-    fx?.flash?.(_v1,kit?.color||0x7beeff,1.9,0.11)
+    spawnSmokeRing(pos.clone().add(new V(0,1.1,0)),aimDir.clone().negate(),kit?.color||0x7beeff)
+    fx?.flash?.(pos.clone().add(new V(0,1.1,0)),kit?.color||0x7beeff,1.9,0.11)
     notify?.('REPULSOR BACKBLAST   /   Speed Kick!',0.85)
     return true
   }
@@ -431,26 +473,26 @@ export function createAdvancedCombatFlight(scene,{
     state.cobraTimer=0.85
     sound?.trick?.('drift')
     showShimmer('COBRA AIRBRAKE FLIP',1.1)
-    doStunt(140,'COBRA FLIP')
+    onStuntScore?.(140,'COBRA FLIP')
     return true
   }
 
   let paintActive=false,paintCap=6,paintTargets=[]
   function startMissilePaint(cap=6){
     paintActive=true
-    paintCap=clamp(cap|0,2,MAX_PAINT_DIAMONDS)
-    paintTargets.length=0
+    paintCap=clamp(cap|0,2,9)
+    paintTargets=[]
   }
   function releaseMissilePaint(){
     paintActive=false
     const out=paintTargets.map(t=>t.pos.clone())
-    paintTargets.length=0
-    hidePaintDiamonds()
+    paintTargets=[]
+    if(paintLayer)paintLayer.innerHTML=''
     return out
   }
   function tryReflect(origin,dir,amt=14){
     if(state.guardActiveTimer<=0)return false
-    const atkPos=origin&&dir?_v2.copy(origin).addScaledVector(dir,-22):null
+    const atkPos=origin&&dir?origin.clone().addScaledVector(dir,-22):null
     return !!checkIncomingParry(origin,atkPos,amt).parried
   }
   function triggerMeteorPunch(pos,vel,lockedPos,dmg=65){
@@ -468,10 +510,10 @@ export function createAdvancedCombatFlight(scene,{
     }
     const {
       pos,vel,yaw=0,pitch=0,flying=false,diving=false,
-      kit,activeMap='city',lockedTarget,onSatBoost,onCobraPitch
+      kit,power=1,activeMap='city',lockedTarget,onSatBoost,onCobraPitch
     }=opts
-    const heading=opts.heading||_heading.set(-sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))
-    const lateral=opts.lateral||_lateral.set(cos(yaw),0,-sin(yaw))
+    const heading=opts.heading||new V(-sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))
+    const lateral=opts.lateral||new V(cos(yaw),0,-sin(yaw))
     const burning=!!(opts.burning??opts.boosting)
     const rmb=!!(opts.rmb??opts.aiming)
     const lmb=!!opts.lmb
@@ -484,12 +526,14 @@ export function createAdvancedCombatFlight(scene,{
       if((codes.includes('AltLeft')||codes.includes('AltRight'))&&opts.holdingAlt)return true
       return false
     })
+    let satBoostTriggered=false
+    let windowShatterTriggered=false
     ensureHud()
     if(paintActive&&opts.camera){
       const cands=(getHostiles?.()||[]).slice(0,paintCap*3)
       for(const h of cands){
         if(paintTargets.length>=paintCap)break
-        const hp=h.pos?.isVector3?h.pos:Array.isArray(h.pos)?_v1.set(h.pos[0],h.pos[1],h.pos[2]):null
+        const hp=h.pos?.isVector3?h.pos:Array.isArray(h.pos)?new V(h.pos[0],h.pos[1],h.pos[2]):null
         if(hp&&(!pos||pos.distanceTo(hp)<=SKILL_TARGET_LOCK_RANGE)&&!paintTargets.some(p=>p.pos.distanceToSquared(hp)<4)){
           paintTargets.push({pos:hp.clone()})
           sound?.click?.()
@@ -497,22 +541,14 @@ export function createAdvancedCombatFlight(scene,{
       }
       if(paintLayer){
         const w=window.innerWidth||1280,h=window.innerHeight||720
-        for(let i=0;i<MAX_PAINT_DIAMONDS;i++){
-          const el=paintDiamonds[i]
-          if(!el)continue
-          if(i>=paintTargets.length){
-            if(!el.hidden)el.hidden=true
-            continue
-          }
+        let html=''
+        for(let i=0;i<paintTargets.length;i++){
           _v1.copy(paintTargets[i].pos).project(opts.camera)
-          if(_v1.z>1){
-            if(!el.hidden)el.hidden=true
-            continue
-          }
+          if(_v1.z>1)continue
           const sx=(_v1.x*.5+.5)*w,sy=(-_v1.y*.5+.5)*h
-          el.hidden=false
-          el.style.transform=`translate3d(${sx.toFixed(1)}px,${sy.toFixed(1)}px,0) rotate(45deg)`
+          html+=`<div style="position:absolute;left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px;width:24px;height:24px;margin:-12px 0 0 -12px;border:2px solid #ffbe3b;transform:rotate(45deg);box-shadow:0 0 12px rgba(255,190,59,.75);"></div>`
         }
+        paintLayer.innerHTML=html
       }
     }
     state.guardActiveTimer=max(0,state.guardActiveTimer-dt)
@@ -521,13 +557,6 @@ export function createAdvancedCombatFlight(scene,{
     state.satBoostCD=max(0,state.satBoostCD-dt)
     state.hydroSprayCD=max(0,state.hydroSprayCD-dt)
     state.meteorLungeTimer=max(0,state.meteorLungeTimer-dt)
-
-    // Tick gate cooldowns unconditionally so cooled gates delete cleanly
-    for(const [id,cd] of state.gateCooldowns){
-      const next=cd-dt
-      if(next<=0)state.gateCooldowns.delete(id)
-      else state.gateCooldowns.set(id,next)
-    }
 
     if(state.shimmerTimer>0){
       state.shimmerTimer=max(0,state.shimmerTimer-dt)
@@ -544,11 +573,10 @@ export function createAdvancedCombatFlight(scene,{
     if(state.finisherActive){
       state.finisherTimer-=dt
       if(state.finisherBoss&&state.finisherTimer<=0.75&&state.finisherTimer+dt>0.75){
-        _v1.set(state.finisherBoss.pos.x,state.finisherBoss.pos.y+1.8,state.finisherBoss.pos.z)
-        _v2.set(pos.x,pos.y+1.3,pos.z)
-        fx?.shot?.(_v2,_v1,true)
-        fx?.wave?.(_v1,24)
-        fx?.hit?.(_v1,_up,2.6)
+        const bp=state.finisherBoss.pos.clone().setY(state.finisherBoss.pos.y+1.8)
+        fx?.shot?.(pos.clone().setY(pos.y+1.3),bp,true)
+        fx?.wave?.(bp,24)
+        fx?.hit?.(bp,new V(0,1,0),2.6)
         sound?.thunderclap?.()
         bosses?.hurtBoss?.(99999)
       }
@@ -589,25 +617,24 @@ export function createAdvancedCombatFlight(scene,{
       }
     }else if(!lmb&&state.overchargeTime>0){
       if(state.overchargeReady){
-        if(hero?.palms?.[0])hero.palms[0].getWorldPosition(_v1)
-        else _v1.set(pos.x,pos.y+1.4,pos.z)
-        camera.getWorldDirection(_v2).normalize()
-        releaseOvercharge({origin:_v1,dir:_v2,kit})
+        const origin=hero?.palms?.[0]?hero.palms[0].getWorldPosition(new V()):pos.clone().add(new V(0,1.4,0))
+        const dir=camera.getWorldDirection(new V()).normalize()
+        releaseOvercharge({origin,dir,kit})
       }
       state.overchargeTime=0
       state.overchargeReady=false
       chargeRing.visible=false
     }
 
-    // Item 11: Wind-Tunnel Building Wake & Drafts (guarded to canyon altitude)
+    // Item 11: Wind-Tunnel Building Wake & Drafts + Item 14: Supersonic Glass Shatter
     const speed=vel?vel.length():0
     state.windTunnelActive=false
     state.windRechargeBonus=0
-    if(flying&&activeMap==='city'&&blocks?.ray&&speed>20&&pos.y>8&&pos.y<210){
-      _v1.set(pos.x,pos.y+1.2,pos.z)
+    if(flying&&activeMap==='city'&&blocks?.ray&&speed>18){
+      _v1.copy(pos).y+=1.2
       const hitL=blocks.ray(_v1,lateral,18,0.4)
-      _v2.copy(lateral).negate()
-      const hitR=blocks.ray(_v1,_v2,18,0.4)
+      const negLat=_v2.copy(lateral).negate()
+      const hitR=blocks.ray(_v1,negLat,18,0.4)
       const wt=computeWindTunnelBonus({leftDist:hitL?.distance??99,rightDist:hitR?.distance??99,speed,altitude:pos.y})
       if(wt.active){
         state.windTunnelActive=true
@@ -627,12 +654,11 @@ export function createAdvancedCombatFlight(scene,{
         state.hydroCombo=hydro.nextCombo
         state.hydroTimer=0
         showShimmer(`HYDRO-SKIM ×${state.hydroCombo}`,1.0)
-        doStunt(80*state.hydroCombo,'HYDRO-SKIM')
+        onStuntScore?.(80*state.hydroCombo,'HYDRO-SKIM')
       }
       if(state.hydroSprayCD<=0){
         state.hydroSprayCD=0.06
-        _v1.set(pos.x,groundY,pos.z)
-        spawnHydroSpray(_v1,yaw,hydro.sprayIntensity)
+        spawnHydroSpray(new V(pos.x,groundY,pos.z),yaw,hydro.sprayIntensity)
       }
     }else if(state.hydroCombo>1&&(!isWater||pos.y-groundY>5)){
       state.hydroCombo=1
@@ -683,7 +709,7 @@ export function createAdvancedCombatFlight(scene,{
         fx?.wave?.(pos,22)
         sound?.sonicBoom?.()
         showShimmer('VERONICA SAT-BOOST SLINGSHOT   /   MACH 2!',2.4)
-        doStunt(500,'SAT-BOOST')
+        onStuntScore?.(500,'SAT-BOOST')
         onSatBoost?.()
       }
     }
@@ -691,7 +717,8 @@ export function createAdvancedCombatFlight(scene,{
     // Item 19: Bridge-Cable & Arch Threading Bonuses
     if(flying&&speed>26&&activeMap==='city'){
       for(const g of THREAD_GATES){
-        if((state.gateCooldowns.get(g.id)||0)>0)continue
+        const cd=state.gateCooldowns.get(g.id)||0
+        if(cd>0){state.gateCooldowns.set(g.id,cd-dt);continue}
         const d=hypot(pos.x-g.x,pos.y-g.y,pos.z-g.z)
         if(d<g.r){
           state.gateCooldowns.set(g.id,6.0)
@@ -699,8 +726,31 @@ export function createAdvancedCombatFlight(scene,{
           const pts=200*state.needleStreak
           showShimmer(`NEEDLE THREAD ×${state.needleStreak}   /   +${pts} STUNT`,2.0)
           sound?.lockChime?.()
-          doStunt(pts,g.label)
+          onStuntScore?.(pts,g.label)
         }
+      }
+    }
+
+    // Update active curved painted micro-missiles
+    for(let i=paintedMissiles.length-1;i>=0;i--){
+      const m=paintedMissiles[i]
+      m.t+=dt/m.dur
+      const u=clamp(m.t,0,1),iu=1-u
+      // Quadratic Bezier curved homing trajectory
+      _v1.set(
+        iu*iu*m.start.x+2*iu*u*m.mid.x+u*u*m.end.x,
+        iu*iu*m.start.y+2*iu*u*m.mid.y+u*u*m.end.y,
+        iu*iu*m.start.z+2*iu*u*m.mid.z+u*u*m.end.z
+      )
+      m.mesh.lookAt(_v1)
+      m.mesh.position.copy(_v1)
+      if(m.t>=1){
+        fx?.hit?.(m.end,new V(0,1,0),1.2)
+        fx?.wave?.(m.end,5.2)
+        damageAll?.(m.end,5.5,m.dmg,_v2.copy(m.end).sub(m.start).normalize(),'salvo',true)
+        sound?.impact?.()
+        root.remove(m.mesh)
+        paintedMissiles.splice(i,1)
       }
     }
 
@@ -733,51 +783,26 @@ export function createAdvancedCombatFlight(scene,{
       c.age+=dt
       c.core.material.opacity=max(0,0.75*(1-c.age/4.5))
       if(c.age>=c.maxAge){
-        disposeCrater(c)
+        root.remove(c.group)
         craters.splice(i,1)
       }
     }
     return {
-      windRechargeBonus:state.windRechargeBonus||0
+      windRechargeBonus:state.windRechargeBonus||0,
+      satBoostSlingshot:satBoostTriggered,
+      windowShatter:windowShatterTriggered
     }
-  }
-
-  function reset(){
-    while(craters.length)disposeCrater(craters.pop())
-    while(smokeRings.length){const r=smokeRings.pop();root.remove(r.mesh);r.mat.dispose()}
-    while(wakeDrops.length){const w=wakeDrops.pop();root.remove(w.mesh);w.mesh.material.dispose()}
-    paintActive=false
-    paintTargets.length=0
-    state.paintingMissiles=false
-    state.paintedTargets.length=0
-    state.overchargeTime=0
-    state.overchargeReady=false
-    state.guardActiveTimer=0
-    state.cobraTimer=0
-    state.hydroCombo=1
-    state.hydroTimer=0
-    state.finisherActive=false
-    state.finisherTimer=0
-    state.finisherBoss=null
-    state.shimmerTimer=0
-    state.meteorLungeTimer=0
-    state.gateCooldowns.clear()
-    chargeRing.visible=false
-    if(finisherEl)finisherEl.hidden=true
-    if(shimmerEl)shimmerEl.hidden=true
-    hidePaintDiamonds()
   }
 
   return {
     root,
     state,
     update,
-    reset,
-    clear:reset,
     tryMeteorPunch,
     triggerMeteorPunch,
     tryBossFinisher,
     releaseOvercharge,
+    updateMissilePaint,
     startMissilePaint,
     releaseMissilePaint,
     registerGuardPress,

@@ -38,7 +38,6 @@ function join(parts) {
   g.setAttribute('color',new T.BufferAttribute(tint,3))
   g.setAttribute('dyeRule',new T.BufferAttribute(selector,2))
   g.setIndex(indices)
-  g.computeBoundingSphere()
   return g
 }
 
@@ -188,7 +187,6 @@ export function patrolKit(role,index,hips,chest,head,legs,arms){
     geom.setAttribute(key,new T.BufferAttribute(data,size))
   }
   geom.setIndex(indices)
-  geom.computeBoundingSphere()
   geom.name='Meridian · '+role
   return geom
 }

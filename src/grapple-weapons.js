@@ -46,23 +46,9 @@ export function createGrappleWeapons(scene,{
   let payloadMesh=null
   let throwTimer=0
   const pos=new V(),vel=new V(),mid=new V()
-  const _anchor=new V(),_desired=new V(),_dir=new V(),_up=new V(0,1,0)
-
-  function disposePayload(){
-    if(!payloadMesh)return
-    const geos=new Set(),mats=new Set()
-    payloadMesh.traverse(o=>{
-      if(o.geometry)geos.add(o.geometry)
-      if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])mats.add(m)
-    })
-    for(const g of geos)g.dispose?.()
-    for(const m of mats)m.dispose?.()
-    holder.remove(payloadMesh)
-    payloadMesh=null
-  }
 
   function buildPayload(kind){
-    disposePayload()
+    if(payloadMesh){holder.remove(payloadMesh)}
     const g=new T.Group()
     const mat=new T.MeshStandardMaterial({color:kind.color,metalness:.68,roughness:.32})
     const dark=new T.MeshStandardMaterial({color:0x1b2028,metalness:.55,roughness:.45})
@@ -83,9 +69,8 @@ export function createGrappleWeapons(scene,{
     }else if(kind.id==='container'){
       const box=new T.Mesh(new T.BoxGeometry(sx,sy,sz),mat)
       g.add(box)
-      const ribGeo=new T.BoxGeometry(sx+.08,sy*.94,.14)
       for(let i=-4;i<=4;i++){
-        const rib=new T.Mesh(ribGeo,dark)
+        const rib=new T.Mesh(new T.BoxGeometry(sx+.08,sy*.94,.14),dark)
         rib.position.z=i*.58;g.add(rib)
       }
     }else if(kind.id==='drone'){
@@ -95,9 +80,8 @@ export function createGrappleWeapons(scene,{
       head.position.y=.78;g.add(head)
       const visor=new T.Mesh(new T.BoxGeometry(.3,.08,.18),glow)
       visor.position.set(0,.78,.2);g.add(visor)
-      const wingGeo=new T.BoxGeometry(.72,.14,.34)
       for(const s of [-1,1]){
-        const wing=new T.Mesh(wingGeo,mat)
+        const wing=new T.Mesh(new T.BoxGeometry(.72,.14,.34),mat)
         wing.position.set(s*.58,.25,-.14);wing.rotation.z=-s*.25;g.add(wing)
       }
     }else if(kind.id==='tanker'||kind.id==='cryo'){
@@ -108,9 +92,8 @@ export function createGrappleWeapons(scene,{
     }else if(kind.id==='pillar'){
       const col=new T.Mesh(new T.CylinderGeometry(sx*.52,sx*.58,sz,10),mat)
       col.rotation.x=PI/2;g.add(col)
-      const capGeo=new T.BoxGeometry(sx*1.1,sx*1.1,.28)
       for(const z of [-sz*.48,sz*.48]){
-        const cap=new T.Mesh(capGeo,dark)
+        const cap=new T.Mesh(new T.BoxGeometry(sx*1.1,sx*1.1,.28),dark)
         cap.position.z=z;g.add(cap)
       }
     }else{
@@ -183,33 +166,32 @@ export function createGrappleWeapons(scene,{
     holder.visible=false
     tether.visible=false
     for(const r of rings)r.visible=false
-    disposePayload()
-    fx?.wave?.(impactPos,rad)
-    fx?.hit?.(impactPos,_up,2.4)
-    fx?.flash?.(impactPos,currentKind.color,2.4,.14)
+    fx?.wave?.(impactPos.clone(),rad)
+    fx?.hit?.(impactPos.clone(),new V(0,1,0),2.4)
+    fx?.flash?.(impactPos.clone(),currentKind.color,2.4,.14)
     sound?.impact?.(true)
     onShake?.(.15,.22)
-    _dir.copy(vel).normalize()
-    damageArea?.(impactPos,rad,dmg,_dir,'shock',true)
+    damageArea?.(impactPos,rad,dmg,vel.clone().normalize(),'shock',true)
   }
 
   function update(dt,time,playerPos,heading,trace,land){
     if(state==='held'){
-      _anchor.set(playerPos.x,playerPos.y+1.35,playerPos.z)
-      _desired.copy(_anchor).addScaledVector(heading,7.2)
-      _desired.y+=sin(time*4.5)*.28
-      pos.lerp(_desired,1-Math.exp(-dt*14))
+      const anchor=playerPos.clone().setY(playerPos.y+1.35)
+      const desired=anchor.clone().addScaledVector(heading,7.2)
+      desired.y+=sin(time*4.5)*.28
+      pos.lerp(desired,1-Math.exp(-dt*14))
       holder.position.copy(pos)
       holder.rotation.set(sin(time*2.1)*.25,time*1.6,cos(time*1.8)*.2)
 
-      mid.addVectors(_anchor,pos).multiplyScalar(.5)
+      // Update repulsor tether beam + traveling magnetic rings
+      mid.addVectors(anchor,pos).multiplyScalar(.5)
       tether.position.copy(mid)
       tether.lookAt(pos)
-      const dist=Math.max(.4,_anchor.distanceTo(pos))
+      const dist=Math.max(.4,anchor.distanceTo(pos))
       tether.scale.set(1,1,dist)
       for(let i=0;i<rings.length;i++){
         const u=((time*1.5+i/rings.length)%1)
-        rings[i].position.lerpVectors(_anchor,pos,u)
+        rings[i].position.lerpVectors(anchor,pos,u)
         rings[i].lookAt(pos)
       }
       return
@@ -217,8 +199,8 @@ export function createGrappleWeapons(scene,{
     if(state==='thrown'){
       throwTimer-=dt
       const stepDist=vel.length()*dt
-      _dir.copy(vel).normalize()
-      const hit=trace?.(pos,_dir,stepDist+1.4,.85,true)
+      const dir=vel.clone().normalize()
+      const hit=trace?.(pos,dir,stepDist+1.4,.85,true)
       if(hit?.point){
         detonate(hit.point)
         return
@@ -238,7 +220,6 @@ export function createGrappleWeapons(scene,{
   function reset(){
     state='idle';holder.visible=false;tether.visible=false
     for(const r of rings)r.visible=false
-    disposePayload()
   }
 
   return {

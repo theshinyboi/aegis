@@ -10,9 +10,6 @@ const bufferCache = new Map()
  */
 export function fetchGlbBuffer(url, label = 'GLB') {
   if (!url || typeof fetch !== 'function') return Promise.resolve(null)
-  if (typeof location !== 'undefined' && location.protocol === 'file:' && !/^(?:data|blob):/i.test(url)) {
-    return Promise.resolve(null)
-  }
   const existing = bufferCache.get(url)
   if (existing) return existing
 
@@ -71,11 +68,8 @@ export function registerSpecularGlossinessPlugin(loader, defaults = {}) {
 
   loader.register(parser => ({
     name: 'KHR_materials_pbrSpecularGlossiness',
-    getMaterialType(materialIndex) {
-      const materialDef = parser.json.materials?.[materialIndex]
-      return materialDef?.extensions?.KHR_materials_pbrSpecularGlossiness
-        ? THREE.MeshStandardMaterial
-        : null
+    getMaterialType() {
+      return THREE.MeshStandardMaterial
     },
     extendMaterialParams(materialIndex, materialParams) {
       const materialDef = parser.json.materials?.[materialIndex]
@@ -100,12 +94,20 @@ export function registerSpecularGlossinessPlugin(loader, defaults = {}) {
           parser.assignTexture(materialParams, 'map', ext.diffuseTexture, THREE.SRGBColorSpace)
         )
       }
-      if (ext.specularGlossinessTexture && !materialParams.roughnessMap) {
-        // Keep roughness scalar balanced rather than decoding an unused texture into GPU memory
-        materialParams.roughness = THREE.MathUtils.clamp(
-          Math.min(materialParams.roughness, 0.42),
-          minRoughness,
-          maxRoughness
+      if (ext.specularGlossinessTexture) {
+        pending.push(
+          parser.getDependency('texture', ext.specularGlossinessTexture.index).then(tex => {
+            if (!tex) return
+            tex.colorSpace = THREE.NoColorSpace
+            // Keep roughness scalar balanced rather than inverting RGB specular directly
+            if (!materialParams.roughnessMap) {
+              materialParams.roughness = THREE.MathUtils.clamp(
+                Math.min(materialParams.roughness, 0.42),
+                minRoughness,
+                maxRoughness
+              )
+            }
+          })
         )
       }
       return Promise.all(pending)
@@ -254,36 +256,7 @@ export function splitGeometryByIslands(geometry, weldScale = 200) {
 export function bakeMeshGeometry(mesh, relativeMatrix) {
   const g = mesh.geometry.clone()
   g.applyMatrix4(relativeMatrix)
-  if (relativeMatrix.determinant() < 0) {
-    if (g.index) {
-      const idx = g.index.array
-      for (let i = 0; i < idx.length; i += 3) {
-        const tmp = idx[i + 1]
-        idx[i + 1] = idx[i + 2]
-        idx[i + 2] = tmp
-      }
-      g.index.needsUpdate = true
-    } else {
-      const pos = g.attributes.position
-      const norm = g.attributes.normal
-      const uv = g.attributes.uv
-      for (let i = 0; i < pos.count; i += 3) {
-        for (let c = 0; c < 3; c++) {
-          const p1 = pos.array[(i + 1) * 3 + c]; pos.array[(i + 1) * 3 + c] = pos.array[(i + 2) * 3 + c]; pos.array[(i + 2) * 3 + c] = p1
-          if (norm) { const n1 = norm.array[(i + 1) * 3 + c]; norm.array[(i + 1) * 3 + c] = norm.array[(i + 2) * 3 + c]; norm.array[(i + 2) * 3 + c] = n1 }
-        }
-        if (uv) {
-          for (let c = 0; c < 2; c++) {
-            const u1 = uv.array[(i + 1) * 2 + c]; uv.array[(i + 1) * 2 + c] = uv.array[(i + 2) * 2 + c]; uv.array[(i + 2) * 2 + c] = u1
-          }
-        }
-      }
-      pos.needsUpdate = true
-      if (norm) norm.needsUpdate = true
-      if (uv) uv.needsUpdate = true
-    }
-  }
-  if (!g.attributes.normal) g.computeVertexNormals()
+  g.computeVertexNormals()
   g.computeBoundingBox()
   g.computeBoundingSphere()
   return g

@@ -735,20 +735,17 @@ export function createTimesSquare(scene, { lots = [], towers = [], group: parent
     color: 0x8ce8ff, emissive: 0x1e6080, emissiveIntensity: 0.25, transparent: true, opacity: 0.46, roughness: 0.12, metalness: 0.2
   })
   const tktsSteps = 10
-  const stepGeo = new THREE.BoxGeometry(19, 0.44, 1.35)
-  const riserGeo = new THREE.BoxGeometry(18.6, 0.08, 0.06)
-  const riserMat = new THREE.MeshBasicMaterial({ color: 0xffc7c7 })
-  const railGeo = new THREE.BoxGeometry(0.18, 1.25, 13.5)
   for (let i = 0; i < tktsSteps; i++) {
+    const stepD = 15.2 - i * 1.15
     const stepY = 0.24 + i * 0.44
     const stepZ = -13.5 - i * 0.58
-    const stepMesh = new THREE.Mesh(stepGeo, tktsRedMat)
+    const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(19, 0.44, 1.35), tktsRedMat)
     stepMesh.position.set(0, stepY, stepZ)
     stepMesh.castShadow = stepMesh.receiveShadow = true
     tsRoot.add(stepMesh)
     registerSolid(0, stepY, stepZ, 19, 0.44, 1.35)
     // Crisp glowing white riser strip
-    const riser = new THREE.Mesh(riserGeo, riserMat)
+    const riser = new THREE.Mesh(new THREE.BoxGeometry(18.6, 0.08, 0.06), new THREE.MeshBasicMaterial({ color: 0xffc7c7 }))
     riser.position.set(0, stepY + 0.16, stepZ + 0.68)
     tsRoot.add(riser)
   }
@@ -758,7 +755,7 @@ export function createTimesSquare(scene, { lots = [], towers = [], group: parent
   tsRoot.add(tktsBacking)
   registerSolid(0, 2.2, -21.2, 19, 4.4, 5.2)
   for (const s of [-1, 1]) {
-    const rail = new THREE.Mesh(railGeo, glassRailMat)
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.25, 13.5), glassRailMat)
     rail.position.set(s * 9.55, 2.9, -17.5)
     rail.rotation.x = -0.35
     tsRoot.add(rail)
@@ -843,14 +840,10 @@ export function createTimesSquare(scene, { lots = [], towers = [], group: parent
 
   // East & West Broadway Theater Wing Facades + Marquees framing the Plaza
   const theaterArrays = { pos: [], norm: [], uv: [], idx: [] }
-  const wingGeo = new THREE.BoxGeometry(14, 26, 54)
-  const canopyGeo = new THREE.BoxGeometry(4.2, 1.8, 13.5)
-  const trimStripGeo = new THREE.BoxGeometry(4.35, 0.24, 13.65)
-  const trimStripMat = new THREE.MeshBasicMaterial({ color: 0xffe49c })
   for (const side of [-1, 1]) {
     const wx = side * 29.5
     const thH = 26
-    const wing = new THREE.Mesh(wingGeo, darkTowerMat)
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(14, thH, 54), darkTowerMat)
     wing.position.set(wx, thH * 0.5, -2)
     wing.castShadow = wing.receiveShadow = true
     tsRoot.add(wing)
@@ -864,10 +857,10 @@ export function createTimesSquare(scene, { lots = [], towers = [], group: parent
       roughness: 0.25
     })
     for (const mz of [-14, 10]) {
-      const canopy = new THREE.Mesh(canopyGeo, marqMat)
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.8, 13.5), marqMat)
       canopy.position.set(wx - side * 8.6, 5.2, mz)
       tsRoot.add(canopy)
-      const trimStrip = new THREE.Mesh(trimStripGeo, trimStripMat)
+      const trimStrip = new THREE.Mesh(new THREE.BoxGeometry(4.35, 0.24, 13.65), new THREE.MeshBasicMaterial({ color: 0xffe49c }))
       trimStrip.position.set(wx - side * 8.6, 6.1, mz)
       tsRoot.add(trimStrip)
     }

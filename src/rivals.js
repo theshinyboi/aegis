@@ -19,12 +19,12 @@ export const RIVALS_BLOCKED_KEYS=new Set([
   'KeyX','KeyI'
 ])
 
-const _barrageDir=new V(),_barrageRight=new V(),_barrageUp=new V(),_barrageTo=new V(),_defFwd=new V(0,0,-1),_defUp=new V(0,1,0)
+const _barrageDir=new V(),_barrageRight=new V(),_barrageUp=new V(),_barrageTo=new V()
 export function resolveCrosshairBarrageTarget({
   origin,camPos,camDir,lateral,foes=[],trace,slot=0
 }){
   const aimOrig=camPos??origin
-  _barrageDir.copy(camDir??_defFwd)
+  _barrageDir.copy(camDir??new V(0,0,-1))
   if(_barrageDir.lengthSq()<1e-6)_barrageDir.set(0,0,-1)
   else _barrageDir.normalize()
 
@@ -55,7 +55,7 @@ export function resolveCrosshairBarrageTarget({
   if(lateral){
     _barrageRight.copy(lateral).addScaledVector(_barrageDir,-lateral.dot(_barrageDir))
   }else{
-    _barrageRight.crossVectors(_defUp,_barrageDir)
+    _barrageRight.set(1,0,0).crossVectors(new V(0,1,0),_barrageDir)
   }
   if(_barrageRight.lengthSq()<1e-6)_barrageRight.set(1,0,0)
   else _barrageRight.normalize()
@@ -179,7 +179,6 @@ export function createRivalsSystem({
   scene.add(warmRoot)
 
   const chestPos=new V(),palmA=new V(),palmB=new V(),aimPoint=new V(),dir=new V(),stepVec=new V(),wakeHalf=new V()
-  const _aimDir=new V(),_crossPt=new V(),_beamDir=new V(),_endPt=new V(),_midPt=new V(),_upN=new V(0,1,0),_tmpPt=new V(),_tmpNext=new V()
 
   function getChestOrigin(pos,heading){
     if(hero?.spine){
@@ -347,8 +346,7 @@ export function createRivalsSystem({
     const aimOrig=camPos||eyePos
     const aimDir=camDir||heading
     const hit=trace(aimOrig,aimDir,320,0,true)
-    if(hit)aimPoint.copy(hit.point)
-    else aimPoint.copy(aimOrig).addScaledVector(aimDir,320)
+    aimPoint.copy(hit?hit.point:aimOrig.clone().addScaledVector(aimDir,320))
 
     if(hero?.palms?.length>=2){
       hero.palms[0].getWorldPosition(palmA)
@@ -389,8 +387,7 @@ export function createRivalsSystem({
     g.position.copy(start)
     scene.add(g)
     const hit=trace(aimOrig,aimDir,420,0,true)
-    if(hit)aimPoint.copy(hit.point)
-    else aimPoint.copy(aimOrig).addScaledVector(aimDir,420)
+    aimPoint.copy(hit?hit.point:aimOrig.clone().addScaledVector(aimDir,420))
     dir.subVectors(aimPoint,start).normalize()
     ultWarheads.push({
       mesh:g,ringA,ringB,
@@ -416,7 +413,7 @@ export function createRivalsSystem({
       return
     }
     const aimOrig=camPos||eyePos
-    const aimDir=_aimDir.copy(camDir||heading).normalize()
+    const aimDir=(camDir||heading).clone().normalize()
     clock+=dt
     pulseMatBase.uniforms.clock.value=clock
     pulseMatOverdrive.uniforms.clock.value=clock
@@ -475,8 +472,9 @@ export function createRivalsSystem({
         missileShot=.056
         missileLeft--
         const side=missileLeft%2===0?1:-1
-        const origin=_tmpPt.copy(getChestOrigin(pos,aimDir)).addScaledVector(lateral,side*.32)
-        origin.y+=.22
+        const origin=getChestOrigin(pos,aimDir).clone()
+          .addScaledVector(lateral,side*.32)
+          .add(new V(0,.22,0))
         const foes=getHostiles?.()||[]
         const targetPt=resolveCrosshairBarrageTarget({
           origin,camPos:aimOrig,camDir:aimDir,lateral,foes,trace,slot:missileLeft
@@ -499,12 +497,12 @@ export function createRivalsSystem({
       vel.x*=Math.exp(-dt*1.8);vel.z*=Math.exp(-dt*1.8)
       const origin=getChestOrigin(pos,aimDir)
       const aimHit=trace(aimOrig,aimDir,120,0,true)
-      const crossPt=aimHit?.point?aimHit.point:_crossPt.copy(aimOrig).addScaledVector(aimDir,120)
-      const beamDir=_beamDir.copy(crossPt).sub(origin).normalize()
+      const crossPt=aimHit?.point?aimHit.point:aimOrig.clone().addScaledVector(aimDir,120)
+      const beamDir=crossPt.clone().sub(origin).normalize()
       const maxRange=28.5
       const hit=trace(origin,beamDir,maxRange,.14,true)
       const len=hit&&Number.isFinite(hit.distance)?Math.max(.6,hit.distance):hit?.point?Math.max(.6,origin.distanceTo(hit.point)):maxRange
-      const endPt=hit?.point?hit.point:_endPt.copy(origin).addScaledVector(beamDir,len)
+      const endPt=hit?.point?hit.point:origin.clone().addScaledVector(beamDir,len)
 
       const beamHex=od?0x58ffe4:0x3ee4ff
       const u=unibeamMesh.material.uniforms
@@ -521,14 +519,14 @@ export function createRivalsSystem({
         unibeamTick=.075
         const dps=od?192:140
         const dealt=damageArea(endPt,od?3.1:2.2,dps*.075,beamDir,'beam',false)
-        _midPt.copy(origin).addScaledVector(beamDir,len*.55)
-        const dealtMid=damageArea(_midPt,od?2.4:1.7,dps*.055,beamDir,'beam',false)
+        const midPt=origin.clone().addScaledVector(beamDir,len*.55)
+        const dealtMid=damageArea(midPt,od?2.4:1.7,dps*.055,beamDir,'beam',false)
         if(dealt+dealtMid>0)addUltCharge(1.6)
         if(hit){
           if(!hit.enemy){
             damageBuilding?.(endPt,od?6.2:4.6,beamDir,hit)
           }
-          fx?.hit?.(endPt,hit.normal??_upN,od?.48:.34,true)
+          fx?.hit?.(endPt,hit.normal??new V(0,1,0),od?.48:.34,true)
           fx?.flash?.(endPt,beamHex,od?1.5:1.1,.06)
         }
       }
@@ -545,9 +543,9 @@ export function createRivalsSystem({
       p.life-=dt
       const stepDist=p.vel.length()*dt
       stepVec.copy(p.vel).normalize()
-      _tmpNext.copy(p.pos).addScaledVector(p.vel,dt)
+      const nextPos=p.pos.clone().addScaledVector(p.vel,dt)
       const worldHit=trace(p.pos,stepVec,stepDist+.22,.18,true)
-      const foeHit=findSegmentHostileHit(p.pos,_tmpNext,liveFoes,p.twin?.65:.5)
+      const foeHit=findSegmentHostileHit(p.pos,nextPos,liveFoes,p.twin?.65:.5)
       const hit=(foeHit&&(!worldHit||foeHit.distance<=worldHit.distance))?foeHit:worldHit
       if(hit||p.life<=0){
         const impact=hit?hit.point:p.pos
@@ -557,14 +555,14 @@ export function createRivalsSystem({
           const hits=damageArea(impact,5.0,totalDmg,stepVec,'pulse',!hit.enemy)
           if(hits>0)addUltCharge(p.twin?4.5:2.8)
           fx?.wave?.(impact,p.twin?5.4:4.2)
-          fx?.hit?.(impact,hit.normal??_upN,p.twin?.95:.6)
+          fx?.hit?.(impact,hit.normal??new V(0,1,0),p.twin?.95:.6)
           fx?.flash?.(impact,p.overdrive?0x66ffea:0x4ce8ff,p.twin?2.1:1.45,.11)
           sound?.combat?.('hit')
         }
         scene.remove(p.mesh)
         pulses.splice(i,1)
       }else{
-        p.pos.copy(_tmpNext)
+        p.pos.copy(nextPos)
         p.mesh.position.copy(p.pos)
         wakeHalf.set(0,p.twin?.13:.09,0)
         pulseWakes.push(p.lane,p.pos,wakeHalf,clock)
@@ -591,7 +589,7 @@ export function createRivalsSystem({
         damageArea(impact,26,460,stepVec,'slam',true)
         fx?.wave?.(impact,26)
         fx?.wave?.(impact,14)
-        fx?.hit?.(impact,hit?.normal??_upN,3.2)
+        fx?.hit?.(impact,hit?.normal??new V(0,1,0),3.2)
         fx?.flash?.(impact,0x8cfff0,5.2,.24)
         sound?.impact?.(true)
         onShake?.(.55,.95)

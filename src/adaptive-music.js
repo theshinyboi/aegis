@@ -112,7 +112,6 @@ export function createAdaptiveMusic(){
   function setVolume(v){volume=Math.max(0,Math.min(1,Number(v)||0))}
   function setEnabled(on){enabled=!!on}
 
-  let lastActiveVol=-1
   function update(dt){
     intensity+=(targetIntensity-intensity)*Math.min(1,dt*2.4)
     if(intensity>.08&&enabled&&!muted){
@@ -122,17 +121,11 @@ export function createAdaptiveMusic(){
     if(!ctx||!masterGain)return
     const now=ctx.currentTime
     const activeVol=(enabled&&!muted&&intensity>.05)?volume*intensity:0
-    if(activeVol===0&&lastActiveVol===0){
-      stepAccum=0
-      return
-    }
-    lastActiveVol=activeVol
     masterGain.gain.setTargetAtTime(activeVol,now,.08)
     bassGain.gain.setTargetAtTime(Math.min(1,intensity*1.2),now,.08)
     drumGain.gain.setTargetAtTime(Math.max(0,(intensity-.25)*1.3),now,.08)
     guitarGain.gain.setTargetAtTime(Math.max(0,(intensity-.5)*1.8),now,.08)
 
-    if(!enabled||muted||intensity<=.08){stepAccum=0;return}
     const bpm=mode==='f1'?148:(126+intensity*20)
     const stepDur=60/bpm/2 // 8th notes
     stepAccum+=dt

@@ -127,7 +127,6 @@ export function createTonyNewOutfitModel(parentGroup) {
       .then(gltf => {
         if (!gltf?.scene) {
           loading = false
-          failed = true
           return
         }
         buildFromGltf(gltf)

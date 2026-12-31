@@ -13,7 +13,7 @@ const EMERGENCY_TEMPLATES=[
 ]
 
 export function createJarvisVoice(scene,{
-  land,notify,sound,isMuted,isStepping,onTriggerAlertEncounter
+  land,notify,isMuted,isStepping,onTriggerAlertEncounter
 }={}){
   let lastSpoken='',lastSpeakAt=-20,lowHpWarned=false,fullRepairNoted=true
   let audioCtx=null
@@ -95,13 +95,7 @@ export function createJarvisVoice(scene,{
   }
 
   function commChirp(urgent=false){
-    if(isMuted?.()||isStepping?.())return
-    if(sound?.playSynthTone){
-      sound.playSynthTone(urgent?880:660,.055,.032,'sine','ui',0)
-      sound.playSynthTone(urgent?1175:880,.075,.028,'sine','ui',.055)
-      return
-    }
-    if(typeof window==='undefined')return
+    if(isMuted?.()||isStepping?.()||typeof window==='undefined')return
     const AC=window.AudioContext||window.webkitAudioContext
     if(!AC)return
     try{

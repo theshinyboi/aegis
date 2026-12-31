@@ -54,12 +54,12 @@ export function rig30(id,{head,spine,hip,limbs},{modules,mat,rgb,finish,title}){
   }
   for(const s of [-1,1]){
     const limb=limbs[+(s>0)]
-    if(id<27){
-      const shoulder=attach('shell',limb.arm,s,.03,.008,0)
-      shoulder.scale.multiplyScalar(id===25?.74:1.04)
-      const cuff=attach('bracer',limb.elbow,s,.083,-.163,0,id===26?bracer:undefined)
-      cuff.scale.multiplyScalar(id===25?.68:1)
-    }
+    const shoulder=attach('shell',limb.arm,s,.03,.008,0)
+    shoulder.scale.multiplyScalar(id===25?.74:1.04)
+    if(id>=27)shoulder.visible=false // keep clean streamlined silhouettes on all added armors
+    const cuff=attach('bracer',limb.elbow,s,.083,-.163,0,id===26?bracer:undefined)
+    cuff.scale.multiplyScalar(id===25?.68:1)
+    if(id>=27)cuff.visible=false
     if(id===25){
       const pivot=attach('spar',spine,s,.098,.384,.183,(m,side,k,state)=>{
         const lift=state.statue?.16:state.showcase?.32:Math.min(1,k.glide*2.35)
@@ -245,7 +245,6 @@ export function rig30(id,{head,spine,hip,limbs},{modules,mat,rgb,finish,title}){
           #include <opaque_fragment>
         `)
       }
-      m.userData={...(m.userData||{}),hasStealthCloak:true}
       return m
     }
     const obsidian=cloakMat(new T.MeshStandardMaterial({color:0x171b22,metalness:.62,roughness:.36}))
@@ -303,16 +302,12 @@ export function rig30(id,{head,spine,hip,limbs},{modules,mat,rgb,finish,title}){
     clampDisk.rotation.x=Math.PI/2;clampDisk.position.set(0,0,-.29);rotor.add(clampDisk)
     const tip=new T.Mesh(new T.TorusGeometry(.044,.009,6,14),pal33.glow)
     tip.position.set(0,0,-.34);carriage.add(tip)
-    let rotorAngle=0
     modules.push({mesh:turret,parent:spine,s:1,driver(_mesh,_side,k,state){
       const live=Math.max(state.autoTurret||0,state.crabCannon||0,state.nanoGun||0)
       const up=state.statue?.35:state.showcase?.6:Math.max(.25,live)
       carriage.rotation.x=(state.sightPitch||0)*.5*live-.15*(1-up)
       carriage.rotation.y=(state.turretYaw||0)*live
-      if(live>.05){
-        rotorAngle=(rotorAngle+(k.dt||0)*54*live)%(Math.PI*2)
-        rotor.rotation.z=rotorAngle
-      }
+      if(live>.05)rotor.rotation.z=k.t*54*live
     }})
   }
   if(id===35||id===36){
@@ -346,33 +341,24 @@ export function rig30(id,{head,spine,hip,limbs},{modules,mat,rgb,finish,title}){
     const gemGeo=new T.ExtrudeGeometry(diamondShape(.035,.043),{depth:.013,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.0025,bevelThickness:.0025})
     const gem=new T.Mesh(gemGeo,chrono)
     gem.position.set(0,.388,-.202);reactor.add(gem)
-    let lastReactorKey=''
     modules.push({mesh:reactor,parent:spine,s:1,driver(mesh,_side,k,state){
       if(!isM51&&state.rivalsGlbLive){mesh.visible=false;return}
       mesh.visible=true
-      const od=ease(state.rivalsOverdrive||0)
       if(isM51){
-        const odHi=od>0.15?1:0
-        const key=`${state.model51Skin||''}|${state.model51Mode||''}|${odHi}`
-        if(key!==lastReactorKey){
-          lastReactorKey=key
-          const skin=getModel51Skin(state.model51Skin)
-          const gc=skin.gearColors
-          scarlet.color.setHex(gc.shell)
-          gold.color.setHex(gc.trim)
-          carbon.color.setHex(gc.carbon)
-          const modeSpec=state.model51Mode?getModel51Mode(state.model51Mode):null
-          const targetHex=odHi?0x64ffea:(modeSpec&&state.model51Mode!=='assault'?modeSpec.hex:gc.energy)
-          modeTintColor.setHex(targetHex)
-        }
+        const skin=getModel51Skin(state.model51Skin)
+        const gc=skin.gearColors
+        scarlet.color.setHex(gc.shell)
+        gold.color.setHex(gc.trim)
+        carbon.color.setHex(gc.carbon)
+        const od=ease(state.rivalsOverdrive||0)
+        const modeSpec=state.model51Mode?getModel51Mode(state.model51Mode):null
+        const targetHex=od>0.15?0x64ffea:(modeSpec&&state.model51Mode!=='assault'?modeSpec.hex:gc.energy)
+        modeTintColor.setHex(targetHex)
       }else{
-        const odHi=od>0.15?1:0
-        const key=`rivals|${odHi}`
-        if(key!==lastReactorKey){
-          lastReactorKey=key
-          modeTintColor.setHex(odHi?0x64ffea:0x64f0ff)
-        }
+        const od=ease(state.rivalsOverdrive||0)
+        modeTintColor.setHex(od>0.15?0x64ffea:0x64f0ff)
       }
+      const od=ease(state.rivalsOverdrive||0)
       chrono.color.copy(modeTintColor)
       chrono.emissive.copy(modeTintColor).multiplyScalar(.82)
       chrono.emissiveIntensity=2.2+2.1*od+.38*Math.sin(k.t*12)*od
@@ -466,12 +452,10 @@ export function rig30(id,{head,spine,hip,limbs},{modules,mat,rgb,finish,title}){
         spectrePrisms.add(foil)
         prismFoils.push({foil,s})
       }
-      let haloAngle=0
       modules.push({mesh:spectrePrisms,parent:spine,s:1,driver(mesh,_s,k,state){
         mesh.visible=state.model51Skin==='chrono_spectre'
         if(!mesh.visible)return
-        haloAngle=(haloAngle+(k.dt||0)*1.2)%(Math.PI*2)
-        haloCore.rotation.z=haloAngle
+        haloCore.rotation.z=k.t*1.2
         for(const p of prismFoils){
           p.foil.position.y=.49+.028*Math.sin(k.t*3.2+p.s)
           p.foil.rotation.y=p.s*.18*Math.sin(k.t*2.1)
@@ -589,11 +573,6 @@ export function rig30(id,{head,spine,hip,limbs},{modules,mat,rgb,finish,title}){
     cuffShape.lineTo(.046,-.02);cuffShape.lineTo(.028,-.105)
     cuffShape.lineTo(-.028,-.105);cuffShape.lineTo(-.046,-.02);cuffShape.closePath()
     const cuffGeo=new T.ExtrudeGeometry(cuffShape,{depth:.042,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.005,bevelThickness:.004})
-    const collarGeo=new T.CylinderGeometry(.052,.058,.024,6)
-    const podTubeGeo=new T.CylinderGeometry(.011,.013,.12,8)
-    const podBoreGeo=new T.CircleGeometry(.009,10)
-    const emitterRailGeo=new T.CylinderGeometry(.012,.016,.165,10)
-    const emitterRingGeo=new T.TorusGeometry(.032,.007,7,16)
 
     for(const limb of limbs){
       const side=limb.s
@@ -601,13 +580,13 @@ export function rig30(id,{head,spine,hip,limbs},{modules,mat,rgb,finish,title}){
       pod.visible=false
       const housing=new T.Mesh(shroudGeo,scarlet)
       housing.castShadow=true;pod.add(housing)
-      const collar=new T.Mesh(collarGeo,gold)
+      const collar=new T.Mesh(new T.CylinderGeometry(.052,.058,.024,6),gold)
       collar.rotation.x=Math.PI/2;collar.position.set(0,.01,-.074);pod.add(collar)
       for(let t=0;t<3;t++){
         const tx=(t-1)*.031
-        const tube=new T.Mesh(podTubeGeo,carbon)
+        const tube=new T.Mesh(new T.CylinderGeometry(.011,.013,.12,8),carbon)
         tube.rotation.x=Math.PI/2;tube.position.set(tx,.008,-.035);pod.add(tube)
-        const bore=new T.Mesh(podBoreGeo,chrono)
+        const bore=new T.Mesh(new T.CircleGeometry(.009,10),chrono)
         bore.rotation.y=Math.PI;bore.position.set(tx,.008,-.097);pod.add(bore)
       }
       modules.push({mesh:pod,parent:limb.arm,s:side,driver(mesh,s,_k,state){
@@ -627,11 +606,10 @@ export function rig30(id,{head,spine,hip,limbs},{modules,mat,rgb,finish,title}){
       cowl.rotation.y=side*Math.PI/2
       cowl.position.set(side*.038,-.075,0)
       cuff.add(cowl)
-      const rail=new T.Mesh(emitterRailGeo,chrono)
+      const rail=new T.Mesh(new T.CylinderGeometry(.012,.016,.165,10),chrono)
       rail.position.set(side*.076,-.08,-.028);cuff.add(rail)
-      const ring=new T.Mesh(emitterRingGeo,gold)
+      const ring=new T.Mesh(new T.TorusGeometry(.032,.007,7,16),gold)
       ring.rotation.x=Math.PI/2;ring.position.set(side*.052,-.155,-.012);cuff.add(ring)
-      let ringAngle=0
       modules.push({mesh:cuff,parent:limb.wrist,s:side,driver(mesh,_s,k,state){
         if(!isM51&&state.rivalsGlbLive){mesh.visible=false;return}
         const raw=state.showcase||state.statue?0:Math.max(state.rivalsOverdrive||0,state.rivalsUnibeam||0,state.rivalsPulse||0)
@@ -639,16 +617,14 @@ export function rig30(id,{head,spine,hip,limbs},{modules,mat,rgb,finish,title}){
         mesh.visible=open>.015
         if(!mesh.visible)return
         mesh.scale.setScalar(.12+.88*open)
-        ringAngle=(ringAngle+(k.dt||0)*8*open)%(Math.PI*2)
-        ring.rotation.z=ringAngle
+        ring.rotation.z=k.t*8*open
       }})
     }
     buildSpecialtyWristBlades({
       limbs,modules,label:prefix+' chronovium blade',finish:finish||rgb,style:'chronovium'
     })
     if(isM51){
-      const pmods=attachModel51PowerMods({hip,spine,limbs},modules)
-      modules.postPose=pmods?.alignMega||null
+      attachModel51PowerMods({hip,spine,limbs},modules)
     }
   }
   // Attach suit-matched deployable forearm Nano Shield to every suit that doesn't

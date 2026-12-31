@@ -60,13 +60,6 @@ export function createArmorHardpoints({limbs,shoulders,chest}={}){
   const rightShoulderMount=Array.isArray(shoulders)?shoulders[1]:(typeof shoulders?.add==='function'?shoulders:null)
   const shouldersIsArray=Array.isArray(shoulders)
 
-  const coverGeo=new T.BoxGeometry(0.036,0.16,0.062)
-  const railGeo=new T.CylinderGeometry(0.010,0.012,0.135,10)
-  const doorGeo=new T.BoxGeometry(0.15,0.022,0.12)
-  const msTubeGeo=new T.CylinderGeometry(0.013,0.013,0.12,10)
-  const msTipGeo=new T.ConeGeometry(0.012,0.036,10)
-  const petalGeo=new T.BoxGeometry(0.042,0.016,0.020)
-
   // -------------------------------------------------------------------------
   // 1. RIGHT FOREARM: WRIST LASER RACK (slides out & swings armor cover open)
   // -------------------------------------------------------------------------
@@ -74,13 +67,13 @@ export function createArmorHardpoints({limbs,shoulders,chest}={}){
   rightLaserRoot.name='Hardpoint: Wrist Laser Rack'
   rightLaserRoot.position.set(0.065,-0.17,0.015)
   rightLaserRoot.visible=false
-  const rlCover=new T.Mesh(coverGeo,crimsonMat)
+  const rlCover=new T.Mesh(new T.BoxGeometry(0.036,0.16,0.062),crimsonMat)
   rlCover.position.set(0.01,0,0)
   const rlPod=new T.Group()
   const rlBody=new T.Mesh(new T.BoxGeometry(0.056,0.145,0.072),darkSlate)
-  const rlRailL=new T.Mesh(railGeo,gunmetal)
+  const rlRailL=new T.Mesh(new T.CylinderGeometry(0.010,0.012,0.135,10),gunmetal)
   rlRailL.position.set(0.018,-0.045,0.018)
-  const rlRailR=new T.Mesh(railGeo,gunmetal)
+  const rlRailR=new T.Mesh(new T.CylinderGeometry(0.010,0.012,0.135,10),gunmetal)
   rlRailR.position.set(0.018,-0.045,-0.018)
   const rlEmitter=new T.Mesh(new T.CylinderGeometry(0.008,0.008,0.032,10),cyanGlow)
   rlEmitter.position.set(0.018,-0.115,0)
@@ -97,7 +90,7 @@ export function createArmorHardpoints({limbs,shoulders,chest}={}){
   leftFlameRoot.name='Hardpoint: Wrist Flamethrower'
   leftFlameRoot.position.set(-0.065,-0.17,0.015)
   leftFlameRoot.visible=false
-  const lfCover=new T.Mesh(coverGeo,crimsonMat)
+  const lfCover=new T.Mesh(new T.BoxGeometry(0.036,0.16,0.062),crimsonMat)
   lfCover.position.set(-0.01,0,0)
   const lfPod=new T.Group()
   const lfTank=new T.Mesh(new T.CylinderGeometry(0.022,0.024,0.12,12),gunmetal)
@@ -120,7 +113,7 @@ export function createArmorHardpoints({limbs,shoulders,chest}={}){
   missileRoot.name='Hardpoint: Shoulder 4-Missile Rack'
   missileRoot.position.set(shouldersIsArray?0:-0.24,shouldersIsArray?0.06:0.11,shouldersIsArray?0.01:-0.01)
   missileRoot.visible=false
-  const msDoor=new T.Mesh(doorGeo,crimsonMat)
+  const msDoor=new T.Mesh(new T.BoxGeometry(0.15,0.022,0.12),crimsonMat)
   msDoor.position.set(-0.05,0.04,0)
   const msLift=new T.Group()
   const msHousing=new T.Mesh(new T.BoxGeometry(0.16,0.105,0.115),brushedSteel)
@@ -129,10 +122,10 @@ export function createArmorHardpoints({limbs,shoulders,chest}={}){
   msLift.add(msHousing,msTrim)
   const warheadOffsets=[[-0.045,0.024],[-0.015,0.024],[0.015,0.024],[0.045,0.024]]
   for(const [wx,wy] of warheadOffsets){
-    const tube=new T.Mesh(msTubeGeo,darkSlate)
+    const tube=new T.Mesh(new T.CylinderGeometry(0.013,0.013,0.12,10),darkSlate)
     tube.rotation.x=PI*.5
     tube.position.set(wx,wy,-0.01)
-    const tip=new T.Mesh(msTipGeo,crimsonMat)
+    const tip=new T.Mesh(new T.ConeGeometry(0.012,0.036,10),crimsonMat)
     tip.rotation.x=-PI*.5
     tip.position.set(wx,wy,-0.075)
     msLift.add(tube,tip)
@@ -150,7 +143,7 @@ export function createArmorHardpoints({limbs,shoulders,chest}={}){
   gunRoot.name='Hardpoint: Shoulder Energy Turret'
   gunRoot.position.set(shouldersIsArray?0:0.24,shouldersIsArray?0.06:0.11,shouldersIsArray?0.01:-0.01)
   gunRoot.visible=false
-  const sgDoor=new T.Mesh(doorGeo,crimsonMat)
+  const sgDoor=new T.Mesh(new T.BoxGeometry(0.15,0.022,0.12),crimsonMat)
   sgDoor.position.set(0.05,0.04,0)
   const sgLift=new T.Group()
   const sgBase=new T.Mesh(new T.CylinderGeometry(0.044,0.054,0.08,12),gunmetal)
@@ -173,13 +166,12 @@ export function createArmorHardpoints({limbs,shoulders,chest}={}){
   // -------------------------------------------------------------------------
   const chestRoot=new T.Group()
   chestRoot.name='Hardpoint: Chest Unibeam Aperture'
-  // Chest joint in hero.js already sits on the front sternum surface (z = -0.204)
-  chestRoot.position.set(0,0,-0.015)
+  chestRoot.position.set(0,0.04,-0.165)
   chestRoot.visible=false
   const chestPetals=[]
   for(let i=0;i<6;i++){
     const ang=(i/6)*PI*2
-    const petal=new T.Mesh(petalGeo,goldMat)
+    const petal=new T.Mesh(new T.BoxGeometry(0.042,0.016,0.020),goldMat)
     petal.userData.ang=ang
     chestRoot.add(petal)
     chestPetals.push(petal)
@@ -193,15 +185,6 @@ export function createArmorHardpoints({limbs,shoulders,chest}={}){
   const deploy={rightWristLaser:0,leftWristFlame:0,shoulderMissiles:0,shoulderGun:0,chestAperture:0}
   const hold={rightWristLaser:0,leftWristFlame:0,shoulderMissiles:0,shoulderGun:0,chestAperture:0}
   let time=0
-
-  function reset(){
-    for(const k of keys){deploy[k]=0;hold[k]=0}
-    rightLaserRoot.visible=false
-    leftFlameRoot.visible=false
-    missileRoot.visible=false
-    gunRoot.visible=false
-    chestRoot.visible=false
-  }
 
   function trigger(skillOrHardpoint,duration){
     const mapped=resolveHardpointForSkill(skillOrHardpoint)
@@ -218,11 +201,11 @@ export function createArmorHardpoints({limbs,shoulders,chest}={}){
     const action=opts.action||''
 
     // Automatically keep matching hardpoint extended while continuous skills run
-    if(action==='lasers'||action==='sweep'||action==='displacer'||action==='rotary'||action==='blades'||action==='nanoblade')hold.rightWristLaser=max(hold.rightWristLaser,0.35)
+    if(action==='lasers'||action==='sweep'||action==='displacer'||action==='rotary'||action==='blades')hold.rightWristLaser=max(hold.rightWristLaser,0.35)
     if(action==='flame'||action==='fire'||action==='shield'||action==='tether')hold.leftWristFlame=max(hold.leftWristFlame,0.35)
     if(action==='salvo'||action==='rockets')hold.shoulderMissiles=max(hold.shoulderMissiles,0.45)
     if(action==='turret'||action==='crab'||action==='shock'||action==='fracture')hold.shoulderGun=max(hold.shoulderGun,0.45)
-    if(action==='beam'||action==='unibeam'||action==='core'||action==='chest')hold.chestAperture=max(hold.chestAperture,0.40)
+    if(action==='beam'||action==='unibeam'||action==='core')hold.chestAperture=max(hold.chestAperture,0.40)
 
     for(const k of keys){
       if(hold[k]>0)hold[k]=max(0,hold[k]-safeDt)
@@ -234,7 +217,7 @@ export function createArmorHardpoints({limbs,shoulders,chest}={}){
 
     // 1. Right Wrist Laser Rack
     const dRL=deploy.rightWristLaser
-    rightLaserRoot.visible=!opts.hideRightLaser&&dRL>0.015
+    rightLaserRoot.visible=dRL>0.015
     if(rightLaserRoot.visible){
       rlCover.rotation.y=-dRL*1.35
       rlPod.position.set(dRL*0.048,-dRL*0.022,dRL*0.010)
@@ -288,7 +271,6 @@ export function createArmorHardpoints({limbs,shoulders,chest}={}){
   return {
     trigger,
     update,
-    reset,
     get state(){return {...deploy}}
   }
 }

@@ -31,15 +31,12 @@ function armorMaterial() {
   const shade={value:0}, studio={value:0}, forward={value:0}, nozzle={value:0}, camo={value:0};
   const nanoSweep={value:new THREE.Vector4(0,10,-10,0)};
   const nanoTint={value:new THREE.Color(0x5cecff)};
-  const nanoOrigin={value:new THREE.Vector3()};
-  const nanoAxis={value:new THREE.Vector3(0,1,0)};
   const colors = finishes[0].map(c => new THREE.Color(c));
   const finish = [
     [.68,.12,0],[.34,.81,0],[.219,.815,0],[.22,.88,0],
     [.17,.82,0],[.212,.81,0],[.65,.18,0],[.148,.22,1.62],
     [.14,.18,3.3],[.29,.85,0],[.283,.891,0],[.275,.84,0]
   ].map(v => new THREE.Vector3(...v));
-  const baseFinish = finish.map(v => [v.x, v.y]);
   const material = new THREE.MeshPhysicalMaterial({
     side:THREE.DoubleSide, roughness:1, metalness:1, clearcoat:.55, clearcoatRoughness:.16
   });
@@ -53,8 +50,6 @@ function armorMaterial() {
     shader.uniforms.stealthCloak=camo;
     shader.uniforms.nanoSweep=nanoSweep;
     shader.uniforms.nanoTint=nanoTint;
-    shader.uniforms.nanoOrigin=nanoOrigin;
-    shader.uniforms.nanoAxis=nanoAxis;
     shader.uniforms.suitCurrent=current;
     shader.uniforms.driveTint={value:colors[7]};
     shader.uniforms.plateColors = {value:colors};
@@ -283,12 +278,9 @@ function armorMaterial() {
       ${NANO_SWEEP_FRAG_BODY}
     `);
   };
-  return {material, current, shade, studio, forward, nozzle, camo, nanoSweep, nanoTint, nanoOrigin, nanoAxis, detail, finishMap, energy(value) {
+  return {material, current, shade, studio, forward, nozzle, camo, nanoSweep, nanoTint, detail, finishMap, energy(value) {
     finish[7].z=1.9*value;finish[8].z=3.3*value;
-  }, set(i) {
-    colors.forEach((color,k) => color.setHex(finishes[i][k]));
-    for(let k=0;k<baseFinish.length;k++){finish[k].x=baseFinish[k][0];finish[k].y=baseFinish[k][1];}
-  },
+  }, set(i) {colors.forEach((color,k) => color.setHex(finishes[i][k]));},
   setPalette(pal) {if(Array.isArray(pal))colors.forEach((color,k) => {if(pal[k]!=null)color.setHex(pal[k]);});},
   applyCustomColors(liv) {
     if(!liv)return;
@@ -296,14 +288,6 @@ function armorMaterial() {
     if(liv.trim){colors[3].set(liv.trim);colors[4].set(liv.trim);colors[9].set(liv.trim);}
     if(liv.frame){colors[1].set(liv.frame);colors[0].set(liv.frame).multiplyScalar(.45);}
     if(liv.light){colors[7].set(liv.light);colors[8].set(liv.light).lerp(new THREE.Color(0xffffff),.45);}
-    if(typeof liv.roughness==='number'){
-      const r=THREE.MathUtils.clamp(liv.roughness,0.04,1);
-      for(const k of [2,3,4,5,9,10,11])finish[k].x=r;
-    }
-    if(typeof liv.metalness==='number'){
-      const m=THREE.MathUtils.clamp(liv.metalness,0,1);
-      for(const k of [2,3,4,5,9,10,11])finish[k].y=m;
-    }
   },
   setDamage(wear=0,flicker=1) {
     finish[7].z=1.9*flicker*(1-wear*.22);
@@ -314,7 +298,7 @@ function armorMaterial() {
 const stealthHookedMaterials = new WeakSet();
 
 export function hookMaterialStealthCloak(mat, camoUniform, armorMat = null) {
-  if (!mat || mat === armorMat || stealthHookedMaterials.has(mat) || mat.userData?.noHeroHook || mat.userData?.hasStealthCloak) return false;
+  if (!mat || mat === armorMat || stealthHookedMaterials.has(mat)) return false;
   const supported = !!(
     mat.isMeshStandardMaterial ||
     mat.isMeshPhysicalMaterial ||
@@ -359,14 +343,12 @@ export function syncRigStealthCloak(rootObj, camoUniform, armorMat, cloakAmount)
   if (!rootObj) return 0;
   let hookedCount = 0;
   const hideShadow = cloakAmount > 0.25;
-  const needHook = cloakAmount > 0.001;
   rootObj.traverse(obj => {
     if (!obj.isMesh) return;
     if (obj.userData._baseCastShadow === undefined) {
       obj.userData._baseCastShadow = obj.castShadow;
     }
     obj.castShadow = hideShadow ? false : obj.userData._baseCastShadow;
-    if (!needHook) return;
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (const m of mats) {
       if (hookMaterialStealthCloak(m, camoUniform, armorMat)) hookedCount++;
@@ -567,10 +549,6 @@ function ionNoise(){
   return ionField=f;
 }
 
-const plumeBoxGeo=new THREE.BoxGeometry(3.8,1,3.8);
-plumeBoxGeo.translate(0,-.5,0);
-const plumeHaloGeo=new THREE.PlaneGeometry(9,9);
-
 function makePlume(parent,hand,label='Ion plume') {
   const group=node(parent);
   const uniforms={
@@ -648,7 +626,9 @@ function makePlume(parent,hand,label='Ion plume') {
         gl_FragColor=vec4(radiance,intensity*smoothstep(.03,.34,range));
       }`
   });
-  group.add(new THREE.Mesh(plumeBoxGeo,core));
+  const volume=new THREE.BoxGeometry(3.8,1,3.8);
+  volume.translate(0,-.5,0);
+  group.add(new THREE.Mesh(volume,core));
 
   // Short, radial nozzle bloom. No horizontal flare across the pilot.
   const flare=new THREE.ShaderMaterial({
@@ -669,12 +649,12 @@ function makePlume(parent,hand,label='Ion plume') {
         gl_FragColor=vec4(halo,intensity);
       }`
   });
-  const halo=new THREE.Mesh(plumeHaloGeo,flare);
+  const halo=new THREE.Mesh(new THREE.PlaneGeometry(9,9),flare);
   group.add(halo);
   const iris=nozzle32(group,uniforms,hand);
   const rot=new THREE.Quaternion(),offset=new THREE.Euler();
   const cruiseColor=new THREE.Color(0x61caff),warmColor=new THREE.Color(0xff931e),burstColor=new THREE.Color(0x1cf3ff);
-  const updateExhaust=function updateExhaust(t,thrust,boost,suit,axis,pitch,roll,ignition=0,burst=0){
+  return function updateExhaust(t,thrust,boost,suit,axis,pitch,roll,ignition=0,burst=0){
     group.visible=thrust>.02;
     if(!group.visible){iris(t,0,0,0,0);return}
     const tint=uniforms.tint.value;
@@ -699,13 +679,11 @@ function makePlume(parent,hand,label='Ion plume') {
     parent.getWorldQuaternion(group.quaternion).invert().multiply(axis);
     group.quaternion.multiply(rot.setFromEuler(offset.set(pitch,0,roll)));
   };
-  updateExhaust.taps=uniforms.taps;
-  return updateExhaust;
 }
 
 // Comet's short auxiliary jets are fixed to the sliding turbine housing.
 // Their local axis follows the calf, even when the ankle gimbals separately.
-function fitAuxiliaryJets(limbs,jetTaps,getSteps){
+function fitAuxiliaryJets(limbs){
   const drives=[];
   for(const {knee,s} of limbs){
     const mount=knee.children.find(c=>c.userData.attachment23==='CometTurbine');
@@ -714,10 +692,6 @@ function fitAuxiliaryJets(limbs,jetTaps,getSteps){
     nozzle.name='Comet afterburner';
     nozzle.scale.setScalar(.68);
     const fire=makePlume(nozzle,true,'Comet turbine plume');
-    if(fire.taps){
-      if(typeof getSteps==='function')fire.taps.value=getSteps();
-      jetTaps?.add(fire.taps);
-    }
     const axis=new THREE.Quaternion();
     drives.push(state=>{
       const boost=state.boost||0;
@@ -1824,8 +1798,6 @@ export function createHero(scene) {
   // Share armor's live shader uniforms directly so Mark 50 / 85 / 51 materialization matches 1:1
   armor.nanoSweep.value=nanotechSuitUp.sweepUniform.value;
   armor.nanoTint.value=nanotechSuitUp.tintUniform.value;
-  armor.nanoOrigin.value=nanotechSuitUp.originUniform.value;
-  armor.nanoAxis.value=nanotechSuitUp.axisUniform.value;
   const wardrobe=suitRig(rig);
   const motion=makeMotion(rig);
   const rivalsEndgame=createRivalsEndgameModel(rig);
@@ -1857,19 +1829,11 @@ export function createHero(scene) {
   const rightArmJoint=limbs[1]?.elbow||limbs[0]?.elbow;
   if(rightArmJoint)rightArmJoint.add(wristLaserGroup);
   const hardpoints=createArmorHardpoints({limbs,shoulders,chest});
-  const nanoSwarm=createNanoParticleSwarm(rig.pivot);
+  const nanoSwarm=createNanoParticleSwarm(root);
   let lastTearTier=0,tearState=computeArmorTearState(1);
-  let suit=-1,latch=0,auxiliary,baseArmorHidden=false,model51Skin='classic',lastM51SkinKey='',lastStealthCloak=0,lastCloakSuit=-1,lastHideShadow=false,lastQualitySteps=7;
-  const jetTaps=new Set();
-  const hpOpts={action:'',hideRightLaser:false};
-  const nanoOpts={active:false,limbState:null,time:0,accentHex:0x5cecff,shellHex:0xd63638};
-  const tearPos=new THREE.Vector3();
+  let suit=-1,latch=0,auxiliary,baseArmorHidden=false,model51Skin='classic',lastStealthCloak=0;
   const applyModel51SkinColors=()=>{
-    if(suit!==35)return;
-    const skin=getModel51Skin(model51Skin);
-    if(lastM51SkinKey===skin.id)return;
-    lastM51SkinKey=skin.id;
-    armor.setPalette(skin.palette);
+    if(suit===35)armor.setPalette(getModel51Skin(model51Skin).palette);
   };
   const isDescendantOf=(obj,ancestor)=>{
     for(let p=obj;p;p=p.parent)if(p===ancestor)return true;
@@ -1887,20 +1851,15 @@ export function createHero(scene) {
     });
   }
   function setModel51Skin(id){
-    const next=getModel51Skin(id).id;
-    if(next!==model51Skin)lastM51SkinKey='';
-    model51Skin=next;
+    model51Skin=getModel51Skin(id).id;
     applyModel51SkinColors();
   }
   function setSuit(i){
     const value=suits[i]?i:0;
     if(suit===value){applyModel51SkinColors();return;}
     suit=value;
-    lastM51SkinKey='';
     armor.camo.value=0;
     lastStealthCloak=0;
-    lastCloakSuit=-1;
-    lastHideShadow=false;
     assembly.close();
     nanotechSuitUp.close();
     armor.set(suit);
@@ -1909,10 +1868,10 @@ export function createHero(scene) {
     syncRigStealthCloak(rig.pivot,armor.camo,armor.material,0);
     rivalsEndgame.setActive(!!suits[suit]?.rivalsEndgameModel);
     syncBaseArmorVisibility(rivalsEndgame.isActiveAndReady());
-    if(suit===20)auxiliary??=fitAuxiliaryJets(limbs,jetTaps,()=>lastQualitySteps);
+    if(suit===20)auxiliary??=fitAuxiliaryJets(limbs);
   }
   function update(dt,state){
-    if(suit<0||(state.suit!=null&&state.suit!==suit))setSuit(state.suit??0);
+    if(suit<0||state.suit!=null)setSuit(state.suit??0);
     const useRivalsGlb=!!suits[suit]?.rivalsEndgameModel;
     rivalsEndgame.setActive(useRivalsGlb);
     const glbLive=rivalsEndgame.isActiveAndReady();
@@ -1948,20 +1907,13 @@ export function createHero(scene) {
       hatch.rotation.set(-.18*(1-slide),s*.25*(1-slide),s*(1-slide)*.21)
       hatch.visible=!glbLive&&latch>.02;
     }
-    const prevGlbLive=state.rivalsGlbLive;
-    if(glbLive)state.rivalsGlbLive=true;
+    if(glbLive)state={...state,rivalsGlbLive:true};
     wardrobe.pose(state,dt);
-    if(glbLive)state.rivalsGlbLive=prevGlbLive;
-    const hideShadow=cloak>0.25;
-    if((cloak>0.001&&(lastStealthCloak<=0.001||suit!==lastCloakSuit||hideShadow!==lastHideShadow))||
-       (cloak<=0.001&&lastStealthCloak>0.001)){
+    if(cloak>0.001||lastStealthCloak>0.001){
       syncRigStealthCloak(rig.pivot,armor.camo,armor.material,cloak);
-      lastCloakSuit=suit;
-      lastHideShadow=hideShadow;
+      lastStealthCloak=cloak;
     }
-    lastStealthCloak=cloak;
     motion.exhaust(state,suit);
-    if(rig.postPose)rig.postPose(state);
     if(suit===20)for(const fire of auxiliary)fire(state);
     if(isNanotechSuitUp(suits[suit])){
       assembly.close();
@@ -1985,59 +1937,61 @@ export function createHero(scene) {
     if(!glbLive){
       if(limbs[1]?.guard)limbs[1].guard.visible=showShoulderR;
       if(limbs[0]?.guard)limbs[0].guard.visible=showShoulderL;
-      // Only force retracted air-brake blades hidden when an arm is torn off; never force visible.
-      if(limbs[0]?.blade&&!showLeftArm)limbs[0].blade.visible=false;
-      if(limbs[1]?.blade&&!showRightArm)limbs[1].blade.visible=false;
-      if(limbs[0]?.fin)limbs[0].fin.visible=showLegs;
-      if(limbs[1]?.fin)limbs[1].fin.visible=showLegs;
+      if(limbs[0]?.blade)limbs[0].blade.visible=showLeftArm;
+      if(limbs[1]?.blade)limbs[1].blade.visible=showRightArm;
+      if(limbs[2]?.fin)limbs[2].fin.visible=showLegs;
+      if(limbs[3]?.fin)limbs[3].fin.visible=showLegs;
       for(const sh of shutters){
         if(sh.scoop)sh.scoop.visible=showLegs&&((lz?.torso??1)>0.22);
       }
     }
+    // Articulated skill weapon hardpoints (wrist laser, flamethrower, shoulder missiles & coil turret, chest aperture)
+    if(!state.showcase&&!state.statue){
+      const hpAction=state.wristLaserFiring?'lasers':(state.action||'');
+      hardpoints.update(dt,{action:hpAction});
+      const nanoOn=isNanotechArmor(suits[suit]);
+      const pal=suit===35?getModel51Skin(model51Skin).palette:(finishes[suit]||[]);
+      nanoSwarm.update(dt,{
+        active:nanoOn,
+        limbState:state.limbState||null,
+        time:state.time||0,
+        accentHex:pal[7]||0x5cecff,
+        shellHex:pal[2]||0xd63638
+      });
+    }else{
+      nanoSwarm.clear();
+    }
     // Right-forearm wrist laser emitter visibility & pulse glow (Item #9)
-    const hideExtras=Boolean(state.showcase||state.statue||glbLive);
-    const showWL=Boolean(!hideExtras&&(state.wristLaserEquipped||state.wristLaserFiring));
+    const showWL=Boolean(!state.showcase&&!state.statue&&(state.wristLaserEquipped||state.wristLaserFiring));
     wristLaserGroup.visible=showWL;
     if(showWL){
       const pulse=state.wristLaserFiring?(1.6+Math.sin((state.time||0)*42)*0.45):0.95;
       wlLens.scale.setScalar(state.wristLaserFiring?1.35:0.9);
       wlLensMat.color.setHex(state.wristLaserFiring?0xff8095:0xff2a4b).multiplyScalar(pulse);
     }
-    // Articulated skill weapon hardpoints (wrist laser, flamethrower, shoulder missiles & coil turret, chest aperture)
-    if(!hideExtras){
-      hpOpts.action=state.wristLaserFiring?'lasers':(state.action||'');
-      hpOpts.hideRightLaser=showWL;
-      hardpoints.update(dt,hpOpts);
-      const nanoOn=isNanotechArmor(suits[suit]);
-      const pal=suit===35?getModel51Skin(model51Skin).palette:(finishes[suit]||[]);
-      nanoOpts.active=nanoOn;
-      nanoOpts.limbState=state.limbState||null;
-      nanoOpts.time=state.time||0;
-      nanoOpts.accentHex=pal[7]||0x5cecff;
-      nanoOpts.shellHex=pal[2]||0xd63638;
-      nanoSwarm.update(dt,nanoOpts);
-    }else{
-      hardpoints.reset();
-      nanoSwarm.clear();
-    }
     root.updateMatrixWorld(true);
   }
   update(0,{suit:0});
+  const jetTaps=new Set();
   root.traverse(o=>{const t=o.material?.uniforms?.taps;if(t)jetTaps.add(t)});
   function quality(name){
     const steps=({low:4,medium:5,high:7,ultra:9})[name]||7;
-    lastQualitySteps=steps;
     for(const t of jetTaps)t.value=steps;
   }
+  const baseFinishCache=new THREE.Color()
   function applyLivery(livery){
     if(!livery){
       armor.set(suit>=0?suit:0)
-      lastM51SkinKey=''
-      applyModel51SkinColors()
-      armor.material.metalness=1
-      armor.material.roughness=1
+      armor.material.metalness=.84
+      armor.material.roughness=.24
       return
     }
+    const colors=armor.material.userData?.plateColors
+    if(livery.shell&&armor.material.userData?.setSlot){
+      armor.material.userData.setSlot(2,livery.shell)
+    }
+    if(typeof livery.metalness==='number')armor.material.metalness=livery.metalness
+    if(typeof livery.roughness==='number')armor.material.roughness=livery.roughness
     if(armor.applyCustomColors)armor.applyCustomColors(livery)
   }
   function setBattleDamage(wear=0,flicker=1){
@@ -2050,10 +2004,11 @@ export function createHero(scene) {
     lastTearTier=next.tier;
     if(next.tier>prevTier&&typeof onTear==='function'){
       const idx=next.tier===1?1:0;
+      const wp=new THREE.Vector3();
       const joint=limbs[idx]?.guard||chest;
-      if(joint?.getWorldPosition)joint.getWorldPosition(tearPos);
-      else tearPos.copy(root.position).setY(root.position.y+1.2);
-      onTear(tearPos,next.tier,prevTier);
+      if(joint?.getWorldPosition)joint.getWorldPosition(wp);
+      else wp.copy(root.position).setY(root.position.y+1.2);
+      onTear(wp,next.tier,prevTier);
     }
     return next;
   }

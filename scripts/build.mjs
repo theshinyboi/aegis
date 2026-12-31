@@ -27,7 +27,7 @@ const js = await build({
   define: {
     ...embed19(undefined, true),
     __RIVALS_ENDGAME_GLB__: JSON.stringify(optionalGlb('models/marvel_rivals_endgame_iron_man.glb')),
-    __TONY_NEW_GLB__: JSON.stringify(optionalGlb('models/tony_stark_anthony_edward_stark.glb')),
+    __TONY_NEW_GLB__: JSON.stringify(optionalGlb('models/glb/aegis_tony_claude.glb') || optionalGlb('models/tony_stark_anthony_edward_stark.glb')),
     __CHAR_PACK_URL__: JSON.stringify(''),
     __IRON_MONGER_GLB__: JSON.stringify(optionalGlb('models/iron_man_mark_1.glb')),
     MOTOR_WORKER: JSON.stringify(motors.outputFiles[0].text),
@@ -44,7 +44,7 @@ writeFileSync(name, html + '\n<!-- AEGIS Credits\n' + license + '\nSL UI Library
 console.log(name, Math.round(html.length / 1024), 'KiB')
 
 if (!test) {
-  const lab = await build({ absWorkingDir, entryPoints: ['src/lab.js'], bundle: true, format: 'iife', platform: 'browser', target: 'es2022', legalComments: 'inline', write: false, minify: true, define: { ...embed19(['titan', 'wardrobe', 'rig23'], true), __RIVALS_ENDGAME_GLB__: '""' } })
+  const lab = await build({ absWorkingDir, entryPoints: ['src/lab.js'], bundle: true, format: 'iife', platform: 'browser', target: 'es2022', legalComments: 'inline', write: false, minify: true, define: embed19(['titan', 'wardrobe', 'rig23'], true) })
   const page = template('src/lab.html').replace('/*STYLE*/', () => embedFonts(read('src/lab.css', 'utf8'))).replace('//!LAB', () => lab.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')).replace('SKY_TEXTURE', () => asset('clouds'))
   writeFileSync('dist/Motion Lab.html', page + '\n<!--\n' + license + '\n-->\n')
 

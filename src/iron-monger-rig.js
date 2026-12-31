@@ -25,22 +25,22 @@ export const IRON_MONGER_BONE_MAP = Object.freeze([
   { bone: 'spine_05_013',    joint: 'chest', side: 0,  weight: 1.0 },
   { bone: 'neck_01_0226',    joint: 'head',  side: 0,  weight: 0.45 },
   { bone: 'head_0228',       joint: 'head',  side: 0,  weight: 1.0 },
-  // Left arm (GLB +X in +Z-facing patrolKit corresponds to side +1)
-  { bone: 'upperarm_l_015',  joint: 'arm',   side: 1,  weight: 1.0 },
-  { bone: 'lowerarm_l_016',  joint: 'elbow', side: 1,  weight: 1.0 },
-  { bone: 'hand_l_017',      joint: 'fist',  side: 1,  weight: 1.0 },
-  // Right arm (GLB -X in +Z-facing patrolKit corresponds to side -1)
-  { bone: 'upperarm_r_0123', joint: 'arm',   side: -1, weight: 1.0 },
-  { bone: 'lowerarm_r_0124', joint: 'elbow', side: -1, weight: 1.0 },
-  { bone: 'hand_r_0125',     joint: 'fist',  side: -1, weight: 1.0 },
-  // Left leg
-  { bone: 'thigh_l_0306',    joint: 'thigh', side: 1,  weight: 1.0 },
-  { bone: 'calf_l_0307',     joint: 'calf',  side: 1,  weight: 1.0 },
-  { bone: 'foot_l_0321',     joint: 'foot',  side: 1,  weight: 1.0 },
-  // Right leg
-  { bone: 'thigh_r_05',      joint: 'thigh', side: -1, weight: 1.0 },
-  { bone: 'calf_r_0327',     joint: 'calf',  side: -1, weight: 1.0 },
-  { bone: 'foot_r_0355',     joint: 'foot',  side: -1, weight: 1.0 }
+  // Left arm (skel.arms[0], s = -1)
+  { bone: 'upperarm_l_015',  joint: 'arm',   side: -1, weight: 1.0 },
+  { bone: 'lowerarm_l_016',  joint: 'elbow', side: -1, weight: 1.0 },
+  { bone: 'hand_l_017',      joint: 'fist',  side: -1, weight: 1.0 },
+  // Right arm (skel.arms[1], s = +1)
+  { bone: 'upperarm_r_0123', joint: 'arm',   side: 1,  weight: 1.0 },
+  { bone: 'lowerarm_r_0124', joint: 'elbow', side: 1,  weight: 1.0 },
+  { bone: 'hand_r_0125',     joint: 'fist',  side: 1,  weight: 1.0 },
+  // Left leg (skel.legs[0], s = -1)
+  { bone: 'thigh_l_0306',    joint: 'thigh', side: -1, weight: 1.0 },
+  { bone: 'calf_l_0307',     joint: 'calf',  side: -1, weight: 1.0 },
+  { bone: 'foot_l_0321',     joint: 'foot',  side: -1, weight: 1.0 },
+  // Right leg (skel.legs[1], s = +1)
+  { bone: 'thigh_r_05',      joint: 'thigh', side: 1,  weight: 1.0 },
+  { bone: 'calf_r_0327',     joint: 'calf',  side: 1,  weight: 1.0 },
+  { bone: 'foot_r_0355',     joint: 'foot',  side: 1,  weight: 1.0 }
 ])
 
 /**

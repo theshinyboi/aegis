@@ -337,5 +337,5 @@ export function fallingTowers(scene,pylons,clock,hooks,bare){
    dust.reset()
    root.removeFromParent()
  }
- return {update,remains,reset,preflight,dispose(){reset();dust.dispose();preflight.material.dispose();for(const m of models)m.dispose()}}
+ return {update,remains,reset,preflight,dispose(){reset();dust.dispose();for(const m of models)m.dispose()}}
 }

@@ -79,9 +79,8 @@ function wakes(root,capacity,material){
   let used=0
   const across=new T.Vector3(),radial=new T.Vector3(),swirl=new T.Vector3()
   const axis=new T.Vector3(),p=new T.Vector3()
-  const maxFloats=capacity*LANES*strip*3
   function draw(point,velocity,tint,age,span,orb,phase,energy,eye){
-    if(span<=0||energy<=0||used+LANES*strip*3>maxFloats)return
+    if(span<=0||energy<=0)return
     axis.copy(velocity).normalize()
     radial.set(axis.z,0,-axis.x)
     if(radial.lengthSq()<.0001)radial.set(1,0,0)
@@ -198,10 +197,7 @@ export function barrageVisuals(root,scene){
   function draw(orbs){
     for(const layer of layers)layer.mesh.count=0
     const eye=scene.userData.crowdCamera?.position
-    let orbCount=0
     for(const s of orbs)if(s.active){
-      if(orbCount>=MAX_ARCS)break
-      orbCount++
       const size=.21
       normal.copy(s.v).normalize()
       if(!normal.lengthSq())normal.copy(up)

@@ -35,10 +35,9 @@ function buildArmoredTruckSetPiece(){
   const stripe=new T.Mesh(new T.BoxGeometry(2.76,.28,5.0),goldMat);stripe.position.set(0,1.72,1.2)
   const siren=new T.Mesh(new T.BoxGeometry(1.1,.22,.32),sirenMat);siren.position.set(0,2.72,-2.2)
   truck.add(cab,vault,stripe,siren)
-  const wheelGeo=new T.CylinderGeometry(.56,.56,.34,12)
   for(const z of [-2.4,1.2,2.8]){
     for(const s of [-1,1]){
-      const w=new T.Mesh(wheelGeo,wheelMat)
+      const w=new T.Mesh(new T.CylinderGeometry(.56,.56,.34,12),wheelMat)
       w.rotation.z=PI*.5;w.position.set(s*1.38,.56,z)
       truck.add(w)
     }
@@ -47,19 +46,15 @@ function buildArmoredTruckSetPiece(){
   // 2 Motorcycle raiders + 2 drone raiders
   const raiders=[]
   const bikeMat=new T.MeshStandardMaterial({color:0x9e2028,metalness:.8,roughness:.3})
-  const frameGeo=new T.BoxGeometry(.55,.62,1.9)
-  const riderGeo=new T.CapsuleGeometry(.24,.65,4,8)
-  const droneGeo=new T.OctahedronGeometry(.65,0)
-  const droneRingGeo=new T.TorusGeometry(.85,.07,6,14)
   for(let i=0;i<4;i++){
     const r=new T.Group()
     if(i<2){
-      const frame=new T.Mesh(frameGeo,bikeMat)
-      const rider=new T.Mesh(riderGeo,steelMat);rider.position.y=.78
+      const frame=new T.Mesh(new T.BoxGeometry(.55,.62,1.9),bikeMat)
+      const rider=new T.Mesh(new T.CapsuleGeometry(.24,.65,4,8),steelMat);rider.position.y=.78
       r.add(frame,rider)
     }else{
-      const drone=new T.Mesh(droneGeo,bikeMat)
-      const ring=new T.Mesh(droneRingGeo,sirenMat);ring.rotation.x=PI*.5
+      const drone=new T.Mesh(new T.OctahedronGeometry(.65,0),bikeMat)
+      const ring=new T.Mesh(new T.TorusGeometry(.85,.07,6,14),sirenMat);ring.rotation.x=PI*.5
       r.add(drone,ring)
     }
     g.add(r)
@@ -73,31 +68,26 @@ function buildRooftopFireSetPiece(){
   const fireMat=new T.MeshBasicMaterial({color:0xff5a1f,transparent:true,opacity:.82,blending:T.AdditiveBlending,depthWrite:false})
   const coreMat=new T.MeshBasicMaterial({color:0xffdc55,transparent:true,opacity:.9,blending:T.AdditiveBlending,depthWrite:false})
   const smokeMat=new T.MeshBasicMaterial({color:0x22262e,transparent:true,opacity:.48,depthWrite:false})
-  const smokeGeo=new T.SphereGeometry(1.6,8,6)
   const flames=[],smokes=[]
   for(let i=0;i<6;i++){
     const a=(i/6)*PI*2,rad=2.5+(i%2)*2.6
     const f=new T.Mesh(new T.ConeGeometry(1.4,4.8+(i%3),8),i%2?fireMat:coreMat)
     f.position.set(cos(a)*rad,2.4,sin(a)*rad)
     g.add(f);flames.push({mesh:f,baseY:2.4,phase:i*1.1})
-    const sm=new T.Mesh(smokeGeo,smokeMat)
+    const sm=new T.Mesh(new T.SphereGeometry(1.6,8,6),smokeMat)
     sm.position.set(cos(a)*rad,6+i*1.4,sin(a)*rad)
     g.add(sm);smokes.push({mesh:sm,phase:i*.9})
   }
   // 2 stranded civilians waving on rooftop edge
   const civMat=new T.MeshStandardMaterial({color:0x3f88d8,roughness:.7})
-  const headMat=new T.MeshStandardMaterial({color:0xe8be98,roughness:.7})
-  const bodyGeo=new T.CapsuleGeometry(.24,.88,6,10)
-  const headGeo=new T.SphereGeometry(.16,8,8)
-  const armGeo=new T.CylinderGeometry(.06,.06,.55,6)
   const civs=[]
   for(const s of [-1,1]){
     const c=new T.Group()
     c.position.set(s*4.8,0,-4.2)
-    const body=new T.Mesh(bodyGeo,civMat);body.position.y=.92
-    const head=new T.Mesh(headGeo,headMat);head.position.y=1.62
-    const armL=new T.Mesh(armGeo,civMat);armL.position.set(-.26,1.45,0);armL.rotation.z=.65
-    const armR=new T.Mesh(armGeo,civMat);armR.position.set(.26,1.45,0);armR.rotation.z=-.65
+    const body=new T.Mesh(new T.CapsuleGeometry(.24,.88,6,10),civMat);body.position.y=.92
+    const head=new T.Mesh(new T.SphereGeometry(.16,8,8),new T.MeshStandardMaterial({color:0xe8be98,roughness:.7}));head.position.y=1.62
+    const armL=new T.Mesh(new T.CylinderGeometry(.06,.06,.55,6),civMat);armL.position.set(-.26,1.45,0);armL.rotation.z=.65
+    const armR=new T.Mesh(new T.CylinderGeometry(.06,.06,.55,6),civMat);armR.position.set(.26,1.45,0);armR.rotation.z=-.65
     c.add(body,head,armL,armR)
     g.add(c);civs.push({group:c,armL,armR})
   }
@@ -116,18 +106,15 @@ function buildCargoJetSetPiece(){
   const wingR=new T.Mesh(new T.BoxGeometry(5.5,.25,2.2),hullMat);wingR.position.set(1.2,1.1,3.5);wingR.rotation.y=-.45;wingR.rotation.z=-.24
   g.add(fuse,wingL,wingR)
   // Glowing arc-cell crates & circling thief drones
-  const crateGeo=new T.BoxGeometry(1.2,1.0,1.2)
-  const coreGeo=new T.BoxGeometry(.7,.7,1.26)
-  const thiefGeo=new T.OctahedronGeometry(.72,0)
   const crates=[],thieves=[]
   for(let i=0;i<3;i++){
     const a=i*2.1+.4
     const crate=new T.Group()
     crate.position.set(cos(a)*6.8,.55,sin(a)*6.8)
-    crate.add(new T.Mesh(crateGeo,hullMat))
-    crate.add(new T.Mesh(coreGeo,arcMat))
+    crate.add(new T.Mesh(new T.BoxGeometry(1.2,1.0,1.2),hullMat))
+    crate.add(new T.Mesh(new T.BoxGeometry(.7,.7,1.26),arcMat))
     g.add(crate);crates.push(crate)
-    const d=new T.Mesh(thiefGeo,accentMat)
+    const d=new T.Mesh(new T.OctahedronGeometry(.72,0),accentMat)
     g.add(d);thieves.push({mesh:d,phase:a})
   }
   return {group:g,crates,thieves}
@@ -141,15 +128,14 @@ function buildOilBargeSetPiece(){
   const hull=new T.Mesh(new T.BoxGeometry(10.5,2.4,24),bargeMat);hull.position.y=1.1
   const bridge=new T.Mesh(new T.BoxGeometry(6.2,3.4,4.2),bargeMat);bridge.position.set(0,3.8,8.5)
   g.add(hull,bridge)
-  const tankGeo=new T.CylinderGeometry(2.4,2.4,4.2,14)
   for(const z of [-6,0,5]){
-    const tank=new T.Mesh(tankGeo,tankMat)
+    const tank=new T.Mesh(new T.CylinderGeometry(2.4,2.4,4.2,14),tankMat)
     tank.rotation.z=PI*.5;tank.position.set(0,3.1,z)
     g.add(tank)
   }
   const spillRings=[]
   for(let i=0;i<3;i++){
-    const r=new T.Mesh(new T.RingGeometry(5+i*4.5,6.8+i*4.5,28),hazardMat)
+    const r=new T.Mesh(new T.RingGeometry(5+i*4.5,6.8+i*4.5,28),hazardMat.clone())
     r.rotation.x=-PI*.5;r.position.y=.18+i*.02
     g.add(r);spillRings.push(r)
   }
@@ -164,11 +150,10 @@ function buildJammerTowerSetPiece(){
   const dish=new T.Mesh(new T.CylinderGeometry(2.6,.4,.9,14),towerMat);dish.position.set(0,11.6,0);dish.rotation.x=.42
   const emitter=new T.Mesh(new T.SphereGeometry(.75,10,8),laserMat);emitter.position.set(0,12.1,0)
   g.add(mast,dish,emitter)
-  const laserGeo=new T.CylinderGeometry(.09,.09,18,6)
   const lasers=[]
   for(let i=0;i<6;i++){
     const a=(i/6)*PI*2
-    const beam=new T.Mesh(laserGeo,laserMat)
+    const beam=new T.Mesh(new T.CylinderGeometry(.09,.09,18,6),laserMat)
     beam.position.set(cos(a)*9,8.5,sin(a)*9)
     beam.rotation.z=PI*.5;beam.rotation.y=-a
     g.add(beam);lasers.push(beam)
@@ -199,28 +184,14 @@ function buildSpinningHeliSetPiece(){
   return {group:g,heli,rotor,pilot,pRing}
 }
 
-let _transponderGeo=null,_transponderMat=null
 function buildBombTransponderMesh(){
-  if(!_transponderGeo){
-    _transponderGeo={
-      box:new T.BoxGeometry(.95,.62,.95),
-      core:new T.SphereGeometry(.32,10,8),
-      pulse:new T.TorusGeometry(1.6,.09,8,20)
-    }
-    _transponderMat={
-      box:new T.MeshStandardMaterial({color:0x1b2028,metalness:.85,roughness:.3}),
-      core:new T.MeshStandardMaterial({color:0xff3322,emissive:0xff2211,emissiveIntensity:3.4}),
-      pulse:new T.MeshBasicMaterial({color:0xff5533,transparent:true,opacity:.8})
-    }
-  }
   const g=new T.Group()
-  const box=new T.Mesh(_transponderGeo.box,_transponderMat.box)
-  const core=new T.Mesh(_transponderGeo.core,_transponderMat.core)
+  const box=new T.Mesh(new T.BoxGeometry(.95,.62,.95),new T.MeshStandardMaterial({color:0x1b2028,metalness:.85,roughness:.3}))
+  const core=new T.Mesh(new T.SphereGeometry(.32,10,8),new T.MeshStandardMaterial({color:0xff3322,emissive:0xff2211,emissiveIntensity:3.4}))
   core.position.y=.48
-  const pulse=new T.Mesh(_transponderGeo.pulse,_transponderMat.pulse)
+  const pulse=new T.Mesh(new T.TorusGeometry(1.6,.09,8,20),new T.MeshBasicMaterial({color:0xff5533,transparent:true,opacity:.8}))
   pulse.rotation.x=PI*.5;pulse.position.y=.12
   g.add(box,core,pulse)
-  g.userData.sharedAssets=true
   return {group:g,pulse}
 }
 
@@ -231,28 +202,10 @@ export function createDynamicEvents({scene,land,notify,sound,fx,progression,voic
 
   const beaconGeo=new T.CylinderGeometry(.85,2.2,175,14,1,true)
   const ringGeo=new T.TorusGeometry(11,.45,10,36)
-  const _tmpA=new V(),_up=new V(0,1,0)
 
   const activeEvents=[]
   let nextSpawnTimer=18
   let eventSeq=0
-
-  function disposeEventVisual(vis){
-    if(!vis?.group)return
-    const geos=new Set(),mats=new Set()
-    vis.group.traverse(obj=>{
-      let shared=false
-      let p=obj
-      while(p){if(p.userData?.sharedAssets){shared=true;break}p=p.parent}
-      if(shared)return
-      if(obj.geometry&&obj.geometry!==beaconGeo&&obj.geometry!==ringGeo)geos.add(obj.geometry)
-      if(obj.material){
-        for(const m of Array.isArray(obj.material)?obj.material:[obj.material])mats.add(m)
-      }
-    })
-    for(const g of geos)g.dispose?.()
-    for(const m of mats)m.dispose?.()
-  }
 
   function makeEventVisual(def,p){
     const g=new T.Group()
@@ -312,9 +265,6 @@ export function createDynamicEvents({scene,land,notify,sound,fx,progression,voic
       def,
       pos,
       originPos:pos.clone(),
-      angle:0,
-      centerX:px-42,
-      centerZ:pz,
       timeLeft:def.duration,
       progress:0,
       hp:100,
@@ -335,13 +285,10 @@ export function createDynamicEvents({scene,land,notify,sound,fx,progression,voic
     const ev=activeEvents[idx]
     if(!ev)return
     root.remove(ev.vis.group)
-    disposeEventVisual(ev.vis)
     activeEvents.splice(idx,1)
     if(success){
-      _tmpA.set(ev.pos.x,ev.pos.y+3,ev.pos.z)
-      fx?.wave?.(_tmpA,22)
-      _tmpA.y+=1
-      fx?.flash?.(_tmpA,ev.def.color,2.8,.22)
+      fx?.wave?.(ev.pos.clone().setY(ev.pos.y+3),22)
+      fx?.flash?.(ev.pos.clone().setY(ev.pos.y+4),ev.def.color,2.8,.22)
       sound?.prime?.(1)
       progression?.award?.(ev.def.xp,'events')
       if(ev.def.id==='fire'||ev.def.id==='cargo'||ev.def.id==='heli_catch')progression?.award?.(45,'rescues')
@@ -375,8 +322,7 @@ export function createDynamicEvents({scene,land,notify,sound,fx,progression,voic
         const mult=(ev.def.id==='spill'&&(kind==='shock'||kind==='cryo'))?2.2:1
         ev.hp-=amount*.55*mult
         ev.progress=min(100,ev.progress+amount*.6*mult)
-        _tmpA.set(ev.pos.x,ev.pos.y+5,ev.pos.z)
-        fx?.hit?.(_tmpA,_up,1.4)
+        fx?.hit?.(ev.pos.clone().setY(ev.pos.y+5),new V(0,1,0),1.4)
         hits++
         if(ev.hp<=0||ev.progress>=100)resolveEvent(i,true)
       }
@@ -408,15 +354,15 @@ export function createDynamicEvents({scene,land,notify,sound,fx,progression,voic
       // Animate bespoke set-pieces
       const piece=ev.vis.piece
       if(ev.def.id==='heist'&&piece){
-        // Convoy drives continuously from its spawn point along an avenue loop (zero frame-1 teleport)
-        ev.angle+=dt*.18
-        const nx=ev.centerX+cos(ev.angle)*42
-        const nz=ev.centerZ+sin(ev.angle)*42
+        // Convoy drives along Manhattan avenue loop!
+        const loopAng=time*.18+ev.uid
+        const nx=ev.originPos.x+cos(loopAng)*42
+        const nz=ev.originPos.z+sin(loopAng)*42
         const ny=max(0,land?.ground?.(nx,nz)??0)
         const prevX=ev.pos.x,prevZ=ev.pos.z
         ev.pos.set(nx,ny,nz)
         ev.vis.group.position.copy(ev.pos)
-        if(hypot(prevX-nx,prevZ-nz)>1e-4)piece.truck.rotation.y=atan2(prevX-nx,prevZ-nz)
+        piece.truck.rotation.y=atan2(prevX-nx,prevZ-nz)
         for(const r of piece.raiders){
           const a=time*2.2+r.phase
           r.mesh.position.set(cos(a)*8.5,r.isAir?5.2+sin(a*2)*.9:.45,sin(a)*8.5)
@@ -432,26 +378,6 @@ export function createDynamicEvents({scene,land,notify,sound,fx,progression,voic
         for(const c of piece.civs){
           c.armL.rotation.z=.65+.35*sin(time*9)
           c.armR.rotation.z=-.65-.35*sin(time*9)
-        }
-        if(playerPos){
-          if(!ev.carryingCiv){
-            const d=hypot(playerPos.x-ev.pos.x,playerPos.z-ev.pos.z)
-            if(d<ev.def.radius&&Math.abs(playerPos.y-(ev.pos.y+3))<18){
-              ev.carryingCiv=true
-              ev.progress=max(ev.progress,55)
-              for(const c of piece.civs)c.group.visible=false
-              sound?.prime?.(0)
-              notify?.('CIVILIANS ABOARD!   /   Fly to Stark Plaza or touch down safely at street level!',2.8)
-            }
-          }else{
-            const gy=max(0,land?.ground?.(playerPos.x,playerPos.z)??0)
-            const atPlaza=hypot(playerPos.x-52,playerPos.z)<42&&playerPos.y<gy+28
-            const landedStreet=playerPos.y<=gy+3.2&&gy<8
-            if(atPlaza||landedStreet){
-              ev.progress=100
-              resolveEvent(i,true);continue
-            }
-          }
         }
       }else if(ev.def.id==='cargo'&&piece){
         for(const th of piece.thieves){
@@ -471,6 +397,7 @@ export function createDynamicEvents({scene,land,notify,sound,fx,progression,voic
           piece.lasers[l].visible=(Math.floor(time*6+l)%3)!==0
         }
       }else if(ev.def.id==='heli_catch'&&piece){
+        // Item 57: Spinning helicopter & falling pilot dive-catch!
         piece.heli.rotation.y+=dt*4.5
         piece.rotor.rotation.y+=dt*32
         if(!ev.pilotCaught){
@@ -478,8 +405,8 @@ export function createDynamicEvents({scene,land,notify,sound,fx,progression,voic
           piece.pilot.position.y=ev.pilotY-ev.pos.y
           piece.pRing.rotation.y=time*4
           if(playerPos){
-            _tmpA.set(ev.pos.x,ev.pilotY,ev.pos.z)
-            if(playerPos.distanceTo(_tmpA)<8.5){
+            const worldPilot=new V(ev.pos.x,ev.pilotY,ev.pos.z)
+            if(playerPos.distanceTo(worldPilot)<8.5){
               ev.pilotCaught=true
               piece.pilot.visible=false
               ev.progress=60
@@ -495,6 +422,7 @@ export function createDynamicEvents({scene,land,notify,sound,fx,progression,voic
           }
         }
       }else if(ev.def.id==='bomb_sweep'){
+        // Item 58: Directional J.A.R.V.I.S. proximity pings for nearest armed transponder
         let nearest=null,bestD=1e9
         for(const tp of ev.vis.transponders){
           if(tp.defused)continue
@@ -522,8 +450,8 @@ export function createDynamicEvents({scene,land,notify,sound,fx,progression,voic
         }
       }
 
-      // Proximity heroic containment for standard events (fire uses rescue pickup/drop-off)
-      if(activeEvents[i]===ev&&playerPos&&ev.def.id!=='heli_catch'&&ev.def.id!=='bomb_sweep'&&ev.def.id!=='fire'){
+      // Proximity heroic containment for standard events
+      if(activeEvents[i]===ev&&playerPos&&ev.def.id!=='heli_catch'&&ev.def.id!=='bomb_sweep'){
         const d=hypot(playerPos.x-ev.pos.x,playerPos.z-ev.pos.z)
         const dy=Math.abs(playerPos.y-(ev.pos.y+4))
         if(d<ev.def.radius&&dy<24){
@@ -539,7 +467,6 @@ export function createDynamicEvents({scene,land,notify,sound,fx,progression,voic
     while(activeEvents.length){
       const ev=activeEvents.pop()
       root.remove(ev.vis.group)
-      disposeEventVisual(ev.vis)
     }
     nextSpawnTimer=18
   }

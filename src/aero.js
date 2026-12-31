@@ -183,40 +183,37 @@ export function maneuvers(scene,sound){
     const wanted=air&&skid&&velocity.length()>4&&!active&&burst<=0
     drift+=(+wanted-drift)*(1-Math.exp(-dt*11))
  }
-  const dashVel=new V()
-  function move(dt,v,dest,burning=false){
-    if(rebounding){
+ function move(dt,v,dest,burning=false){
+   if(rebounding){
       if(dt<=0)return true
       const u=clock/duration,last=u-dt/duration
       v.copy(pushAxis).multiplyScalar((reach(u)-reach(last))*duration/dt)
       v.y=(rise(u)-rise(last))*duration/dt
       v.addScaledVector(dest,smoothRange(u,.74,1))
       return true
-    }
-    if(burst>0){
-      dashVel.copy(dashDir).multiplyScalar(111)
-      v.lerp(dashVel,1-Math.exp(-dt*26));return true
-    }
-    if(active&&slide){
+   }
+   if(burst>0){
+     v.lerp(dashDir.clone().multiplyScalar(111),1-Math.exp(-dt*26));return true
+   }
+   if(active&&slide){
       const l=lateral.dot(v),u=clock/duration
       const target=slide*(7+25*Math.sin(u*Math.PI))
       v.lerp(dest,1-Math.exp(-dt*2.7))
       v.addScaledVector(lateral,(target-l)*(1-Math.exp(-dt*20)))
       return true
-    }
-    if(active&&reverse>0){
+   }
+   if(active&&reverse>0){
       const f=clock/duration
       v.multiplyScalar(Math.exp(-dt*5.2));v.y=14*Math.sin(Math.PI*f)
       if(f>.6)v.lerp(dest,1-Math.exp(-dt*5))
       return true
-    }
-    if(active){
+   }
+   if(active){
       const u=clock/duration
-      const blend=1-Math.exp(-dt*2)
       v.y+=(9*Math.sin(u*TAU)-v.y)*(1-Math.exp(-dt*12))
-      v.x+=(dest.x-v.x)*blend;v.z+=(dest.z-v.z)*blend
+      v.x+=(dest.x-v.x)*dt*2;v.z+=(dest.z-v.z)*dt*2
       return true
-    }
+   }
    if(drift>.09&&!burning){
       v.multiplyScalar(Math.exp(-dt*.61))
       v.addScaledVector(dest,dt*.41)

@@ -433,6 +433,24 @@ function architectureMaterial(scene,field) {
           outgoingLight+=vColor.rgb*(vec3(.39,.42,.49)+vec3(.59,.38,.28)*smoothstep(-.4,.51,ray.y));
           outgoingLight+=edge*vec3(.115,.12,.17);
         }
+        if(layer.z==-3.){
+          // Brush and edge glints on the recessed launch rails.
+          vec3 ray=reflect(normalize(faceWorld-cameraPosition),normalize(faceDir));
+          float gloss=pow(max(0.,dot(ray,normalize(vec3(.05,.074,-1.)))),28.);
+          float rail=pow(max(0.,cos(ray.x*6.2)),22.);
+          float grit=textureLod(citySkin,vec3(faceWorld.xz*.19,14.),1.25).r;
+          float track=abs(faceWorld.x-(${runway.x.toFixed(1)}));
+          float stripe=smoothstep(.97,.995,cos(track*7.7+ray.x*3.));
+          float edgeLight=exp(-pow(abs(track-2.51)*4.,2.));
+          float exitLight=1.-smoothstep(21.,103.,faceWorld.z);
+          float seam=smoothstep(.96,.995,cos((faceWorld.z-120.)*10.216));
+          outgoingLight*=.22+.33*grit;
+          float brushed=gloss*(.051+.16*stripe+.093*seam+.94*edgeLight+exitLight*.28)+.078*rail;
+          float channel=pow(max(0.,1.-abs(track-.31)*4.5),.35)+.5*pow(max(0.,1.-abs(track-.73)*11.),.5);
+          float vane=pow(max(0.,1.-abs(ray.x)*8.),3.);
+          brushed+=channel*(.11+vane*1.35)*(.06+gloss)*(1.+1.9*exitLight);
+          outgoingLight+=mix(vec3(.08,.14,.27),vec3(1.05,.74,.43),gloss)*(.14+.59*grit)*brushed;
+        }
         if(layer.z<0. && vColor.r>.9 && vColor.g<.14) outgoingLight+=vColor.rgb*3.;
         outgoingLight*=.61+.39*smoothstep(0.,33.,faceWorld.y);
         #include <opaque_fragment>`);
@@ -460,6 +478,8 @@ function architectureMaterial(scene,field) {
       float mBand(float w,float d,float aa){return 1.-smoothstep(w-aa,w+aa,abs(d));}
       void main(){
         float z=floor(vMaskUvw.z+.5);
+        // Brushed steel launch rails: moderate metallic sheen
+        if(z==-3.){gl_FragColor=vec4(.42,.34,0.,1.);return;}
         // Roofs, concrete, masonry walls, signs, interiors, ruins = strictly matte (R=0)
         if(z<0.||z>6.&&z!=10.&&z!=11.){gl_FragColor=vec4(0.,.96,0.,1.);return;}
         // Ground-floor retail storefronts
@@ -1687,8 +1707,7 @@ export function createBuildings(scene,lots) {
   // Bake overlapping neighbourhoods after frontage() has expanded the
   // bounds. Keep insertion order so shared walls resolve exactly as before.
   // Detached and moving parts are tested separately below.
-  const cells=new Map(),empty=[],span=48,pad=40,removedOccluders=new Set();
-  const ddaSeen=new Set(),ddaList=[];
+  const cells=new Map(),empty=[],span=48,pad=40;
   function cell(x,z){return Math.floor(x/span)*65536+Math.floor(z/span)}
   for(const t of towers){
     const b=t.bounds;
@@ -1699,36 +1718,8 @@ export function createBuildings(scene,lots) {
       cells.get(key).push(t);
     }
   }
-  function nearby(o,reach,dir=null,maxDist=0,radius=0){
-    if(reach<=pad)return cells.get(cell(o.x,o.z))??empty;
-    if(!dir||radius>pad)return towers;
-    const dx=dir.x,dz=dir.z,ax=Math.abs(dx),az=Math.abs(dz);
-    if(ax<1e-6&&az<1e-6)return cells.get(cell(o.x,o.z))??empty;
-    ddaSeen.clear();ddaList.length=0;
-    let cx=floor(o.x/span),cz=floor(o.z/span);
-    const stepX=dx>=0?1:-1,stepZ=dz>=0?1:-1;
-    const tDeltaX=ax>1e-6?span/ax:Infinity,tDeltaZ=az>1e-6?span/az:Infinity;
-    let tMaxX=ax>1e-6?((stepX>0?(cx+1)*span:cx*span)-o.x)/dx:Infinity;
-    let tMaxZ=az>1e-6?((stepZ>0?(cz+1)*span:cz*span)-o.z)/dz:Infinity;
-    const limit=maxDist+radius;
-    let finished=false;
-    for(let s=0;s<128;s++){
-      const bucket=cells.get(cx*65536+cz);
-      if(bucket){
-        for(let i=0;i<bucket.length;i++){
-          const t=bucket[i];
-          if(!ddaSeen.has(t)){ddaSeen.add(t);ddaList.push(t)}
-        }
-      }
-      if(tMaxX<tMaxZ){
-        if(tMaxX>limit){finished=true;break}
-        cx+=stepX;tMaxX+=tDeltaX;
-      }else{
-        if(tMaxZ>limit){finished=true;break}
-        cz+=stepZ;tMaxZ+=tDeltaZ;
-      }
-    }
-    return finished?ddaList:towers;
+  function nearby(o,reach){
+    return reach<=pad?(cells.get(cell(o.x,o.z))??empty):towers;
   }
   function remove(mesh) {if(mesh){scene.remove(mesh);mesh.geometry.dispose()}}
   // Keep the previous draw intact until all the clipped panes and
@@ -2038,7 +2029,7 @@ export function createBuildings(scene,lots) {
       distance=hit.t;id=t.id;axis=hit.axis;sign=hit.sign;rotation=null;
     }
     const reach=maxDist*max(Math.abs(dir.x),Math.abs(dir.z))+radius;
-    for(const t of nearby(origin,reach,dir,maxDist,radius)) {
+    for(const t of nearby(origin,reach)) {
       if(!cast(t.bounds,origin,dir,distance,radius,null))continue;
       for(const p of t.blocks)test(p.b,t);
       for(const p of t.shapes)if(!p.gone){
@@ -2124,21 +2115,8 @@ export function createBuildings(scene,lots) {
         // box also contains empty air under the deck and beside setbacks.
         // Do not unbatch a pristine tower or regenerate its 3D trusses for
         // a bridge impact that has touched none of its actual surfaces.
-        const hitsStruct=t.layers.some(hitProp)||t.sections.some(run=>run.b&&hitProp(run));
-        if(!hitsStruct){
-          if(!t.shapes.some(hitProp))continue;
-          let breaksProp=false;
-          for(const p of t.shapes)if(!p.gone&&hitProp(p)){
-            const mass=({Pier:215,Vault:390,Fin:132,Mast:127,Apron:166,plant:104,crown:78,
-              vent:47,cistern:82,spire:54,canopy:53,wall:48,deck:54})[p.kind]??58;
-            if((p.stress||0)+radius*radius>=mass){breaksProp=true;break}
-          }
-          if(!breaksProp){
-            for(const p of t.shapes)if(!p.gone&&hitProp(p))p.stress=(p.stress||0)+radius*radius;
-            dust.scatter(point,min(4,radius),dir,5);removed++;
-            continue;
-          }
-        }
+        if(!t.layers.some(hitProp)&&!t.shapes.some(hitProp)
+          &&!t.sections.some(run=>run.b&&hitProp(run)))continue;
         fracture(t);changed.add(t);
       }
       let lost=0,bays=0;
@@ -2191,34 +2169,30 @@ export function createBuildings(scene,lots) {
           detach(t,part)
         }
         lostSupport(t);
-        const goneNow=!grid.includes(1);
-        if(goneNow&&!removedOccluders.has(t)){
-          removedOccluders.add(t);
-          scene.userData.optimizer?.occlusion?.removeOccluder?.(t.id);
-        }
         if(loose){
           detached=true;
           stats.area+=count*stepX*stepZ;
           stats.collapses++;
           traces.clearWall(t.id);
-          scene.userData.onBuildingDamage?.(t,point,radius,goneNow||count>=12);
+          scene.userData.onBuildingDamage?.(t,point,radius,!grid.includes(1)||count>=12);
           if((shear&&pristine||pulse&&continuous)&&count>=180&&!isDeck(t))
             queueDrop(t,loose,count,point,roof,pristine);
           else collapse(t,loose,count,point,roof);
         }else{
-          scene.userData.onBuildingDamage?.(t,point,radius,goneNow);
+          scene.userData.onBuildingDamage?.(t,point,radius,!grid.includes(1));
           if(!pulse&&bays>=6){
             // A direct break can consume an entire low-rise without leaving
             // any unsupported storeys. Still leave debris at that footprint.
-            const p=goneNow?new V(t.x,1.3,t.z):
+            const gone=!grid.includes(1);
+            const p=gone?new V(t.x,1.3,t.z):
               new V(clamp(x,t.base,t.base+t.w),clamp(y,.4,t.top),clamp(z,t.back,t.back+t.d));
-            if(goneNow){
+            if(gone){
               stats.collapses++;
               traces.clearWall(t.id);
               scene.userData.onCollapse?.(p,max(t.w,t.d),'settle');
             }
-            dust.bedding(p,goneNow?max(t.w,t.d):min(24,max(12,radius*2.7)),t,
-              goneNow?min(50,ceil(bays*.64)):clamp(ceil(bays*.12),2,8),goneNow?null:dir);
+            dust.bedding(p,gone?max(t.w,t.d):min(24,max(12,radius*2.7)),t,
+              gone?min(50,ceil(bays*.64)):clamp(ceil(bays*.12),2,8),gone?null:dir);
           }
         }
         if(isDeck(t))lost+=dropSpans(t,severedBays(t));
@@ -2560,17 +2534,6 @@ export function createBuildings(scene,lots) {
     for(const a of falling)for(const part of a.parts)remove(part.mesh);
     if(changed.size){field.mark();field.flush();borough.sync(true)}
     damageCost=0;surfaces.clear();pending.clear();changed.clear();detailing.clear();falling.length=0;dust.reset();traces.reset();salvage.reset();
-    for(const t of towers)for(const p of t.shapes)p.stress=0;
-    if(removedOccluders.size){
-      const occ=scene.userData.optimizer?.occlusion
-      if(occ?.addOccluder){
-        for(const t of removedOccluders){
-          const b=t.bounds
-          occ.addOccluder({id:t.id,minX:b[0],minY:b[1],minZ:b[2],maxX:b[3],maxY:b[4],maxZ:b[5],map:'city'})
-        }
-      }
-      removedOccluders.clear()
-    }
     hardware.reset();stats.area=stats.collapses=0;
     scene.userData.onBuildingsReset?.();
   }

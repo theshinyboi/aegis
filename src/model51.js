@@ -67,7 +67,7 @@ function makeChronoviumMaterial(hex,coreMix=.58){
 
 export function createModel51System({
   scene,hero,trace,fx,sound,notify,voice,missiles,
-  damageArea,damageBuilding,getHostiles,pullHostiles,onShake,onHeal,onCloakChange,onModeChange
+  damageArea,damageBuilding,getHostiles,onShake,onHeal,onCloakChange,onModeChange
 }){
   let mode='assault'
   let energy=100,idleTime=0
@@ -156,29 +156,13 @@ export function createModel51System({
   }
   scene.add(droneGroup)
 
-  // Prime Singularity Ultimate orbs (pooled to avoid runtime Mesh/Group churn)
+  // Prime Singularity Ultimate orbs
   const singularities=[]
   const singCoreGeo=new T.SphereGeometry(.76,22,16)
   const singShellGeo=new T.SphereGeometry(1.36,22,16)
   const singRingGeo=new T.TorusGeometry(1.65,.065,10,36)
   const singCoreMat=makeChronoviumMaterial(0xe6ffff,.9)
   const singShellMat=makeChronoviumMaterial(0x7c5cff,.48)
-  const singPool=createObjectPool(()=>{
-    const g=new T.Group()
-    const core=new T.Mesh(singCoreGeo,singCoreMat)
-    const shell=new T.Mesh(singShellGeo,singShellMat)
-    const ringA=new T.Mesh(singRingGeo,singShellMat)
-    const ringB=new T.Mesh(singRingGeo,singCoreMat)
-    ringB.rotation.x=Math.PI/2
-    g.add(core,shell,ringA,ringB)
-    g.visible=false
-    scene.add(g)
-    return {mesh:g,ringA,ringB,lane:8,pos:new V(),origin:new V(),vel:new V(),life:0,pullTick:0}
-  },{
-    initialSize:2,
-    maxSize:4,
-    reset:item=>{item.mesh.visible=false;item.ringA.rotation.set(0,0,0);item.ringB.rotation.set(Math.PI/2,0,0)}
-  })
 
   const chargeOrb=new T.Mesh(new T.SphereGeometry(.56,20,14),singCoreMat)
   chargeOrb.name='Model 51 Singularity Charge'
@@ -198,14 +182,9 @@ export function createModel51System({
   )
   scene.add(warmRoot)
 
-  const chestPos=new V(),palmA=new V(),palmB=new V(),aimPoint=new V(),dir=new V(),rightVec=new V(),upVec=new V(),stepVec=new V(),wakeHalf=new V(),tmpV=new V(),tmpV2=new V(),tmpDir=new V(),worldUp=new V(0,1,0)
+  const chestPos=new V(),palmA=new V(),palmB=new V(),aimPoint=new V(),dir=new V(),rightVec=new V(),upVec=new V(),stepVec=new V(),wakeHalf=new V(),tmpV=new V()
 
   function getChestOrigin(pos,heading){
-    if(hero?.chest){
-      hero.chest.getWorldPosition(chestPos)
-      chestPos.addScaledVector(heading,.24)
-      return chestPos
-    }
     if(hero?.spine){
       hero.spine.getWorldPosition(chestPos)
       chestPos.y+=.34
@@ -217,7 +196,7 @@ export function createModel51System({
 
   function clearProjectiles(){
     while(bolts.length)boltPool.release(bolts.pop())
-    while(singularities.length)singPool.release(singularities.pop())
+    while(singularities.length)scene.remove(singularities.pop().mesh)
     hexBeamMesh.visible=false
     chestFlux.mesh.visible=false
     chargeOrb.visible=false
@@ -296,8 +275,6 @@ export function createModel51System({
     mode=targetMode
     const spec=getModel51Mode(mode)
     beamPulse=0
-    hexBeamMesh.visible=false
-    vortexGroup.visible=false
     if(mode==='stealth'){cloakTime=Math.max(cloakTime,2.0);ambushReady=true;onCloakChange?.(true)}
     else{cloakTime=0;ambushReady=false;onCloakChange?.(false)}
     sound?.model51?.('morph',mode)
@@ -417,10 +394,9 @@ export function createModel51System({
     if(!od)energy=Math.max(0,energy-cost)
 
     const aimOrig=camPos||eyePos
-    const aimDir=tmpDir.copy(camDir||heading).normalize()
+    const aimDir=(camDir||heading).clone().normalize()
     const hit=trace(aimOrig,aimDir,360,0,true)
-    if(hit)aimPoint.copy(hit.point)
-    else aimPoint.copy(aimOrig).addScaledVector(aimDir,360)
+    aimPoint.copy(hit?hit.point:aimOrig.clone().addScaledVector(aimDir,360))
 
     if(hero?.palms?.length>=2){
       hero.palms[0].getWorldPosition(palmA)
@@ -428,7 +404,7 @@ export function createModel51System({
     }else{
       palmA.copy(eyePos);palmB.copy(eyePos)
     }
-    rightVec.crossVectors(worldUp,aimDir)
+    rightVec.set(1,0,0).crossVectors(new V(0,1,0),aimDir)
     if(rightVec.lengthSq()<1e-6)rightVec.set(1,0,0)
     else rightVec.normalize()
     upVec.crossVectors(rightVec,aimDir).normalize()
@@ -478,8 +454,8 @@ export function createModel51System({
         bolts[bolts.length-1].mesh.rotateZ(sideSign*.38)
       }
       // Close slash shock in front
-      tmpV.copy(eyePos).addScaledVector(aimDir,2.8)
-      damageArea(tmpV,4.2,42*(od?1.35:1)*cloakCrit,aimDir,'sweep',false)
+      const slashPt=eyePos.clone().addScaledVector(aimDir,2.8)
+      damageArea(slashPt,4.2,42*(od?1.35:1)*cloakCrit,aimDir,'sweep',false)
       sound?.model51?.('shot_samurai',mode)
       onShake?.(.085,.16)
       return true
@@ -501,25 +477,30 @@ export function createModel51System({
   }
 
   function launchSingularity(pos,eyePos,heading,camPos=null,camDir=null){
-    const slot=singPool.acquire()
-    const g=slot.mesh
+    const g=new T.Group()
+    const core=new T.Mesh(singCoreGeo,singCoreMat)
+    const shell=new T.Mesh(singShellGeo,singShellMat)
+    const ringA=new T.Mesh(singRingGeo,singShellMat)
+    const ringB=new T.Mesh(singRingGeo,singCoreMat)
+    ringB.rotation.x=Math.PI/2
+    g.add(core,shell,ringA,ringB)
     const aimOrig=camPos||eyePos
     const aimDir=camDir||heading
-    slot.pos.copy(getChestOrigin(pos,aimDir)).addScaledVector(aimDir,.75)
-    slot.origin.copy(slot.pos)
-    g.position.copy(slot.pos)
-    g.visible=true
+    const start=getChestOrigin(pos,aimDir).clone().addScaledVector(aimDir,.75)
+    g.position.copy(start)
+    scene.add(g)
     const hit=trace(aimOrig,aimDir,420,0,true)
-    if(hit)aimPoint.copy(hit.point)
-    else aimPoint.copy(aimOrig).addScaledVector(aimDir,420)
-    dir.subVectors(aimPoint,slot.pos).normalize()
-    slot.lane=8+(wakeSlot++%2)
-    slot.vel.copy(dir).multiplyScalar(58)
-    slot.life=4.0
-    slot.pullTick=0
-    singularities.push(slot)
-    fx?.wave?.(slot.pos,9.2)
-    fx?.flash?.(slot.pos,0x9f7aff,3.6,.2)
+    aimPoint.copy(hit?hit.point:aimOrig.clone().addScaledVector(aimDir,420))
+    dir.subVectors(aimPoint,start).normalize()
+    singularities.push({
+      mesh:g,ringA,ringB,
+      lane:8+(wakeSlot++%2),
+      pos:start,origin:start.clone(),
+      vel:dir.clone().multiplyScalar(58),
+      life:4.0,pullTick:0
+    })
+    fx?.wave?.(start,9.2)
+    fx?.flash?.(start,0x9f7aff,3.6,.2)
     sound?.model51?.('singularity_blast',mode)
     onShake?.(.38,.88)
   }
@@ -529,17 +510,15 @@ export function createModel51System({
     lmb,rmb,rightOnly=false,secondaryKey,fireRateMult=1,powerMode='balanced'
   }){
     if(!active){
-      if(beamActive||beamPulse>0||ultWindup>0||missileLeft>0||dronesTime>0||overdriveTime>0||bonusHp>0||shotCD>0||cloakTime>0||ambushReady||
-         hexBeamMesh.visible||chestFlux.mesh.visible||chargeOrb.visible||vortexGroup.visible||droneGroup.visible||bolts.length||singularities.length){
-        beamActive=false;beamPulse=0;ultWindup=0;missileLeft=0;missileTime=0;dronesTime=0;overdriveTime=0;bonusHp=0;shotCD=0;pulsePose=0;overdrivePose=0;dronesPose=0;missilePose=0
-        if(cloakTime>0||ambushReady){cloakTime=0;cloakPose=0;ambushReady=false;onCloakChange?.(false)}
+      if(hexBeamMesh.visible||chestFlux.mesh.visible||chargeOrb.visible||vortexGroup.visible||droneGroup.visible||bolts.length||singularities.length){
         clearProjectiles()
       }
+      if(cloakTime>0){cloakTime=0;cloakPose=0;onCloakChange?.(false)}
       return
     }
 
     const aimOrig=camPos||eyePos
-    const aimDir=tmpDir.copy(camDir||heading).normalize()
+    const aimDir=(camDir||heading).clone().normalize()
     clock+=dt
     matAssault.uniforms.clock.value=clock
     matSamurai.uniforms.clock.value=clock
@@ -596,19 +575,19 @@ export function createModel51System({
       droneShot-=dt
       if(droneShot<=0&&liveFoes.length){
         droneShot=.34
-        let bestFound=false,bestD=44*44
+        let best=null,bestD=44*44
         for(const f of liveFoes){
           const raw=f?.pos;if(!raw)continue
           const tx=Array.isArray(raw)?raw[0]:raw.x,ty=(Array.isArray(raw)?raw[1]:raw.y)+1.1,tz=Array.isArray(raw)?raw[2]:raw.z
           const distSq=(tx-pos.x)**2+(ty-pos.y)**2+(tz-pos.z)**2
-          if(distSq<bestD){bestD=distSq;bestFound=true;tmpV2.set(tx,ty,tz)}
+          if(distSq<bestD){bestD=distSq;best=new V(tx,ty,tz)}
         }
-        if(bestFound){
+        if(best){
           const src=droneMeshes[Math.floor(clock*3)%droneMeshes.length].getWorldPosition(tmpV)
-          dir.subVectors(tmpV2,src).normalize()
-          fx?.shot?.(src,tmpV2,false)
-          fx?.flash?.(tmpV2,od?0x64ffea:0x5cf2ff,.8,.05)
-          damageArea(tmpV2,2.2,16*(od?1.35:1),dir,'pulse',false)
+          const dVec=best.clone().sub(src).normalize()
+          fx?.shot?.(src,best,false)
+          fx?.flash?.(best,od?0x64ffea:0x5cf2ff,.8,.05)
+          damageArea(best,2.2,16*(od?1.35:1),dVec,'pulse',false)
           sound?.combat?.('hit')
         }
       }
@@ -642,13 +621,12 @@ export function createModel51System({
         missileShot=.058
         missileLeft--
         const side=missileLeft%2===0?1:-1
-        tmpV.copy(getChestOrigin(pos,aimDir)).addScaledVector(lateral,side*.32)
-        tmpV.y+=.24
+        const origin=getChestOrigin(pos,aimDir).clone().addScaledVector(lateral,side*.32).add(new V(0,.24,0))
         const targetPt=resolveCrosshairBarrageTarget({
-          origin:tmpV,camPos:aimOrig,camDir:aimDir,lateral,foes:liveFoes,trace,slot:missileLeft
+          origin,camPos:aimOrig,camDir:aimDir,lateral,foes:liveFoes,trace,slot:missileLeft
         })
-        missiles?.launch?.(tmpV,targetPt,od?.82:.62)
-        fx?.flash?.(tmpV,od?0x64ffea:0x5cf2ff,.9,.06)
+        missiles?.launch?.(origin,targetPt,od?.82:.62)
+        fx?.flash?.(origin,od?0x64ffea:0x5cf2ff,.9,.06)
         sound?.combat?.('salvo',side)
       }
     }
@@ -664,36 +642,34 @@ export function createModel51System({
       vel.x*=Math.exp(-dt*1.6);vel.z*=Math.exp(-dt*1.6)
       const origin=getChestOrigin(pos,aimDir)
       const aimHit=trace(aimOrig,aimDir,120,0,true)
-      if(aimHit?.point)aimPoint.copy(aimHit.point)
-      else aimPoint.copy(aimOrig).addScaledVector(aimDir,120)
-      dir.subVectors(aimPoint,origin).normalize()
+      const crossPt=aimHit?.point?aimHit.point:aimOrig.clone().addScaledVector(aimDir,120)
+      const beamDir=crossPt.clone().sub(origin).normalize()
       const maxRange=25
-      const hit=trace(origin,dir,maxRange,.16,true)
+      const hit=trace(origin,beamDir,maxRange,.16,true)
       const len=hit&&Number.isFinite(hit.distance)?Math.max(.6,hit.distance):hit?.point?Math.max(.6,origin.distanceTo(hit.point)):maxRange
-      if(hit?.point)tmpV.copy(hit.point)
-      else tmpV.copy(origin).addScaledVector(dir,len)
+      const endPt=hit?.point?hit.point:origin.clone().addScaledVector(beamDir,len)
       const beamHex=od?0x64ffea:0x5cf2ff
       const u=hexBeamMesh.material.uniforms
       u.ink.value.setHex(beamHex)
       u.drive.value.set(od?3.5:2.8,od?1.4:1.15,.08)
       u.detail.value=fx?.detail??1
       const radius=(od?.46:.34)*(1+.06*Math.sin(clock*34))
-      radiance.draw(hexBeamMesh,origin,tmpV,radius,clock,1,-1)
-      chestFlux.show(origin,dir,beamHex,od?1.1:.85,clock,.28,len,fx?.detail??1)
-      fx?.pressure?.(origin,tmpV,beamHex,od?.36:.26,od?.95:.74,0,clock*1.2,2,od?1.5:1.1)
+      radiance.draw(hexBeamMesh,origin,endPt,radius,clock,1,-1)
+      chestFlux.show(origin,beamDir,beamHex,od?1.1:.85,clock,.28,len,fx?.detail??1)
+      fx?.pressure?.(origin,endPt,beamHex,od?.36:.26,od?.95:.74,0,clock*1.2,2,od?1.5:1.1)
 
       beamTick-=dt
       if(beamTick<=0){
         beamTick=.075
         const dps=od?215:155
-        const dealt=damageArea(tmpV,od?3.2:2.4,dps*.075,dir,'beam',false)
-        tmpV2.copy(origin).addScaledVector(dir,len*.55)
-        const dealtMid=damageArea(tmpV2,od?2.4:1.8,dps*.055,dir,'beam',false)
+        const dealt=damageArea(endPt,od?3.2:2.4,dps*.075,beamDir,'beam',false)
+        const midPt=origin.clone().addScaledVector(beamDir,len*.55)
+        const dealtMid=damageArea(midPt,od?2.4:1.8,dps*.055,beamDir,'beam',false)
         if(dealt+dealtMid>0)addUltCharge(1.8)
         if(hit){
-          if(!hit.enemy)damageBuilding?.(tmpV,od?6.4:4.8,dir,hit)
-          fx?.hit?.(tmpV,hit.normal??worldUp,od?.48:.34,true)
-          fx?.flash?.(tmpV,beamHex,od?1.5:1.1,.06)
+          if(!hit.enemy)damageBuilding?.(endPt,od?6.4:4.8,beamDir,hit)
+          fx?.hit?.(endPt,hit.normal??new V(0,1,0),od?.48:.34,true)
+          fx?.flash?.(endPt,beamHex,od?1.5:1.1,.06)
         }
       }
       vortexGroup.visible=false
@@ -725,14 +701,13 @@ export function createModel51System({
         if(!od)energy=Math.max(0,energy-14)
         const origin=getChestOrigin(pos,aimDir)
         const hit=trace(aimOrig,aimDir,48,.22,true)
-        if(hit?.point)tmpV.copy(hit.point)
-        else tmpV.copy(aimOrig).addScaledVector(aimDir,48)
-        fx?.shot?.(origin,tmpV,true)
-        fx?.wave?.(tmpV,8.5)
-        fx?.flash?.(tmpV,0xa68cff,2.4,.14)
-        const dealt=damageArea(tmpV,8.5,115*(od?1.35:1),aimDir,'shock',!hit?.enemy)
+        const endPt=hit?.point?hit.point:aimOrig.clone().addScaledVector(aimDir,48)
+        fx?.shot?.(origin,endPt,true)
+        fx?.wave?.(endPt,8.5)
+        fx?.flash?.(endPt,0xa68cff,2.4,.14)
+        const dealt=damageArea(endPt,8.5,115*(od?1.35:1),aimDir,'shock',!hit?.enemy)
         if(dealt>0)addUltCharge(6.5)
-        if(hit&&!hit.enemy)damageBuilding?.(tmpV,7.2,aimDir,hit)
+        if(hit&&!hit.enemy)damageBuilding?.(endPt,7.2,aimDir,hit)
         cloakTime=2.2;ambushReady=true;onCloakChange?.(true)
         sound?.model51?.('emp_lance',mode)
         onShake?.(.16,.34)
@@ -751,9 +726,9 @@ export function createModel51System({
       p.life-=dt
       const stepDist=p.vel.length()*dt
       stepVec.copy(p.vel).normalize()
-      tmpV.copy(p.pos).addScaledVector(p.vel,dt)
+      const nextPos=p.pos.clone().addScaledVector(p.vel,dt)
       const worldHit=trace(p.pos,stepVec,stepDist+.25,.18,true)
-      const foeHit=findSegmentHostileHit(p.pos,tmpV,liveFoes,p.kind==='wave'?.95:.55)
+      const foeHit=findSegmentHostileHit(p.pos,nextPos,liveFoes,p.kind==='wave'?.95:.55)
       const hit=(foeHit&&(!worldHit||foeHit.distance<=worldHit.distance))?foeHit:worldHit
       if(hit||p.life<=0){
         const impact=hit?hit.point:p.pos
@@ -761,14 +736,14 @@ export function createModel51System({
           const hits=damageArea(impact,p.radius,p.dmg,stepVec,p.kind==='wave'?'sweep':'pulse',!hit.enemy)
           if(hits>0)addUltCharge(p.kind==='rail'?4.2:2.6)
           fx?.wave?.(impact,p.radius)
-          fx?.hit?.(impact,hit.normal??worldUp,p.kind==='rail'?.9:.62)
+          fx?.hit?.(impact,hit.normal??new V(0,1,0),p.kind==='rail'?.9:.62)
           fx?.flash?.(impact,p.colorHex,p.kind==='rail'?2.1:1.5,.1)
           sound?.combat?.('hit')
         }
         boltPool.release(p)
         bolts.splice(i,1)
       }else{
-        p.pos.copy(tmpV)
+        p.pos.copy(nextPos)
         p.mesh.position.copy(p.pos)
         wakeHalf.set(0,p.kind==='wave'?.16:.08,0)
         pulseWakes.push(p.lane,p.pos,wakeHalf,clock)
@@ -788,21 +763,14 @@ export function createModel51System({
       if(s.pullTick<=0){
         s.pullTick=.10
         damageArea(s.pos,9.5,42,stepVec,'shock',false)
-        // Gravity pull toward singularity core (delegated to host simulation if available)
-        if(typeof pullHostiles==='function'){
-          pullHostiles(s.pos,24,6.5,0.10)
-        }else{
-          for(const f of liveFoes){
-            const fp=f?.pos;if(!fp)continue
-            const isArr=Array.isArray(fp)
-            const fx0=isArr?fp[0]:fp.x,fy0=isArr?fp[1]:fp.y,fz0=isArr?fp[2]:fp.z
-            const dx=s.pos.x-fx0,dy=s.pos.y-fy0,dz=s.pos.z-fz0
+        // Gravity pull toward singularity core
+        for(const f of liveFoes){
+          if(f?.pos&&Array.isArray(f.pos)){
+            const dx=s.pos.x-f.pos[0],dy=s.pos.y-f.pos[1],dz=s.pos.z-f.pos[2]
             const d=Math.hypot(dx,dy,dz)
             if(d>1.2&&d<24){
               const pull=Math.min(2.2,6.5/Math.max(2,d))
-              const px=dx/d*pull,py=dy/d*pull*.4,pz=dz/d*pull
-              if(isArr){fp[0]+=px;fp[1]+=py;fp[2]+=pz}
-              else{fp.x+=px;fp.y+=py;fp.z+=pz}
+              f.pos[0]+=dx/d*pull;f.pos[1]+=dy/d*pull*.4;f.pos[2]+=dz/d*pull
             }
           }
         }
@@ -813,11 +781,11 @@ export function createModel51System({
         damageArea(impact,26,480,stepVec,'slam',true)
         fx?.wave?.(impact,26)
         fx?.wave?.(impact,14)
-        fx?.hit?.(impact,hit?.normal??worldUp,3.4)
+        fx?.hit?.(impact,hit?.normal??new V(0,1,0),3.4)
         fx?.flash?.(impact,0xb799ff,5.4,.26)
         sound?.impact?.(true)
         onShake?.(.58,.96)
-        singPool.release(s)
+        scene.remove(s.mesh)
         singularities.splice(i,1)
       }else{
         s.pos.addScaledVector(s.vel,dt)
@@ -832,16 +800,16 @@ export function createModel51System({
   function onKatanaSlash(pos,vel,heading){
     const od=overdriveTime>0
     if(vel&&heading)vel.addScaledVector(heading,od?16:11)
-    const dirVec=tmpDir.copy(heading||tmpV2.set(0,0,-1)).normalize()
-    tmpV.copy(pos).addScaledVector(dirVec,3.0)
-    tmpV.y+=1.2
-    const hits=damageArea(tmpV,od?7.2:5.6,od?134:96,dirVec,'sweep',false)
+    const dirVec=(heading||new V(0,0,-1)).clone().normalize()
+    const slashCenter=pos.clone().addScaledVector(dirVec,3.0)
+    slashCenter.y+=1.2
+    const hits=damageArea(slashCenter,od?7.2:5.6,od?134:96,dirVec,'sweep',false)
     spawnBolt({
-      origin:tmpV,directionVec:dirVec,kind:'wave',speed:64,radius:4.5,
+      origin:slashCenter.clone(),directionVec:dirVec,kind:'wave',speed:64,radius:4.5,
       dmg:72*(od?1.35:1),colorHex:od?0x64ffea:0xffd166,life:1.15,scale:1.55,mat:od?matOverdrive:matSamurai,geo:waveGeo
     })
-    fx?.wave?.(tmpV,od?8.4:5.5)
-    fx?.flash?.(tmpV,od?0x64ffea:0xffd166,od?2.8:2.1,.13)
+    fx?.wave?.(slashCenter,od?8.4:5.5)
+    fx?.flash?.(slashCenter,od?0x64ffea:0xffd166,od?2.8:2.1,.13)
     sound?.model51?.('shot_samurai',mode)
     addUltCharge(hits>0?7:3)
     return hits

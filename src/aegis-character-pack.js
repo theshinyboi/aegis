@@ -168,8 +168,7 @@ function configureTemplate(id, gltf) {
       obj.castShadow = isHero
       obj.receiveShadow = true
       if (obj.isSkinnedMesh) {
-        obj.frustumCulled = true
-        obj.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.8)
+        obj.frustumCulled = false
       }
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
       for (const mat of mats) {
@@ -249,51 +248,36 @@ export function ensureCharacterPackLoaded() {
 
   loadPromise = (async () => {
     const loader = new GLTFLoader()
-    const isFile = typeof location !== 'undefined' && location.protocol === 'file:'
-    const resolveFileUrl = p => (isFile && p.startsWith('/')) ? ('.' + p) : p
     try {
       const packBuf = await fetchPackBuffer()
       if (packBuf) {
         const entries = unpackCharacterPack(packBuf)
-        await Promise.allSettled(
-          Array.from(entries.entries())
-            .filter(([id]) => !templates.has(id))
-            .map(async ([id, glbBuf]) => {
-              try {
-                const gltf = await parseGlbArrayBuffer(loader, glbBuf)
-                if (gltf?.scene) configureTemplate(id, gltf)
-              } catch (err) {
-                console.warn('[AEGIS chars] Failed to parse packed GLB', id, err?.message || err)
-              }
-            })
-        )
-      } else if (isFile) {
-        packReady = false
-        packFailed = true
-        if (typeof document !== 'undefined' && document.body) {
-          document.body.dataset.charPack = 'offline'
+        for (const [id, glbBuf] of entries.entries()) {
+          if (templates.has(id)) continue
+          try {
+            const gltf = await parseGlbArrayBuffer(loader, glbBuf)
+            if (gltf?.scene) configureTemplate(id, gltf)
+          } catch (err) {
+            console.warn('[AEGIS chars] Failed to parse packed GLB', id, err?.message || err)
+          }
         }
-        return false
       } else {
         const allItems = [
           { id: TONY_CLAUDE_META.id, file: TONY_CLAUDE_META.file },
           ...GTA_NPC_CATALOG.map(m => ({ id: m.id, file: m.file }))
-        ].filter(item => !templates.has(item.id))
-        await Promise.allSettled(
-          allItems.map(async item => {
-            const url = resolveFileUrl(item.file)
-            try {
-              const gltf = await loader.loadAsync(url)
-              if (gltf?.scene) configureTemplate(item.id, gltf)
-            } catch (err) {
-              console.warn('[AEGIS chars] Failed to load GLB', url, err?.message || err)
-            }
-          })
-        )
+        ]
+        for (const item of allItems) {
+          if (templates.has(item.id)) continue
+          try {
+            const gltf = await loader.loadAsync(item.file)
+            if (gltf?.scene) configureTemplate(item.id, gltf)
+          } catch (err) {
+            console.warn('[AEGIS chars] Failed to load GLB', item.file, err?.message || err)
+          }
+        }
       }
 
       packReady = templates.size > 0
-      if (!packReady) loadPromise = null
       if (typeof document !== 'undefined' && document.body) {
         document.body.dataset.charPack = packReady ? 'ready' : 'empty'
         if (templates.has(TONY_CLAUDE_META.id)) {
@@ -447,16 +431,6 @@ export function createGtaNpcInstance(archetypeId) {
   const baseScale = root.scale.clone()
   const bones = collectHumanoidBones(root)
   const hipRest = bones.hip?.userData?.restPos?.clone() || tpl.hipRestPos.clone()
-  const boneRestRots = new Map()
-  for (const [k, b] of Object.entries(bones)) {
-    if (b) boneRestRots.set(k, b.rotation.clone())
-  }
-  const restoreRestPose = () => {
-    if (bones.hip) bones.hip.position.copy(hipRest)
-    for (const [k, rot] of boneRestRots) {
-      if (bones[k]) bones[k].rotation.copy(rot)
-    }
-  }
 
   const mixer = new THREE.AnimationMixer(root)
   const walkClip = THREE.AnimationClip.findByName(tpl.animations, 'walk') || tpl.animations[0] || null
@@ -465,7 +439,6 @@ export function createGtaNpcInstance(archetypeId) {
   const runAction = runClip ? mixer.clipAction(runClip) : null
 
   let currentMode = 'walk'
-  let isSeated = false
   if (walkAction) {
     walkAction.play()
     walkAction.time = Math.random() * (walkClip?.duration || 1.02)
@@ -473,50 +446,31 @@ export function createGtaNpcInstance(archetypeId) {
 
   function setLocomotion(dt, speed, isRunning = false, forceSnap = false) {
     const safeDt = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.1)
-    if (isSeated) {
-      restoreRestPose()
-      isSeated = false
-    }
     const targetMode = isRunning && speed > 1.8 ? 'run' : 'walk'
 
-    if (walkAction && runAction && walkAction !== runAction && targetMode !== currentMode) {
+    if (walkAction && runAction && targetMode !== currentMode) {
       const from = currentMode === 'run' ? runAction : walkAction
       const to = targetMode === 'run' ? runAction : walkAction
-      if (from !== to) {
-        to.reset()
-        to.enabled = true
-        to.setEffectiveWeight(1)
-        to.play()
-        if (forceSnap) {
-          from.stop()
-        } else {
-          from.crossFadeTo(to, NPC_CROSSFADE_SEC, true)
-        }
+      to.reset()
+      to.enabled = true
+      to.setEffectiveWeight(1)
+      to.play()
+      if (forceSnap) {
+        from.stop()
+      } else {
+        from.crossFadeTo(to, NPC_CROSSFADE_SEC, true)
       }
       currentMode = targetMode
     }
 
-    const moving = Number.isFinite(speed) && speed >= 0.08
     if (currentMode === 'run' && runAction) {
-      runAction.timeScale = moving ? computeRunTimeScale(speed) : 0
+      runAction.timeScale = computeRunTimeScale(speed)
     } else if (walkAction) {
-      walkAction.timeScale = moving ? computeWalkTimeScale(speed) : 0
+      walkAction.timeScale = computeWalkTimeScale(speed)
     }
 
     if (safeDt > 0) {
-      if (moving) {
-        mixer.update(safeDt)
-      } else {
-        const alpha = 1 - Math.exp(-safeDt * 8)
-        if (bones.hip) bones.hip.position.lerp(hipRest, alpha)
-        for (const [k, rot] of boneRestRots) {
-          const b = bones[k]
-          if (!b) continue
-          b.rotation.x += (rot.x - b.rotation.x) * alpha
-          b.rotation.y += (rot.y - b.rotation.y) * alpha
-          b.rotation.z += (rot.z - b.rotation.z) * alpha
-        }
-      }
+      mixer.update(safeDt)
     }
   }
 
@@ -526,14 +480,6 @@ export function createGtaNpcInstance(archetypeId) {
 
   function setSeatedPose(seatAmount = 1, sway = 0) {
     const s = clamp(seatAmount, 0, 1)
-    if (s <= 0.001) {
-      if (isSeated) {
-        restoreRestPose()
-        isSeated = false
-      }
-      return
-    }
-    isSeated = true
     if (walkAction) walkAction.timeScale = 0
     if (runAction) runAction.timeScale = 0
     if (!bones.hip) return
@@ -624,20 +570,17 @@ export function createTonyClaudeModel(parentGroup, { onReady = null } = {}) {
   parentGroup.add(root)
 
   let active = false
-  let disposed = false
   let instance = null
-  let shadow = null
   let lastTime = null
   let pendingEmote = null
 
   function mountIfReady() {
-    if (disposed) return false
     if (instance) return true
     if (!hasCharacterTemplate(TONY_CLAUDE_META.id)) return false
     instance = createTonyClaudeInstance()
     if (!instance) return false
     root.add(instance.root)
-    shadow = new THREE.Mesh(
+    const shadow = new THREE.Mesh(
       new THREE.CircleGeometry(0.42, 18),
       new THREE.MeshBasicMaterial({ color: 0x02050a, transparent: true, opacity: 0.34, depthWrite: false })
     )
@@ -658,27 +601,24 @@ export function createTonyClaudeModel(parentGroup, { onReady = null } = {}) {
   })
 
   function ensureLoaded() {
-    if (disposed) return
     if (mountIfReady()) return
     ensureCharacterPackLoaded()
   }
 
   function setActive(enabled) {
-    if (disposed) return
     active = !!enabled
     if (active) ensureLoaded()
     root.visible = active && !!instance
   }
 
   function triggerEmote(name) {
-    if (disposed) return false
     if (instance) return instance.triggerEmote(name)
     pendingEmote = name
     return false
   }
 
   function pose(args = {}) {
-    if (disposed || !active) return false
+    if (!active) return false
     if (!instance && !mountIfReady()) return false
     root.visible = true
     root.rotation.set(0, args.bodyYaw ?? Math.PI, 0)
@@ -706,30 +646,12 @@ export function createTonyClaudeModel(parentGroup, { onReady = null } = {}) {
     return true
   }
 
-  function dispose() {
-    if (disposed) return
-    disposed = true
-    active = false
-    pendingEmote = null
-    if (instance) {
-      instance.dispose?.()
-      instance = null
-    }
-    if (shadow) {
-      shadow.geometry?.dispose()
-      shadow.material?.dispose()
-      shadow = null
-    }
-    parentGroup?.remove(root)
-  }
-
   return {
     root,
     setActive,
     pose,
     ensureLoaded,
     triggerEmote,
-    dispose,
     get currentClip() { return instance?.currentClip ?? 'idle' },
     isReady: () => !!instance,
     isActiveAndReady: () => active && !!instance

@@ -24,8 +24,6 @@ export function flightShakeLoad({flying,speed,boost=0,drift=0,slip=0,roll=0,acce
  *   Overdrive (E) so the dorsal Floating Guns & Chest Emitter stay framed, and
  *   snappy Hyper-Velocity (Shift) pullback + FOV kick.
  */
-const _rivalsCamOut={fov:60,dist:3.5,lateralOffset:1,baseHeight:1.5,verticalOffset:.24,rollAngle:0}
-
 export function computeRivalsIronManCamera({
   flying=true,
   speed=0,
@@ -151,13 +149,14 @@ export function computeRivalsIronManCamera({
       rollAngle*=ots.rollScale
     }
 
-    _rivalsCamOut.fov=fov
-    _rivalsCamOut.dist=dist
-    _rivalsCamOut.lateralOffset=lateralOffset
-    _rivalsCamOut.baseHeight=ots.blend>.001?T.MathUtils.lerp(baseHeight,ots.targetHeight,ots.blend):baseHeight
-    _rivalsCamOut.verticalOffset=ots.blend>.001?T.MathUtils.lerp(verticalOffset,.13,ots.blend):verticalOffset
-    _rivalsCamOut.rollAngle=rollAngle
-    return _rivalsCamOut
+    return {
+      fov,
+      dist,
+      lateralOffset,
+      baseHeight:ots.blend>.001?T.MathUtils.lerp(baseHeight,ots.targetHeight,ots.blend):baseHeight,
+      verticalOffset:ots.blend>.001?T.MathUtils.lerp(verticalOffset,.13,ots.blend):verticalOffset,
+      rollAngle
+    }
   }
 
   // Standard Iron Man camera (all other suits & Hulkbuster)
@@ -181,7 +180,7 @@ export function computeRivalsIronManCamera({
   fov=clamp(fov,46,84)
 
   let dist=(flying?3.85:3.42)
-    +hb*2.85
+    +hb*1.35
     +(holding?1.08:0)
     +hyper*1.45
     +cruiseFactor*.28
@@ -198,11 +197,11 @@ export function computeRivalsIronManCamera({
     -tracking*.95
     -glide*.85
     +combatStance*.42
-  dist=clamp(dist,2.45,hb?9.4:7.4)
+  dist=clamp(dist,2.45,7.4)
 
   const baseLateral=flying?1.14:.98
   let lateralOffset=baseLateral*(1-sweepView*.85)*(1-tracking*.8)*(1-m*.06)
-    +hb*.52
+    +hb*.32
     -hyper*.46
     -a*.16
     +beam*.14
@@ -212,10 +211,10 @@ export function computeRivalsIronManCamera({
     -slip*.18*(1-a)
     -glide*.42
     -combatStance*.16
-  lateralOffset=clamp(lateralOffset,.38,hb?2.2:1.85)
+  lateralOffset=clamp(lateralOffset,.38,1.85)
 
   const baseHeight=(flying?1.44:1.48)
-    +hb*1.15
+    +hb*.44
     +(holding?.34:0)
     +combatStance*.22
     +m*.04
@@ -227,7 +226,7 @@ export function computeRivalsIronManCamera({
     -plantView*.28
 
   const verticalOffset=(flying?.36:.30)
-    +hb*.28
+    +hb*.14
     +hyper*.10
     +m*.04
     -precision*.08
@@ -247,11 +246,12 @@ export function computeRivalsIronManCamera({
     rollAngle*=ots.rollScale
   }
 
-  _rivalsCamOut.fov=fov
-  _rivalsCamOut.dist=dist
-  _rivalsCamOut.lateralOffset=lateralOffset
-  _rivalsCamOut.baseHeight=finalBaseHeight
-  _rivalsCamOut.verticalOffset=finalVerticalOffset
-  _rivalsCamOut.rollAngle=rollAngle
-  return _rivalsCamOut
+  return {
+    fov,
+    dist,
+    lateralOffset,
+    baseHeight:finalBaseHeight,
+    verticalOffset:finalVerticalOffset,
+    rollAngle
+  }
 }

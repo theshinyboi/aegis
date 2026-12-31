@@ -13,18 +13,14 @@
     "dist/**/*",
     "public/**/*",
     "models/glb/**/*",
+    "models/*.glb",
     "package.json",
-    "!dist/AEGIS.html",
-    "!dist/Motion Lab.html",
-    "!dist/web/**/*.br",
-    "!dist/web/**/*.gz",
-    "!public/assets/aistudio/**",
     "!desktop/build-exe.mjs",
     "!desktop/README.md"
   ],
   "asar": true,
   "asarUnpack": [
-    "models/glb/**/*.glb"
+    "models/**/*.glb"
   ],
   "win": {
     "target": [

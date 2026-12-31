@@ -34,8 +34,7 @@ import {mountExpand,mountView} from './sl/controls.js'
 import {makeManual} from './manual.js'
 import * as T from 'three'
 import {createHero} from './hero.js'
-import {evaluateLaunchPadState,runway as deck} from './runway.js'
-import {toggleFullscreenSafe} from './engine-platform.js'
+import {evaluateLaunchPadState,runway as deck,runwayIntact} from './runway.js'
 import {createBuildings} from './buildings.js'
 import {harbor} from './harbor.js'
 import {createCity} from './city.js'
@@ -204,9 +203,9 @@ async function launch(){
  const launchTip='Hold W + Shift   /   Lean and launch',jumpTip='Take off with Space, then tap U'
  const padLaunch='Left stick ↑ + RB   /   Lean and launch',psLaunch=padLaunch.replace('RB','R1')
  const padJump='Take off with A, then LB + LT',psJump='Take off with ✕, then L1 + L2'
- let touch,carrier,deckFight,invasion,bosses,prehensile,atmosphere,rivals,model51,model51Skin=readModel51Skin(),jarvisVoice,progression,encounterVisible=false
+ let touch,carrier,deckFight,invasion,bosses,prehensile,atmosphere,rivals,model51,model51Skin=readModel51Skin(),jarvisVoice,encounterVisible=false
  const hintFor=(keys,ps,xbox)=>touch?.enabled?(keys===launchTip?'Push the stick fully forward to launch':'Tap Lift, then Moves'): document.body.dataset.input==='gamepad'?document.body.dataset.pad==='ps'?ps:xbox:keys
- let practiceStart=false
+ let practiceStart=false,padOpen=true,nextPadCheck=0
  let brace=0,braceTimer=0,preload=0,lastGust=-20
  let winding=false,queuedShot=false,orbit=0,orbitHold=0,ramTargetCD=0
  let hoverView=0,meleeView=0,backwardFlow=0,turnBrakeAnim=0,camDist=5.3,offset=.8,wasBoost=false,diving=false,ignitionCooldown=0,proxFrame=0
@@ -283,8 +282,8 @@ async function launch(){
    }
    return out
  }
- function getLockedTarget(from=eye(),dir=heading,len=SKILL_TARGET_LOCK_RANGE,cone=.05){
-   if(!lockedTargetId||!from||!dir)return null
+ function getLockedTarget(from,dir,len=SKILL_TARGET_LOCK_RANGE,cone=.05){
+   if(!lockedTargetId)return null
    const candidates=buildLockCandidates()
    const match=candidates.find(c=>c.id===lockedTargetId)
    if(!match){lockedTargetId=null;actions?.setFocused?.(false);return null}
@@ -366,13 +365,7 @@ async function launch(){
    notify(`${LIMB_LABELS[zone]} TORN   /   Weapon offline · Hold [R] Field Repair, swap suit, or visit Tower`,2.1)
    return false
  }
- const actions=pilotActions({externalFight,externalRay:(...args)=>{
-   const a=bosses?.ray(...args),b=deckFight?.ray(...args),c=heavyUnits?.ray(...args)
-   let best=a||b||c||null
-   if(best&&b&&b.distance<best.distance)best=b
-   if(best&&c&&c.distance<best.distance)best=c
-   return best
- },consumeAmbush,
+ const actions=pilotActions({externalFight,externalRay:(...args)=>bosses?.ray(...args)??deckFight?.ray(...args),consumeAmbush,
   externalTarget:(...args)=>bosses?.target(...args)??invasion?.target(...args),getLockedTarget,
   onJetDashTakeoff:()=>{if(!ensureFlightLimbAvailable())return;flying=true;landed=false;diving=false;boostLift=.16},
   onDamageTaken:(loss,dir)=>applyIncomingLimbHit(loss,dir),
@@ -533,7 +526,6 @@ async function launch(){
    if(mode==='home')lockSuit()
    if(!init){sound.init();sound.click();poseFlash=1}
    suit=(n+suits.length)%suits.length;kit=suits[suit]
-   progression?.setCurrentSuit?.(kit.title)
    restoreAllLimbs(limbState)
    resetSpecialty(mode!=='play')
    missiles.clear();rounds.clear()
@@ -676,7 +668,7 @@ async function launch(){
      }
    }else turretYaw=damp(turretYaw,0,6,dt)
    // Hulkbuster Juggernaut charge: sprinting or boosting bulldozes anything close.
-   if(veronica?.active&&!actions.dead&&juggernautCD<=0&&(sprint>.6||boost>.5)&&vel.length()>9){
+   if(kit?.hulkbuster&&!actions.dead&&juggernautCD<=0&&(sprint>.6||boost>.5)&&vel.length()>9){
      const front=eye().addScaledVector(heading,1.2)
      let hit=0
      if(actions.incidents.active)hit+=actions.incidents.area(front,3.1,48*kit.damage,heading,'ram')||0
@@ -804,13 +796,11 @@ async function launch(){
    fx.wave(point,radius);fx.hit(point,hit?.normal??up,1.9);fx.flash(point,0xffa34d,2.1,.14)
    actions.incidents.area(point,radius,76*damage,axis,'salvo')
    const bossHit=bosses?.active?bosses.damage(point,radius,76*damage):0
-   if(heavyUnits)heavyUnits.damage(point,radius,76*damage)
    if(breakAt(point,radius,axis,false,'',null,bossHit>0))debris.hit(point,hit?.normal??up,1.55)
    sound.impact(false,'salvo');shake=Math.max(shake,.12)
  },{capacity:12})
  const rounds=ballisticRounds(scene,(o,d,l,r)=>actions.aimTrace(o,d,l,r,true),(hit,axis,damage)=>{
    actions.incidents.area(hit.point,1.7,5.8*damage,axis,'pulse')
-   if(heavyUnits)heavyUnits.damage(hit.point,1.7,5.8*damage)
    const bossHit=hit?.boss&&bosses?.active?bosses.hurtBoss(7.2*damage,hit.point):0
    if(breakAt(hit.point,1.8,axis,false,'',hit,bossHit>0))debris.hit(hit.point,hit.normal??up,.22)
    fx.hit(hit.point,hit.normal??up,.18)
@@ -828,7 +818,6 @@ async function launch(){
    const surface=(objects>0&&r<8&&p.y>.08)?0:land.damage(p,r)
    const billBroken=activeMap==='city'?timesSquare.breakAt(p,r,{fx,sound,dir:d}):0
    const n=blocks.damage(p,r,d,null,continuous)+objects+surface+billBroken
-   if(n&&actions.incidents.active&&activeMap==='city'&&source!=='invasion')heavyUnits?.addHeat?.(Math.min(7,n*0.55),pos)
    if(n||f1Hit||worldHit){hitCount+=n;view.shadow()}
    return n+extra
  }
@@ -850,9 +839,8 @@ async function launch(){
    if(invasion.active)invasion.reset()
    encounterVisible=false;document.body.classList.remove('encounter33')
    stats.flush()
-   projectiles.clear();missiles.clear();rounds.clear();actions.reset();gear.clear(true);grapple?.reset?.();advancedCombat?.reset?.();heavyUnits?.clear?.();clearMotion();lockedTargetId=null
+   projectiles.clear();missiles.clear();rounds.clear();actions.reset();gear.clear(true);clearMotion();lockedTargetId=null
    power=1;lockedOut=false;boostCooldown=0;shotDelay=shockCD=ruptureCD=0;rupture=null
-   ultronGlitchTimer=0;const gEl=by('ultronGlitch');if(gEl)gEl.hidden=true
    resetChargedBeamState(chargedBeamState);chargedBeamTick=0;chargedBeamFx?.reset()
    lmbTapPending=false;tapRepulsorPulse=false
    resetWristLaserState(wristLaserState,true);wristLaserFx?.reset()
@@ -869,6 +857,16 @@ async function launch(){
    }
    if(lighting==null&&(view.dusk||view.night)&&!launchAssist)view.setLightPhase('day')
    stats.anchor();view.shadow()
+ }
+ function checkPad(){
+   nextPadCheck=time+1
+   padOpen=runwayIntact(blocks)
+   return padOpen
+ }
+ function deckFloor(){
+   if(!checkPad())return null
+   const floor=blocks.ray(new V(deck.x,deck.top+2,deck.spawnZ),down,2.4)
+   return floor&&!floor.moving&&floor.normal.y>=.85?floor.point:null
  }
  function startOnStarkTower(){
    const ph=worldExp?.penthousePos
@@ -887,6 +885,8 @@ async function launch(){
  function startFreeFlight(){
    if(practiceStart)return streetStart()
    if(startOnStarkTower())return
+   const floor=deckFloor()
+   if(floor)return startOnDeck(floor)
    // Keep the player's destruction when restarting without Restore city.
    streetStart()
    notify('Starting at street level',3.3)
@@ -902,7 +902,11 @@ async function launch(){
    if(worldExp?.garage)worldExp.garage.root.visible=false
    if(prehensile?.active)prehensile.reset()
    stats.flush();clearKeys();gear.clear();clearMotion()
-   if(!startOnStarkTower())streetStart()
+   if(!startOnStarkTower()){
+     const floor=deckFloor()
+     if(floor)startOnDeck(floor)
+     else streetStart()
+   }
    stats.anchor()
    // Discontinuous travel must not score a gate crossed by the teleport.
    if(course.active)course.update(0,eye(),camera)
@@ -946,7 +950,7 @@ async function launch(){
    if(route||patrol||invade)practiceStart=false
    else if(mode==='home'||renew&&practice)practiceStart=practice
    if(mode==='home'||patrol)hints=12
-   if(renew){bosses?.clear();prehensile?.reset();atmosphere?.reset();rivals?.reset();model51?.reset();jarvisVoice?.clearAlert();dynamicEvents?.clear();heavyUnits?.clear?.();grapple?.reset?.();advancedCombat?.reset?.();carrier.reset();deckFight.reset();works30.reset();blocks.reset();timesSquare?.reset?.();city.reset();port.reset();pier.reset();land.reset();debris.reset();crowd.reset();hitCount=0;course.clear();f1.reset();worldExp?.reset?.();reset(true,patrol||actions.incidents.active,invade)}
+   if(renew){bosses?.clear();prehensile?.reset();atmosphere?.reset();rivals?.reset();model51?.reset();jarvisVoice?.clearAlert();dynamicEvents?.clear();carrier.reset();deckFight.reset();works30.reset();blocks.reset();timesSquare?.reset?.();city.reset();port.reset();pier.reset();land.reset();debris.reset();crowd.reset();hitCount=0;padOpen=true;course.clear();f1.reset();worldExp?.reset?.();reset(true,patrol||actions.incidents.active,invade)}
    if(route){f1.clear();actions.clear();bosses?.clear();dynamicEvents?.clear();jarvisVoice?.clearAlert?.();reset(false);course.start(pos)}
    else if(patrol&&!actions.incidents.active){f1.clear();course.clear();streetStart();pitch=-.075;actions.start(yaw)}
    else if(mode==='home'&&!renew){bosses?.clear();dynamicEvents?.clear();jarvisVoice?.clearAlert?.();startFreeFlight()}
@@ -971,7 +975,6 @@ async function launch(){
    by('course').querySelector('small').textContent=course.active?'Leave the course':'Race the clock'
    by('course').querySelector('span').textContent=course.active?'Free flight':'Gate run'
    sound.update(false,0,0,false)
-   adaptiveMusic?.setIntensity?.(0);syncAdaptiveAudio();adaptiveMusic?.update?.(0.1)
  }
  function menu(){
    if(pier.riding)leaveRide()
@@ -984,7 +987,7 @@ async function launch(){
    if(worldExp?.garage)worldExp.garage.root.visible=false
    jarvisVoice?.stop()
    skillWheel?.hide?.()
-   bosses?.clear();prehensile?.reset();veronica?.reset();atmosphere?.reset();rivals?.reset();model51?.reset();jarvisVoice?.clearAlert();dynamicEvents?.clear();heavyUnits?.clear?.();grapple?.reset?.();advancedCombat?.reset?.()
+   bosses?.clear();prehensile?.reset();veronica?.reset();atmosphere?.reset();rivals?.reset();model51?.reset();jarvisVoice?.clearAlert();dynamicEvents?.clear()
    clearKeys();course.clear();f1.clear();arena.clear();actions.clear();records.resetSession();reset(false)
    mode='home';document.body.dataset.mode=mode
    manual.hide()
@@ -997,14 +1000,13 @@ async function launch(){
    by('zoom').lastElementChild.textContent='Inspect suit'
    zoom=zoomTarget=0;displayYaw=2.76
    sound.update(false,0,0,false)
-   adaptiveMusic?.setIntensity?.(0);syncAdaptiveAudio();adaptiveMusic?.update?.(0.1)
  }
  const manual=makeManual({mode:()=>mode,pause,play,click:()=>sound.click(),alive:()=>!actions.dead})
  const gallery=mountView(by('gallery').parentNode,{onChange:({view})=>{overview(view==='list');sound.click()}})
  const fullscreen=mountExpand(by('full').parentNode,{onChange:async({expanded})=>{
    try{
-     const res=await toggleFullscreenSafe()
-     if(res===false)syncFullscreen()
+     if(expanded)await document.documentElement.requestFullscreen()
+     else await document.exitFullscreen()
    }catch{syncFullscreen()}
  }})
  function syncFullscreen(){fullscreen.setExpanded(!!document.fullscreenElement)}
@@ -1023,13 +1025,6 @@ async function launch(){
    const label=el.querySelector('span')
    if(label)label.textContent=enabled?'On':'Muted'
    by('waves')?.setAttribute('d',enabled?'M15 8q4 4 0 8m3-11q7 7 0 14':'M16 9l6 6m0-6-6 6')
-   syncAdaptiveAudio()
- }
- function syncAdaptiveAudio(){
-   if(!adaptiveMusic)return
-   const mutedNow=!!model.audio.muted||model.audio.master<=0||mode!=='play'
-   adaptiveMusic.setMuted(mutedNow)
-   adaptiveMusic.setVolume(0.34*model.audio.master*(model.audio.ambience??1))
  }
  by('start').onclick=()=>enterCityWithLoader('Streaming Midtown skyline & Times Square…',()=>play())
  by('pier').onclick=()=>{if(mode==='home'){enterCityWithLoader('Preparing Northstar Pier & skyline…',()=>{play();visitPier()})}}
@@ -1195,17 +1190,17 @@ async function launch(){
    camDist=4;offset=.48;pitch=.1
    rideInfo();stats.anchor();sound.click();view.shadow()
  }
- function damageAll(point,radius,amount,dirVec,kind='pulse',destroyWorld=false,exclude=null){
+ function damageAll(point,radius,amount,dirVec,kind='pulse',destroyWorld=false){
    const masteryBonuses=progression?.getMasteryBonuses?.(suit)||{damageMult:1,speedMult:1,armorMult:1}
    const scaled=amount*(powerRouter?.spec?.damageMult||1)*(suitForge?.modifiers?.damageMult||1)*masteryBonuses.damageMult
-   let hits=0,killsDelta=0
+   let hits=0
    if(actions.incidents.active){
      const before=(actions.incidents.stats().enemies||[]).length
-     hits+=actions.incidents.area(point,radius,scaled,dirVec,kind,exclude?.enemy||null)||0
+     hits+=actions.incidents.area(point,radius,scaled,dirVec,kind)||0
      const after=(actions.incidents.stats().enemies||[]).length
-     if(after<before){killsDelta=before-after;rivals?.onKill(killsDelta);model51?.onKill(killsDelta)}
+     if(after<before){rivals?.onKill(before-after);model51?.onKill(before-after)}
    }
-   if(bosses?.active&&!exclude?.boss)hits+=bosses.damage(point,radius,scaled)
+   if(bosses?.active)hits+=bosses.damage(point,radius,scaled)
    if(worldExp)hits+=worldExp.damage(point,radius,scaled)
    if(dynamicEvents)hits+=dynamicEvents.damage(point,radius,scaled)
    if(heavyUnits)hits+=heavyUnits.damage(point,radius,scaled)
@@ -1224,7 +1219,6 @@ async function launch(){
    if(deckFight.active)hits+=deckFight.damage(point,radius,dirVec)
    if(destroyWorld&&breakAt(point,Math.min(18,radius*1.15),dirVec,false,'',null,true))debris.hit(point,up,1.15)
    if(hits>0){
-     if(actions.incidents.active&&activeMap==='city')heavyUnits?.addHeat?.(Math.min(16,hits*3.5+killsDelta*10),pos)
      records.registerHit(100*Math.min(4,hits))
      progression?.recordSuitUsage?.(suit,hits*12)
    }
@@ -1233,6 +1227,7 @@ async function launch(){
  function absorbIncomingHit(amt,dir){
    if(mode!=='play'||pier.riding||actions.dead||aero.evading)return
    if(advancedCombat?.tryReflect?.(pos,dir,amt)){
+     power=Math.min(1,power+.10)
      fx.flash(eye(),0x7cf8ff,2.4,.12)
      sound.combat?.('block')
      notify('MID-AIR PARRY & SHOCK-COUNTER!  +10% ARC POWER',1.4)
@@ -1254,7 +1249,7 @@ async function launch(){
    }
  }
  jarvisVoice=createJarvisVoice(scene,{
-   land,notify,sound,
+   land,notify,
    isMuted:()=>model.audio.muted||model.audio.master<=0,
    isStepping:()=>stepping,
    onTriggerAlertEncounter:alert=>{
@@ -1292,12 +1287,6 @@ async function launch(){
  suitForge=mountSuitForge({
    sound,
    getCurrentSuit:()=>suit,
-   onOpenChange:isOpen=>{
-     if(isOpen){
-       lmb=rmb=false
-       if(lockGuard.markIntentionalExit(document.pointerLockElement===canvas))document.exitPointerLock?.()
-     }else reclaimLockAfterOverlay()
-   },
    onChange:mods=>{
      notify(`SUIT FORGE   /   Speed ${Math.round(mods.flightMult*100)}% · Firepower ${Math.round(mods.damageMult*100)}% · ${mods.multiLockCap}-Lock`,1.8)
    }
@@ -1312,9 +1301,22 @@ async function launch(){
    {label:'MIDNIGHT MANHATTAN',notes:[174.61,220,261.63,349.23]}
  ]
  function playJukeboxPulse(notes){
-   if(!notes||!notes.length||model.audio.muted||model.audio.master<=0)return
-   const f=notes[Math.floor(Math.random()*notes.length)]
-   sound.playSynthTone?.(f,1.4,0.025,'sine','ambience')
+   if(!notes||!notes.length)return
+   try{
+     const AC=globalThis.AudioContext||globalThis.webkitAudioContext
+     if(!AC)return
+     if(!playJukeboxPulse._ac)playJukeboxPulse._ac=new AC()
+     const ac=playJukeboxPulse._ac
+     if(ac.state==='suspended')ac.resume?.().catch(()=>{})
+     const f=notes[Math.floor(Math.random()*notes.length)]
+     const osc=ac.createOscillator(),g=ac.createGain()
+     osc.type='sine';osc.frequency.value=f
+     g.gain.setValueAtTime(0.0001,ac.currentTime)
+     g.gain.linearRampToValueAtTime(0.025,ac.currentTime+0.12)
+     g.gain.exponentialRampToValueAtTime(0.0004,ac.currentTime+1.4)
+     osc.connect(g);g.connect(ac.destination)
+     osc.start();osc.stop(ac.currentTime+1.45)
+   }catch{}
  }
  const starkArcade=mountStarkArcade({
    sound,
@@ -1325,26 +1327,15 @@ async function launch(){
    hitPlayer:absorbIncomingHit,
    onDefeat:()=>{
      actions.heal(45);power=1;rivals?.onKill(2);model51?.onKill(2);ultronGlitchTimer=0
-     const gEl=by('ultronGlitch');if(gEl)gEl.hidden=true
    },
-   onBossEffect:(kind,payload)=>{
-     if(kind==='ultron_hack'||kind==='ultron_hijack'){
-       if(payload?.active===false){
-         ultronGlitchTimer=0
-         const gEl=by('ultronGlitch');if(gEl)gEl.hidden=true
-       }else{
-         ultronGlitchTimer=4.5
-         const gEl=by('ultronGlitch');if(gEl)gEl.hidden=false
-         if(kind==='ultron_hack'){
-           castWingman?.speak('ultron_hack',true)
-           notify('ULTRON OVERRIDE   /   J.A.R.V.I.S. HUD COMPROMISED!',2.2)
-         }
-       }
+   onBossEffect:(kind)=>{
+     if(kind==='ultron_hack'){
+       ultronGlitchTimer=4.5
+       castWingman?.speak('ultron_hack',true)
+       notify('ULTRON OVERRIDE   /   J.A.R.V.I.S. HUD COMPROMISED!',2.2)
      }else if(kind==='reactor_drain'){
-       if(payload?.active!==false){
-         power=Math.min(power,payload?.cap??.35)
-         notify('OBADIAH REACTOR DRAIN  /  Break Chest Armor Weakpoint [Tab]!',2.2)
-       }
+       power=Math.min(power,.35)
+       notify('OBADIAH REACTOR DRAIN  /  Break Chest Armor Weakpoint [Tab]!',2.2)
      }else if(kind==='frost_hit'){
        atmosphere?.addIce(.24,!!suitForge?.modifiers?.iceShield)
      }else if(kind==='frost_surge'){
@@ -1360,7 +1351,7 @@ async function launch(){
    onShake:(s,g)=>{shake=Math.max(shake,s);glare=Math.max(glare,g)}
  })
  grapple=createGrappleWeapons(scene,{
-   fx,sound,notify,damageArea:damageAll,biomeAt,getHostiles:hostiles,
+   fx,sound,notify,damageArea:damageAll,biomeAt,
    onShake:(s,g)=>{shake=Math.max(shake,s);glare=Math.max(glare,g)}
  })
  worldExp=createWorldExpansion(scene,{
@@ -1385,9 +1376,8 @@ async function launch(){
    }
  })
  // ---- Mega Expansion 2.0 Subsystems ----
- progression=createProgression({notify,sound,suits})
- if(kit?.title)progression.setCurrentSuit(kit.title)
- const dynamicEvents=createDynamicEvents({scene,land,notify,sound,fx,progression,voice:(t,f)=>jarvisVoice?.speak?.(t,f,kit)})
+ const progression=createProgression({notify,sound,suits})
+ const dynamicEvents=createDynamicEvents({scene,notify,sound,fx,progression,voice:(t,f)=>jarvisVoice?.speak?.(t,f,kit)})
  const keybinds=createKeybindManager({notify,sound})
  const photoMode=createPhotoMode({
    camera,canvas,notify,sound,
@@ -1406,11 +1396,7 @@ async function launch(){
    onShake:(s,g)=>{shake=Math.max(shake,s);glare=Math.max(glare,g)}
  })
  heavyUnits=createHeavyUnitsSystem(scene,{
-   land,blocks,fx,sound,notify,hitPlayer:absorbIncomingHit,progression,
-   onUnitDestroyed:()=>{rivals?.onKill?.(1);model51?.onKill?.(1);records.registerHit(250)},
-   onThreatEscalated:info=>{
-     if(info?.triggerBoss&&actions.incidents.active&&!bosses.active&&activeMap==='city')bosses.spawn(null,pos,yaw)
-   }
+   land,fx,sound,notify,hitPlayer:absorbIncomingHit,progression
  })
  landmarks2=createWorldLandmarks2(scene,{
    land,fx,sound,notify
@@ -1420,7 +1406,7 @@ async function launch(){
    maxActivePointLights:6,pointLightDistance:135,
    lod1Dist:380,lod2Dist:980,cullDist:4400,shadowDist:140
  })
- optimizer.registerSkyscraperOccluders(blocks.towers,'city')
+ optimizer.registerSkyscraperOccluders(city.lots,'city')
  optimizer.occlusion.addOccluder({minX:32,minY:0,minZ:-20,maxX:72,maxY:272,maxZ:20,map:'city'})
  if(pier?.root){
    optimizer.registerCullTarget(pier.root,{center:{x:-175,y:16,z:-1060},radius:185,map:'city',allowOcclusion:true})
@@ -1447,7 +1433,6 @@ async function launch(){
  })
  adaptiveMusic=createAdaptiveMusic()
  adaptiveMusic.setEnabled(model.audio.adaptiveMusic!==false)
- syncAdaptiveAudio()
  menuGroups=mountMenuGroups({
    menuEl:by('menu'),
    tabListEl:by('menuGroupTabs'),
@@ -1459,9 +1444,7 @@ async function launch(){
    heal:n=>actions.heal(n),
    setPower:v=>{power=v},
    onShake:(s,g)=>{shake=Math.max(shake,s);glare=Math.max(glare,g)},
-   veronica,
-   groundHeight:(x,z)=>land.ground(x,z),
-   onCloak:sec=>{stealthCamoOn=true;ambushReady=true;stealthCD=Math.max(stealthCD,sec||1.8)}
+   veronica
  })
  let stormLightningTimer=14,stormFlashTimer=0,lastAltBand=0
  const radialWheel=createRadialWheel({sound,actions:[
@@ -1596,7 +1579,7 @@ async function launch(){
      return true
    }
    if(id==='signature'){
-     const stormOn=!!(scene.userData.rain?.active||view.weather?.mode==='rain')
+     const stormOn=!!(scene.userData.rain?.active||view.weather?.active==='rain')
      const ok=!!suitSigs.trigger({kit,pos,vel,heading,camPos:camera.position,camDir:aimDirNow(),stormActive:stormOn,trace})
      if(ok)hero.triggerHardpoint?.('signature',1.6)
      return ok
@@ -1691,7 +1674,6 @@ async function launch(){
      }
    }
    if(typeof gantry!=='undefined'&&gantry?.root)gantry.root.visible=inG
-   optimizer?.pointLights?.rescan?.()
  }
  function setActiveMap(mapId){
    const next=mapId==='arctic'?'arctic':'city'
@@ -1710,8 +1692,7 @@ async function launch(){
    worldExp?.setActiveMap(next)
    view.setArcticMode(inArctic)
    land.ground.revision=(land.ground.revision||0)+1
-   if(!inCity){bosses?.clear();dynamicEvents?.clear();heavyUnits?.clear?.()}
-   optimizer?.pointLights?.rescan?.()
+   if(!inCity){bosses?.clear();dynamicEvents?.clear()}
    const bioEl=by('biomeTag');if(bioEl)setText(bioEl,biomeAt(pos,activeMap).label)
    return activeMap
  }
@@ -1725,7 +1706,7 @@ async function launch(){
    syncGarageIsolation(false)
    if(veronica?.active||veronica?.dropping)veronica.reset()
    if(prehensile?.active)prehensile.reset()
-   stats.flush();clearKeys();gear.clear();grapple?.reset?.();advancedCombat?.reset?.();clearMotion();f1.clear()
+   stats.flush();clearKeys();gear.clear();clearMotion();f1.clear()
    restoreAllLimbs(limbState);towerLaunch.active=false;worldExp?.setLaunchWave?.(-1)
    visorOff()
    pos.copy(worldExp.penthousePos);vel.setScalar(0)
@@ -1745,7 +1726,7 @@ async function launch(){
    setActiveMap('city')
    if(veronica?.active||veronica?.dropping)veronica.reset()
    if(prehensile?.active)prehensile.reset()
-   stats.flush();clearKeys();gear.clear();grapple?.reset?.();advancedCombat?.reset?.();clearMotion();f1.clear()
+   stats.flush();clearKeys();gear.clear();clearMotion();f1.clear()
    restoreAllLimbs(limbState);towerLaunch.active=false;worldExp?.setLaunchWave?.(-1)
    visorOff()
    pos.copy(worldExp.garagePos);vel.setScalar(0)
@@ -1771,7 +1752,7 @@ async function launch(){
    syncGarageIsolation(false)
    if(veronica?.active||veronica?.dropping)veronica.reset()
    if(prehensile?.active)prehensile.reset()
-   stats.flush();clearKeys();gear.clear();grapple?.reset?.();advancedCombat?.reset?.();clearMotion();f1.clear()
+   stats.flush();clearKeys();gear.clear();clearMotion();f1.clear()
    restoreAllLimbs(limbState);towerLaunch.active=false;worldExp?.setLaunchWave?.(-1)
    visorOff()
    pos.copy(worldExp.hangarPos);vel.setScalar(0)
@@ -1911,7 +1892,7 @@ async function launch(){
    if(pier.riding)leaveRide()
    if(f1.driving)exitF1Car()
    if(prehensile?.active)prehensile.reset()
-   stats.flush();clearKeys();gear.clear();grapple?.reset?.();advancedCombat?.reset?.();clearMotion();f1.clear()
+   stats.flush();clearKeys();gear.clear();clearMotion();f1.clear()
    pos.copy(worldExp.arcticPos);vel.setScalar(0)
    yaw=0;pitch=-.04;flying=true;landed=false;diving=false
    heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
@@ -2003,13 +1984,6 @@ async function launch(){
      return n
    },
    getHostiles:hostiles,
-   pullHostiles:(center,r,strength)=>{
-     actions.incidents.pull?.(center,r,strength)
-     if(bosses?.active&&bosses.current?.pos){
-       const bp=bosses.current.pos,dx=center.x-bp.x,dz=center.z-bp.z,d=Math.hypot(dx,dz)
-       if(d>1.5&&d<r){const k=Math.min(1.6,strength/Math.max(2,d))*.45;bp.x+=dx/d*k;bp.z+=dz/d*k}
-     }
-   },
    onShake:(s,g)=>{shake=Math.max(shake,s);glare=Math.max(glare,g)},
    onHeal:n=>actions.heal(n),
    onModeChange:(_nextMode,skinId)=>{
@@ -2077,7 +2051,7 @@ async function launch(){
  const gantry=createGantry(scene,{suits,finishes,padPos:STARK_GARAGE_GANTRY_POS,isInterior:true,
    checkIntact:()=>true,
    heal:n=>actions.heal(n),recharge:inc=>{power=Math.min(1,power+inc)},getPower:()=>power,
-   getHp:()=>actions.hp,getSuit:()=>suit,onSwap:i=>setSuit(i,false,true),
+   getHp:()=>actions.stats().hp,getSuit:()=>suit,onSwap:i=>setSuit(i,false,true),
    onReleaseLock:()=>{
      lmb=rmb=false
      lockGuard.markIntentionalExit(document.pointerLockElement===canvas)
@@ -2168,19 +2142,26 @@ async function launch(){
  addEventListener('blur',()=>{clearKeys();pause()})
  addEventListener('contextmenu',e=>e.preventDefault())
  addEventListener('auxclick',e=>{if(shouldSuppressAuxClick({button:e.button,mode}))e.preventDefault()})
+ const hulkbusterIndex=suits.findIndex(s=>s.hulkbuster)
  function veronicaDrop(){
-   if(veronica?.active)return veronica.deployOrEject(pos)
-   if(veronicaCD>0)return notify('Veronica orbital pod   /   '+veronicaCD.toFixed(1)+'s',.8)
-   const res=veronica?.deployOrEject?.(pos)
-   if(res==='dropping'){
-     actions.heal(55);power=1;veronicaCD=14;shake=.34;glare=.88
-   }
-   return res
+   if(veronicaCD>0||hulkbusterIndex<0)return notify('Veronica orbital pod   /   '+veronicaCD.toFixed(1)+'s',.8)
+   priorVeronicaSuit=suit
+   const dropFrom=pos.clone().addScaledVector(up,48),hitAt=eye()
+   fx.shot(dropFrom,hitAt,false);fx.flash(hitAt,0xffb347,3.4,.22);fx.wave(hitAt,18)
+   if(actions.incidents.active)actions.incidents.area(hitAt,14,95*kit.damage,down,'slam')
+   if(bosses?.active)bosses.damage(hitAt,14,95*kit.damage)
+   if(!flying&&landed&&!launchAssist)city.gust?.(pos,18)
+   setSuit(hulkbusterIndex,false,true)
+   actions.heal(55);power=1;veronicaCD=14;shake=.34;glare=.88;sound.impact(true)
+   notify('VERONICA   /   Mark 44 Hulkbuster deployed · Ctrl+Enter Eject',1.6)
  }
  function ejectHulkbuster(){
-   if(!veronica?.active)return false
-   veronica.deployOrEject(pos)
+   const back=priorVeronicaSuit>=0?priorVeronicaSuit:0
+   priorVeronicaSuit=-1
+   fx.wave(eye(),10);fx.flash(eye(),0x7be9ff,2.2,.14)
+   setSuit(back,false,true)
    flying=true;landed=false;vel.y=Math.max(vel.y,13);pos.y+=.16
+   notify('Hulkbuster ejected   /   '+kit.title+' active',1.3)
    return true
  }
  function seismicBreaker(){
@@ -2289,7 +2270,7 @@ async function launch(){
    }
    if(k==='KeyH'&&!(mode==='play'&&e.ctrlKey)){manual.open();return}
    if(k==='KeyM'&&!(mode==='play'&&e.ctrlKey)){mute();return}
-   if(k==='KeyO'&&!(mode==='play'&&e.ctrlKey)){if(!e.repeat)changeWeather();return}
+   if(k==='KeyO'){if(!e.repeat)changeWeather();return}
    if(k==='KeyN'){if(mode==='play'){nextPlayLighting();sound.click()}else by('lightMode').click();return}
    if(mode==='home'&&k==='KeyY'){suitUp();return}
    if(mode==='home'&&(k==='KeyG'||k==='Escape'&&bay.isOverview)){overview(!bay.isOverview);return}
@@ -2369,29 +2350,17 @@ async function launch(){
      penthouseActivity=null
      if(k==='Escape'){e.preventDefault();notify(exited==='sofa'?'PENTHOUSE LOUNGE   /   Stood up':'SKYLINE TELESCOPE   /   Exited',1.2);return}
    }
-   if(skillWheel.isOpen){
-     if(k==='Escape'){e.preventDefault();skillWheel.close(false)}
-     return
+   if(skillWheel.isOpen&&k==='Escape'){e.preventDefault();skillWheel.close(false);return}
+   if(radialWheel.isOpen&&(k==='Escape'||keybinds.matches('radialWheel',e))){
+     e.preventDefault();radialWheel.close();return
    }
-   const altRadial=k==='KeyZ'&&e.altKey&&!e.ctrlKey&&!e.metaKey
-   const matchRadial=(keybinds.matches('radialWheel',e)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(k==='KeyZ'&&flying))||altRadial
-   if(radialWheel.isOpen){
-     if(k==='Escape'||matchRadial){e.preventDefault();radialWheel.close()}
-     return
-   }
-   if(progression.isOpen){
-     if(k==='Escape'){e.preventDefault();progression.close()}
-     return
-   }
-   if(keybinds.isOpen){
-     if(k==='Escape'){e.preventDefault();keybinds.close()}
-     return
-   }
+   if(progression.isOpen&&k==='Escape'){e.preventDefault();progression.close();return}
+   if(keybinds.isOpen&&k==='Escape'){e.preventDefault();keybinds.close();return}
    if(photoMode.active){
      if(k==='Escape'||(k==='KeyP'&&e.ctrlKey)){e.preventDefault();photoMode.close()}
      return
    }
-   if(matchRadial){
+   if(keybinds.matches('radialWheel',e)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
      e.preventDefault();radialWheel.toggle();return
    }
    // Dedicated step-out keybind (default `<`, supports US Shift+, and ISO IntlBackslash <, customizable)
@@ -2456,17 +2425,9 @@ async function launch(){
      e.preventDefault();recallTower();return
    }
    if(k==='Tab'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
-     const candidates=buildLockCandidates()
-     const prevLocked=lockedTargetId
-     const picked=pickLockTarget({origin:eye(),dir:heading,candidates,lockedId:lockedTargetId,cycle:true,maxRange:SKILL_TARGET_LOCK_RANGE,minDot:.05})
+     const picked=pickLockTarget({origin:eye(),dir:heading,candidates:buildLockCandidates(),lockedId:lockedTargetId,cycle:true,maxRange:SKILL_TARGET_LOCK_RANGE,minDot:.05})
      lockedTargetId=picked.lockedId
      actions.setFocused(!!lockedTargetId)
-     const bossCand=bosses?.active?candidates.find(c=>c.id.startsWith('boss:')):null
-     if(bossCand&&(picked.lockedId?.startsWith('boss:')||(prevLocked?.startsWith('boss:')&&!picked.lockedId)||!picked.target)){
-       lockedTargetId=bossCand.id;actions.setFocused(true)
-       const wp=bosses.cycleWeakpoint?.()
-       if(wp){sound.lockChime?.();return}
-     }
      if(picked.target){
        sound.lockChime?.()
        notify(`TARGET LOCK   /   ${picked.target.label} · ${Math.round(picked.target.dist)} m`,.95)
@@ -2665,7 +2626,7 @@ async function launch(){
      if(freeRoam()&&(f1.nearCar(pos)||f1.nearGrid(pos))){enterF1Car({startRaceNow:true,snapToGrid:true});return}
      if(!actions.dead&&!course.active&&!invasion.active&&f1.nearCar(pos)){enterF1Car({startRaceNow:false,snapToGrid:false});return}
      if(e.ctrlKey&&kit?.veronica){e.preventDefault();veronicaDrop();return}
-     if(e.ctrlKey&&veronica?.active){e.preventDefault();ejectHulkbuster();return}
+     if(e.ctrlKey&&kit?.hulkbuster&&priorVeronicaSuit>=0){e.preventDefault();ejectHulkbuster();return}
      if(shouldBlockDirectEnterSkill({code:k,isTrusted:e.isTrusted,ctrlKey:e.ctrlKey,altKey:e.altKey,metaKey:e.metaKey}))return
      if(kit?.veronica&&(e.ctrlKey||!kit?.nano)){e.preventDefault();veronicaDrop()}
      else if(kit?.nano){
@@ -2673,8 +2634,8 @@ async function launch(){
          dispTime=.75;dispCD=7.2;dispFired=false;sound.combat('charge')
          notify(kit.title+'   /   Energy displacer cannon',1.05)
        }else notify('Energy displacer   /   '+dispCD.toFixed(1)+'s',.8)
-     }else if(veronica?.active){
-       if(e.ctrlKey){e.preventDefault();ejectHulkbuster()}
+     }else if(kit?.hulkbuster){
+       if(e.ctrlKey&&priorVeronicaSuit>=0){e.preventDefault();ejectHulkbuster()}
        else seismicBreaker()
      }else if(kit?.stealthCamo)toggleCamo()
      else board()
@@ -2714,7 +2675,7 @@ async function launch(){
      }
    }
    if(keybinds.matches('signature',e)&&!kit?.rivals&&!kit?.model51&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&e.isTrusted===false){
-     const stormOn=!!(scene.userData.rain?.active||view.weather?.mode==='rain')
+     const stormOn=!!(scene.userData.rain?.active||view.weather?.active==='rain')
      suitSigs.trigger({kit,pos,vel,heading,camPos:camera.position,camDir:camera.getWorldDirection(new V()).normalize(),stormActive:stormOn,trace})
      return
    }
@@ -2726,13 +2687,18 @@ async function launch(){
      veronica.jetRam(pos,vel,camera.getWorldDirection(new V()).normalize())
      return
    }
+   if(k==='Tab'&&bosses?.active){
+     const wp=bosses.cycleWeakpoint?.()
+     if(wp)notify(`WEAKPOINT LOCKED  ·  ${wp.label} (2× CRIT)`,1.5)
+   }
    if(k==='KeyK'){advancedCombat?.armParry?.(time)}
    if(k==='KeyJ'&&bosses?.clashActive){
      bosses.mashClash?.()
      return
    }
    if(k==='KeyJ'&&bosses?.active&&bosses.current&&bosses.current.hp/bosses.current.maxHp<=.12){
-     if(advancedCombat?.tryBossFinisher?.({pos,vel,kit})){
+     if(advancedCombat?.tryBossFinisher?.(bosses.current,pos,vel)){
+       bosses.hurtBoss(bosses.current.hp+50)
        return
      }
    }
@@ -2747,7 +2713,6 @@ async function launch(){
      fx.wave(strikePt,6.8);fx.flash(strikePt,kit.color,1.8,.1);sound.impact(false)
      damageAll(strikePt,7.2,52*kit.damage*meleeMult,lungeDir,'shock',true)
      notify('AERIAL MELEE LUNGE!',.9)
-     return
    }
    if(k==='Space'&&!flying&&landed&&!atmosphere?.iceStalled)preload=.001
    if(['KeyJ','KeyK','KeyL','KeyB','Digit2','Digit3','Digit4','Tab'].includes(k)){
@@ -2776,9 +2741,8 @@ async function launch(){
      }
      if(invasion.active)play(false,true);else reset();return
    }
-   if(k==='KeyX'&&ruptureCD<=0){
+   if(k==='KeyX'&&ruptureCD<=0&&actions.startAction('fracture')){
      if(!ensureSkillLimbAvailable('fracture'))return
-     if(!actions.startAction('fracture'))return
      hero.triggerHardpoint?.('fracture',1.4)
      rupture={age:0,stage:0}
      ruptureCD=6
@@ -3045,20 +3009,24 @@ async function launch(){
      const ctrl=model.controls,sens=ctrl.sensitivity||1,inv=ctrl.invertY?-1:1
      lookMove(mouseEdgeX*dt*820*sens,mouseEdgeY*dt*520*sens*inv)
    }
-   // Check active launch pad: Stark Tower Launch Hangar runway or B1 Garage launch tunnel.
+   // Check active launch pad: Stark Tower Launch Hangar runway, B1 Garage launch tunnel, or legacy deck.
    const hgY=worldExp?.hangarY||146
    const onHangarPad=activeMap==='city'&&!flying&&Math.abs(pos.x-52)<6.5&&pos.z>=-24&&pos.z<=28&&Math.abs(pos.y-(hgY+.17))<.55
    const onGaragePad=activeMap==='city'&&!flying&&!!worldExp?.garage?.isInside?.(pos)&&Math.abs(pos.x-52)<5.6&&pos.z>=10&&pos.z<=89&&Math.abs(pos.y+42)<.45
+   const onLegacyDeck=!flying&&Math.abs(pos.x-deck.x)<4.4&&pos.z<=deck.apron&&pos.z>deck.exit&&Math.abs(pos.y-deck.top-.17)<.22
+   if(onLegacyDeck&&hitCount&&time>=nextPadCheck)checkPad()
    const activePad=onHangarPad
      ?{id:'hangar',x:52,dirX:0,dirZ:1,inEntryZone:true,padOpen:true}
-     :{id:'garage',x:52,dirX:0,dirZ:1,inEntryZone:true,padOpen:onGaragePad}
+     :onGaragePad
+       ?{id:'garage',x:52,dirX:0,dirZ:1,inEntryZone:true,padOpen:true}
+       :{id:'legacy',x:deck.x,dirX:0,dirZ:-1,inEntryZone:pos.z>deck.lift,padOpen:padOpen&&checkPad()}
    const padEval=evaluateLaunchPadState({
      pad:activePad,
      pos,
      yaw,
      pitch,
      dt,
-     onDeck:onHangarPad||onGaragePad,
+     onDeck:onHangarPad||onGaragePad||onLegacyDeck,
      padOpen:activePad.padOpen,
      launchAssist,
      deckLoad,
@@ -3343,11 +3311,11 @@ async function launch(){
      if(dist>maxR){
        const s=maxR/dist
        pos.x*=s;pos.z*=s
-       notify('ARCTIC perimeter   /   [.] Radial Menu · [Backspace] City',1.4)
+       notify('ARCTIC perimeter   /   [Z] Radial Menu · [Backspace] City',1.4)
      }
    }else if(pos.x<-1060||pos.x>895||pos.z>895||pos.z<-1860){
      pos.x=clamp(pos.x,-1060,895);pos.z=clamp(pos.z,-1860,895)
-     notify('Airspace limits   /   [.] Radial Menu · R to return',1.4)
+     notify('Airspace limits   /   [Z] Radial Menu · R to return',1.4)
    }
    aim=damp(aim,+rmb,14,dt)
    const raised=((rmb&&(lmb||queuedShot))&&actions.canFire)||(rupture&&rupture.age<.5)
@@ -3355,8 +3323,8 @@ async function launch(){
    landing=damp(landing,0,6,dt)
    if(landed&&priorAir&&fall<-3){
      if(fall< -8)alarm(pos,clamp(11-fall*.61,16,42))
-     if((suit===2&&fall< -17)||(veronica?.active&&fall< -12)){
-       const heavy=!!veronica?.active,rad=heavy?16:11
+     if((suit===2&&fall< -17)||(kit?.hulkbuster&&fall< -12)){
+       const heavy=!!kit?.hulkbuster,rad=heavy?16:11
        fx.wave(pos,rad);sound.combat('absorb')
        if(actions.incidents.active)actions.incidents.area(pos,heavy?14:9,heavy?68*kit.damage:28,up)
        if(bosses?.active)bosses.damage(pos,heavy?14:9,heavy?68*kit.damage:28)
@@ -3814,241 +3782,211 @@ async function launch(){
    shotDelay=.151
  }
  function setText(el,text){
-   if(!el)return
    const next=String(text)
    if(el.textContent!==next)el.textContent=next
  }
- function setHidden(el,h){if(el&&el.hidden!==h)el.hidden=h}
- function setStyle(el,prop,val){if(el&&el.style[prop]!==val)el.style[prop]=val}
- function setData(el,key,val){if(el&&el.dataset[key]!==val)el.dataset[key]=val}
- function setClass(el,cls,on){if(el)el.classList.toggle(cls,!!on)}
- let _hc=null
- function hudEls(){
-   if(_hc)return _hc
-   const rvBar=by('rivalsBar'),limbHudEl=by('limbHud'),comboEl=by('comboHud')
-   const pulse=by('pulse'),laser=by('laser'),swarmSkill=by('swarmSkill'),burst=by('burst'),rift=by('rift')
-   const gunEl=by('nanoGunSkill'),rocketEl=by('nanoRocketSkill'),bladeEl=by('nanoBladeSkill'),hammerEl=by('nanoHammerSkill'),shieldEl=by('nanoShieldSkill'),crabEl=by('crabSkill'),dispEl=by('dispSkill')
-   _hc={
-     status:by('status'),hints:by('hints'),km:by('km'),alt:by('alt'),charge:by('charge'),stance:by('stance'),
-     chargeHudEl:by('chargeHud'),ringEl:by('chargeRingPath'),labelEl:by('chargeLabel'),bioEl:by('biomeTag'),
-     rvBar,
-     rvMslKey:rvBar?.querySelector('[data-rv="missiles"] small'),
-     rvOvdKey:rvBar?.querySelector('[data-rv="overdrive"] small'),
-     rvUltKey:rvBar?.querySelector('[data-rv="ult"] small'),
-     rvAmmoEl:by('rvAmmo'),rvBeamEl:by('rvBeam'),rvHyperEl:by('rvHyper'),rvMslEl:by('rvMsl'),rvOvdEl:by('rvOvd'),rvUltEl:by('rvUlt'),
-     m51Bar:by('model51Bar'),m51ModeName:by('m51ModeName'),m51Energy:by('m51Energy'),
-     m51LmbName:by('m51LmbName'),m51LmbState:by('m51LmbState'),m51RmbName:by('m51RmbName'),m51RmbState:by('m51RmbState'),
-     m51Drones:by('m51Drones'),m51Msl:by('m51Msl'),m51Katana:by('m51Katana'),m51Ovd:by('m51Ovd'),m51Ult:by('m51Ult'),
-     hideForSpecial:['burnSkill','sweepSkill','fieldSkill','tetherSkill','rift'].map(id=>by(id)),
-     pulse,pulseLabel:pulse?.lastElementChild,laser,swarmSkill,swarmLabel:swarmSkill?.lastElementChild,
-     burst,burstLabel:burst?.lastElementChild,rift,riftLabel:rift?.lastElementChild,
-     gunEl,gunLabel:gunEl?.lastElementChild,rocketEl,rocketLabel:rocketEl?.lastElementChild,
-     bladeEl,bladeLabel:bladeEl?.lastElementChild,hammerEl,hammerLabel:hammerEl?.lastElementChild,
-     shieldEl,shieldLabel:shieldEl?.lastElementChild,crabEl,crabLabel:crabEl?.lastElementChild,
-     dispEl,dispLabel:dispEl?.lastElementChild,
-     flash:by('flash'),ret:by('reticle'),dmgArc:by('dmgArc'),
-     comboEl,comboFirst:comboEl?.firstElementChild,comboLast:comboEl?.lastElementChild,
-     limbHudEl,limbPills:limbHudEl?Array.from(limbHudEl.querySelectorAll('.limb-pill')):[],
-     repHint:by('limbRepairHint')
-   }
-   return _hc
- }
  function hud(dt){
-   const H=hudEls()
    hints-=dt;notice-=dt
-   const status=H.status
+   const status=by('status')
    if(notice<=0||(!launchAssist&&[launchTip,padLaunch,psLaunch].includes(status.textContent))||(flying&&[jumpTip,padJump,psJump].includes(status.textContent)))setText(status,'')
    manual.update(dt,acro.name||aero.label||(glidePose>.45?'Skid':''),flying&&!diving,landed&&!flying)
-   setStyle(H.hints,'opacity',!manual.pinned&&hints>0&&!course.active&&!launchAssist?'1':'0')
-   setText(H.km,Math.round(vel.length()*3.6))
-   setText(H.alt,Math.round(Math.max(0,pos.y+5)))
-   setStyle(H.charge,'transform','scaleX('+power+')')
-   setStyle(H.charge,'background',lockedOut?'#ff7626':'')
+   by('hints').style.opacity=!manual.pinned&&hints>0&&!course.active&&!launchAssist?1:0
+   setText(by('km'),Math.round(vel.length()*3.6))
+   setText(by('alt'),Math.round(Math.max(0,pos.y+5)))
+   by('charge').style.transform='scaleX('+power+')'
+   by('charge').style.background=lockedOut?'#ff7626':''
    const fState=classifyFlightState({flying,speed:vel.length(),burning:boost>.35,airbraking:lastAirbraking,autoAirbraking:autoAirbrake.autoAirbraking,diving,moveLen:vel.length()>2?1:0})
    const flightLabel=fState==='mach'?'MACH SURGE':fState==='airbrake'?'AIRBRAKE':fState==='dive'?'POWER DIVE':fState==='cruise'?'CRUISE':fState==='hover'?'HOVER':(landed?'GROUND':'FREE FALL')
    const stanceText=veronica?.active?`HULKBUSTER (${veronica.armorHp} HP)`:grapple?.holding?`GRAPPLE: ${grapple.label}`:prehensile.active?(prehensile.calling?'SUIT-UP':prehensile.broken?'ARMOR DOWN · [ENTER]':'TONY STARK'):kit?.model51?(`M51 ${model51.mode.toUpperCase()}${model51.overdriveTime>0?' // OVERDRIVE':model51.cloaked?' // CLOAK':''}`):kit?.rivals&&rivals.overdriveTime>0?'OVERDRIVE':wristLaserState.active?'WRIST LASER':chargedBeamState.continuousActive?'ARM UNIBEAM':atmosphere.unibeamOverdrive?'UNIBEAM':acro.name||aero.label||actions.label||(gear.latched?'Tether':null)||(glidePose>.45?'Skid':null)||flightLabel
-   setText(H.stance,stanceText.toUpperCase())
-   const chargeHudEl=H.chargeHudEl
+   setText(by('stance'),stanceText.toUpperCase())
+   const chargeHudEl=by('chargeHud')
    if(chargeHudEl){
      const showCharge=mode==='play'&&!prehensile?.active&&(chargedBeamState.charging||chargedBeamState.ready||chargedBeamState.continuousActive)
-     setHidden(chargeHudEl,!showCharge)
+     chargeHudEl.hidden=!showCharge
      if(showCharge){
        const weaponsOn=(powerRouter?.mode||'balanced')==='weapons'
-       setData(chargeHudEl,'weapons',String(weaponsOn))
-       setData(chargeHudEl,'ready',String(chargedBeamState.ready&&!chargedBeamState.continuousActive))
-       setData(chargeHudEl,'continuous',String(chargedBeamState.continuousActive))
-       if(H.ringEl){
+       chargeHudEl.dataset.weapons=String(weaponsOn)
+       chargeHudEl.dataset.ready=String(chargedBeamState.ready&&!chargedBeamState.continuousActive)
+       chargeHudEl.dataset.continuous=String(chargedBeamState.continuousActive)
+       const ringEl=by('chargeRingPath')
+       if(ringEl){
          const circ=150.796
-         setStyle(H.ringEl,'strokeDashoffset',(circ*(1-chargedBeamState.progress)).toFixed(2))
+         ringEl.style.strokeDashoffset=(circ*(1-chargedBeamState.progress)).toFixed(2)
        }
-       if(H.labelEl){
-         if(chargedBeamState.continuousActive)setText(H.labelEl,'ARC ARM BEAM')
-         else if(chargedBeamState.ready)setText(H.labelEl,'READY · RELEASE')
-         else setText(H.labelEl,`CHARGE ${(chargedBeamState.progress*CHARGED_BEAM_CHARGE_DURATION).toFixed(1)}s`)
+       const labelEl=by('chargeLabel')
+       if(labelEl){
+         if(chargedBeamState.continuousActive)setText(labelEl,'ARC ARM BEAM')
+         else if(chargedBeamState.ready)setText(labelEl,'READY · RELEASE')
+         else setText(labelEl,`CHARGE ${(chargedBeamState.progress*CHARGED_BEAM_CHARGE_DURATION).toFixed(1)}s`)
        }
      }
    }
    const bio=biomeAt(pos,activeMap)
-   if(H.bioEl)setText(H.bioEl,bio.label)
+   const bioEl=by('biomeTag')
+   if(bioEl)setText(bioEl,bio.label)
    const isRivals=!!kit?.rivals,isModel51=!!kit?.model51
    // Only Mark 86 (rivalsEndgameModel) uses #rivalsBar; Model 51 uses its own #model51Bar;
    // every other armor uses the Skill Wheel.
    const isRivalsBarSuit=!!kit?.rivalsEndgameModel
-   const rvBar=H.rvBar
+   const rvBar=by('rivalsBar')
    if(rvBar){
-     setHidden(rvBar,!isRivalsBarSuit)
+     rvBar.hidden=!isRivalsBarSuit
      if(isRivalsBarSuit){
        const odOn=rivals.overdriveTime>0
-       if(H.rvMslKey)setText(H.rvMslKey,'F')
-       if(H.rvOvdKey)setText(H.rvOvdKey,'E')
-       if(H.rvUltKey)setText(H.rvUltKey,'Q')
-       const {rvAmmoEl,rvBeamEl,rvHyperEl,rvMslEl,rvOvdEl,rvUltEl}=H
+       const mslKey=rvBar.querySelector('[data-rv="missiles"] small')
+       const ovdKey=rvBar.querySelector('[data-rv="overdrive"] small')
+       const ultKey=rvBar.querySelector('[data-rv="ult"] small')
+       if(mslKey)setText(mslKey,'F')
+       if(ovdKey)setText(ovdKey,'E')
+       if(ultKey)setText(ultKey,'Q')
+       const rvAmmoEl=by('rvAmmo'),rvBeamEl=by('rvBeam'),rvHyperEl=by('rvHyper'),rvMslEl=by('rvMsl'),rvOvdEl=by('rvOvd'),rvUltEl=by('rvUlt')
        if(rvAmmoEl){
          setText(rvAmmoEl,rivals.infiniteAmmo?'INF':rivals.reloading?'RLD':String(rivals.ammo))
-         setClass(rvAmmoEl.parentElement,'hot',lmb&&!rmb||rivals.pulsePose>.15)
-         setClass(rvAmmoEl.parentElement,'cd',rivals.reloading)
+         rvAmmoEl.parentElement.classList.toggle('hot',lmb&&!rmb||rivals.pulsePose>.15)
+         rvAmmoEl.parentElement.classList.toggle('cd',rivals.reloading)
        }
        if(rvBeamEl){
          setText(rvBeamEl,rivals.unibeamActive?(odOn?'192 DPS':'140 DPS'):'28.5M')
-         setClass(rvBeamEl.parentElement,'hot',rivals.unibeamActive)
+         rvBeamEl.parentElement.classList.toggle('hot',rivals.unibeamActive)
        }
        if(rvHyperEl){
          setText(rvHyperEl,odOn?'INF':(flying&&boost>.25?'BOOST':flying?'HOVER':'READY'))
-         setClass(rvHyperEl.parentElement,'hot',flying&&(boost>.25||odOn))
+         rvHyperEl.parentElement.classList.toggle('hot',flying&&(boost>.25||odOn))
        }
        if(rvMslEl){
          const mslReady=rivals.missileCD<=0&&(flying||odOn)
          setText(rvMslEl,rivals.missileCD>0?rivals.missileCD.toFixed(1)+'S':mslReady?'READY':'AIR/OVD')
-         setClass(rvMslEl.parentElement,'hot',rivals.missilePose>.15)
-         setClass(rvMslEl.parentElement,'cd',rivals.missileCD>0||!mslReady)
+         rvMslEl.parentElement.classList.toggle('hot',rivals.missilePose>.15)
+         rvMslEl.parentElement.classList.toggle('cd',rivals.missileCD>0||!mslReady)
        }
        if(rvOvdEl){
          setText(rvOvdEl,odOn?rivals.overdriveTime.toFixed(1)+'S':rivals.overdriveCD>0?rivals.overdriveCD.toFixed(1)+'S':'READY')
-         setClass(rvOvdEl.parentElement,'hot',odOn)
-         setClass(rvOvdEl.parentElement,'cd',!odOn&&rivals.overdriveCD>0)
+         rvOvdEl.parentElement.classList.toggle('hot',odOn)
+         rvOvdEl.parentElement.classList.toggle('cd',!odOn&&rivals.overdriveCD>0)
        }
        if(rvUltEl){
          setText(rvUltEl,rivals.ultReady?'MAX!':Math.floor(rivals.ultCharge)+'%')
-         setClass(rvUltEl.parentElement,'hot',rivals.ultReady||rivals.ultWindup>0)
+         rvUltEl.parentElement.classList.toggle('hot',rivals.ultReady||rivals.ultWindup>0)
        }
      }
    }
    const isM51BarSuit=isModel51&&!veronica?.active&&!prehensile?.active&&!f1?.driving&&!pier?.riding
-   const m51Bar=H.m51Bar
+   const m51Bar=by('model51Bar')
    if(m51Bar){
-     setHidden(m51Bar,!isM51BarSuit)
+     m51Bar.hidden=!isM51BarSuit
      if(isM51BarSuit){
        const mSpec=model51.modeSpec,odOn=model51.overdriveTime>0
        const m51WeaponModeHud=resolveModel51PrimaryWeaponMode({isModel51:true,model51Mode:model51.mode,powerMode:powerRouter?.mode})
-       setData(m51Bar,'m51Mode',model51.mode)
-       setText(H.m51ModeName,mSpec.short)
-       setText(H.m51Energy,odOn?'INF':model51.energy+'%')
-       setClass(H.m51ModeName?.parentElement,'hot',odOn)
-       setText(H.m51LmbName,m51WeaponModeHud.useStandardRepulsor?'REPULSOR':mSpec.lmb)
-       setText(H.m51LmbState,m51WeaponModeHud.useStandardRepulsor?(odOn?'OVERDRIVE':'STANDARD'):model51.cloaked?'CRIT ×2':odOn?'OVERDRIVE':(model51.mode==='assault'?'WEAPONS':'READY'))
-       setClass(H.m51LmbName?.parentElement,'hot',m51WeaponModeHud.useStandardRepulsor?(lmb&&rmb):((lmb&&rmb)||model51.pulsePose>.15||model51.cloaked))
-       setText(H.m51RmbName,mSpec.rmb)
-       setText(H.m51RmbState,model51.mode==='assault'?(model51.beamActive?(odOn?'215 DPS':'155 DPS'):'25.0M'):model51.mode==='samurai'?(model51.beamActive?'SPINNING':'360°'):(model51.cloaked?'CLOAKED':'PHASE'))
-       setClass(H.m51RmbName?.parentElement,'hot',model51.beamActive||model51.cloaked)
-       const drEl=H.m51Drones
+       m51Bar.dataset.m51Mode=model51.mode
+       setText(by('m51ModeName'),mSpec.short)
+       setText(by('m51Energy'),odOn?'INF':model51.energy+'%')
+       by('m51ModeName').parentElement.classList.toggle('hot',odOn)
+       setText(by('m51LmbName'),m51WeaponModeHud.useStandardRepulsor?'REPULSOR':mSpec.lmb)
+       setText(by('m51LmbState'),m51WeaponModeHud.useStandardRepulsor?(odOn?'OVERDRIVE':'STANDARD'):model51.cloaked?'CRIT ×2':odOn?'OVERDRIVE':(model51.mode==='assault'?'WEAPONS':'READY'))
+       by('m51LmbName').parentElement.classList.toggle('hot',m51WeaponModeHud.useStandardRepulsor?(lmb&&rmb):((lmb&&rmb)||model51.pulsePose>.15||model51.cloaked))
+       setText(by('m51RmbName'),mSpec.rmb)
+       setText(by('m51RmbState'),model51.mode==='assault'?(model51.beamActive?(odOn?'215 DPS':'155 DPS'):'25.0M'):model51.mode==='samurai'?(model51.beamActive?'SPINNING':'360°'):(model51.cloaked?'CLOAKED':'PHASE'))
+       by('m51RmbName').parentElement.classList.toggle('hot',model51.beamActive||model51.cloaked)
+       const drEl=by('m51Drones')
        if(drEl){
          const drHot=model51.dronesTime>0
          setText(drEl,drHot?model51.dronesTime.toFixed(1)+'S':model51.dronesCD>0?model51.dronesCD.toFixed(1)+'S':'READY')
-         setClass(drEl.parentElement,'hot',drHot)
-         setClass(drEl.parentElement,'cd',!drHot&&model51.dronesCD>0)
+         drEl.parentElement.classList.toggle('hot',drHot)
+         drEl.parentElement.classList.toggle('cd',!drHot&&model51.dronesCD>0)
        }
-       const mslEl=H.m51Msl
+       const mslEl=by('m51Msl')
        if(mslEl){
          setText(mslEl,model51.missileCD>0?model51.missileCD.toFixed(1)+'S':'READY')
-         setClass(mslEl.parentElement,'hot',model51.missilePose>.15)
-         setClass(mslEl.parentElement,'cd',model51.missileCD>0)
+         mslEl.parentElement.classList.toggle('hot',model51.missilePose>.15)
+         mslEl.parentElement.classList.toggle('cd',model51.missileCD>0)
        }
-       const katEl=H.m51Katana
+       const katEl=by('m51Katana')
        if(katEl){
          const slashing=actions.state.action==='blades'
          setText(katEl,slashing?'SLASH':'READY')
-         setClass(katEl.parentElement,'hot',slashing||model51.mode==='samurai')
+         katEl.parentElement.classList.toggle('hot',slashing||model51.mode==='samurai')
        }
-       const ovdEl=H.m51Ovd
+       const ovdEl=by('m51Ovd')
        if(ovdEl){
          setText(ovdEl,odOn?model51.overdriveTime.toFixed(1)+'S':model51.overdriveCD>0?model51.overdriveCD.toFixed(1)+'S':'READY')
-         setClass(ovdEl.parentElement,'hot',odOn)
-         setClass(ovdEl.parentElement,'cd',!odOn&&model51.overdriveCD>0)
+         ovdEl.parentElement.classList.toggle('hot',odOn)
+         ovdEl.parentElement.classList.toggle('cd',!odOn&&model51.overdriveCD>0)
        }
-       const ultEl=H.m51Ult
+       const ultEl=by('m51Ult')
        if(ultEl){
          setText(ultEl,model51.ultReady?'MAX!':Math.floor(model51.ultCharge)+'%')
-         setClass(ultEl.parentElement,'hot',model51.ultReady||model51.ultWindup>0)
+         ultEl.parentElement.classList.toggle('hot',model51.ultReady||model51.ultWindup>0)
        }
      }
    }
-   const hideSpecial=isRivals||isModel51
-   for(const el of H.hideForSpecial)setHidden(el,hideSpecial)
-   setClass(H.pulse,'hot',lmb&&!rmb)
-   setText(H.pulseLabel,isRivals?(rivals.infiniteAmmo?'INF':rivals.reloading?'RLD':String(rivals.ammo)):'LMB')
-   setClass(H.laser,'hot',isRivals?rivals.unibeamActive:rmb)
-   if(H.swarmSkill){
-     setClass(H.swarmSkill,'hot',isRivals&&rivals.missilePose>.2)
-     setText(H.swarmLabel,isRivals?(rivals.missileCD>0?rivals.missileCD.toFixed(1):'F'):'2')
+   for(const id of ['burnSkill','sweepSkill','fieldSkill','tetherSkill','rift']){
+     const el=by(id);if(el)el.hidden=isRivals||isModel51
    }
-   setClass(H.burst,'hot',isRivals?rivals.ultReady:shockCD>3.12)
-   setText(H.burstLabel,isRivals?(rivals.ultReady?'MAX':Math.floor(rivals.ultCharge)+'%'):shockCD>0?shockCD.toFixed(1):'Q')
-   setClass(H.rift,'hot',!!rupture)
-   setText(H.riftLabel,ruptureCD>0?ruptureCD.toFixed(1):'X')
+   by('pulse').classList.toggle('hot',lmb&&!rmb)
+   setText(by('pulse').lastElementChild,isRivals?(rivals.infiniteAmmo?'INF':rivals.reloading?'RLD':String(rivals.ammo)):'LMB')
+   by('laser').classList.toggle('hot',isRivals?rivals.unibeamActive:rmb)
+   if(by('swarmSkill')){
+     by('swarmSkill').classList.toggle('hot',isRivals&&rivals.missilePose>.2)
+     setText(by('swarmSkill').lastElementChild,isRivals?(rivals.missileCD>0?rivals.missileCD.toFixed(1):'F'):'2')
+   }
+   by('burst').classList.toggle('hot',isRivals?rivals.ultReady:shockCD>3.12)
+   setText(by('burst').lastElementChild,isRivals?(rivals.ultReady?'MAX':Math.floor(rivals.ultCharge)+'%'):shockCD>0?shockCD.toFixed(1):'Q')
+   by('rift').classList.toggle('hot',!!rupture)
+   setText(by('rift').lastElementChild,ruptureCD>0?ruptureCD.toFixed(1):'X')
    const combatStats=actions.stats()
    if(combatStats.hp<lastHp-.05)arena.onHurt()
    lastHp=combatStats.hp
    const nanoOn=!!kit?.nano,gunOn=!!(nanoOn||kit?.rotaryGun),podOn=!!(nanoOn||kit?.modularPod)
    const bladeOn=!!(nanoOn||kit?.blades||kit?.rivals),hammerOn=!!(nanoOn||kit?.heavySlam),shieldOn=true
-   const crabOn=!!(nanoOn||kit?.rescueDrones||kit?.autoTurret),dispOn=!!(nanoOn||kit?.veronica||veronica?.active||kit?.stealthCamo||isRivals)
+   const crabOn=!!(nanoOn||kit?.rescueDrones||kit?.autoTurret),dispOn=!!(nanoOn||kit?.veronica||kit?.hulkbuster||kit?.stealthCamo||isRivals)
    const actionState=actions.state.action,gearStats=shieldOn?gear.stats():null
-   const {gunEl,rocketEl,bladeEl,hammerEl,shieldEl,crabEl,dispEl}=H
+   const gunEl=by('nanoGunSkill'),rocketEl=by('nanoRocketSkill'),bladeEl=by('nanoBladeSkill'),hammerEl=by('nanoHammerSkill'),shieldEl=by('nanoShieldSkill'),crabEl=by('crabSkill'),dispEl=by('dispSkill')
    if(gunEl){
-     setHidden(gunEl,!gunOn);setHidden(rocketEl,!podOn);setHidden(bladeEl,!bladeOn);setHidden(hammerEl,!hammerOn);setHidden(shieldEl,!shieldOn)
-     if(crabEl){setHidden(crabEl,!crabOn);setHidden(dispEl,!dispOn)}
+     gunEl.hidden=!gunOn;rocketEl.hidden=!podOn;bladeEl.hidden=!bladeOn;hammerEl.hidden=!hammerOn;shieldEl.hidden=!shieldOn
+     if(crabEl){crabEl.hidden=!crabOn;dispEl.hidden=!dispOn}
      if(gunOn){
-       setClass(gunEl,'hot',nanoGunTime>0)
-       setText(H.gunLabel,nanoGunCD>0?nanoGunCD.toFixed(1):'7')
+       gunEl.classList.toggle('hot',nanoGunTime>0)
+       setText(gunEl.lastElementChild,nanoGunCD>0?nanoGunCD.toFixed(1):'7')
      }
      if(podOn){
-       setClass(rocketEl,'hot',nanoRocketTime>0)
-       setText(H.rocketLabel,nanoRocketCD>0?nanoRocketCD.toFixed(1):'I')
+       rocketEl.classList.toggle('hot',nanoRocketTime>0)
+       setText(rocketEl.lastElementChild,nanoRocketCD>0?nanoRocketCD.toFixed(1):'I')
      }
      if(bladeOn){
        const bladeCD=combatStats.cd.nanoblade||0
-       setClass(bladeEl,'hot',actionState==='nanoblade')
-       setText(H.bladeLabel,bladeCD>0?bladeCD.toFixed(1):'Y')
+       bladeEl.classList.toggle('hot',actionState==='nanoblade')
+       setText(bladeEl.lastElementChild,bladeCD>0?bladeCD.toFixed(1):'Y')
      }
      if(hammerOn){
-       setClass(hammerEl,'hot',shockCD>3.12)
-       setText(H.hammerLabel,shockCD>0?shockCD.toFixed(1):'8')
+       hammerEl.classList.toggle('hot',shockCD>3.12)
+       setText(hammerEl.lastElementChild,shockCD>0?shockCD.toFixed(1):'8')
      }
      if(shieldOn){
-       setClass(shieldEl,'hot',gear.shieldLife>0)
-       setText(H.shieldLabel,gear.shieldLife>0?gear.shieldLife.toFixed(1):gearStats.fieldCD>0?gearStats.fieldCD.toFixed(1):'9')
+       shieldEl.classList.toggle('hot',gear.shieldLife>0)
+       setText(shieldEl.lastElementChild,gear.shieldLife>0?gear.shieldLife.toFixed(1):gearStats.fieldCD>0?gearStats.fieldCD.toFixed(1):'9')
      }
      if(crabEl&&crabOn){
        const hot=kit?.rescueDrones?rescueDroneTime>0:kit?.autoTurret?autoTurretTime>0:crabTime>0
        const cdVal=kit?.rescueDrones?(rescueDroneTime>0?rescueDroneTime:rescueDroneCD):kit?.autoTurret?(autoTurretTime>0?autoTurretTime:autoTurretCD):crabCD
-       setClass(crabEl,'hot',hot)
-       setText(H.crabLabel,cdVal>0?cdVal.toFixed(1):'0')
+       crabEl.classList.toggle('hot',hot)
+       setText(crabEl.lastElementChild,cdVal>0?cdVal.toFixed(1):'0')
      }
      if(dispEl&&dispOn){
        if(isRivals){
-         setClass(dispEl,'hot',rivals.overdriveTime>0)
-         setText(H.dispLabel,rivals.overdriveTime>0?rivals.overdriveTime.toFixed(1):rivals.overdriveCD>0?rivals.overdriveCD.toFixed(1):'E')
+         dispEl.classList.toggle('hot',rivals.overdriveTime>0)
+         setText(dispEl.lastElementChild,rivals.overdriveTime>0?rivals.overdriveTime.toFixed(1):rivals.overdriveCD>0?rivals.overdriveCD.toFixed(1):'E')
        }else if(kit?.stealthCamo){
-         setClass(dispEl,'hot',stealthCamoOn)
-         setText(H.dispLabel,stealthCamoOn?'ON':stealthCD>0?stealthCD.toFixed(1):'Enter')
-       }else if(veronica?.active){
-         setClass(dispEl,'hot',breakerCD>7.8)
-         setText(H.dispLabel,breakerCD>0?breakerCD.toFixed(1):'Enter')
+         dispEl.classList.toggle('hot',stealthCamoOn)
+         setText(dispEl.lastElementChild,stealthCamoOn?'ON':stealthCD>0?stealthCD.toFixed(1):'Enter')
+       }else if(kit?.hulkbuster){
+         dispEl.classList.toggle('hot',breakerCD>7.8)
+         setText(dispEl.lastElementChild,breakerCD>0?breakerCD.toFixed(1):'Enter')
        }else if(!nanoOn&&kit?.veronica){
-         setClass(dispEl,'hot',false)
-         setText(H.dispLabel,veronicaCD>0?veronicaCD.toFixed(1):'Enter')
+         dispEl.classList.toggle('hot',false)
+         setText(dispEl.lastElementChild,veronicaCD>0?veronicaCD.toFixed(1):'Enter')
        }else{
-         setClass(dispEl,'hot',dispTime>0)
-         setText(H.dispLabel,dispCD>0?dispCD.toFixed(1):'Enter')
+         dispEl.classList.toggle('hot',dispTime>0)
+         setText(dispEl.lastElementChild,dispCD>0?dispCD.toFixed(1):'Enter')
        }
      }
    }
@@ -4064,53 +4002,53 @@ async function launch(){
      if(alertWp)targets.push(alertWp)
      if(gantry.intact&&!gantry.occupied&&(combatStats.hp<95||power<.7||pos.distanceToSquared(gantry.position)<320*320))
        targets.push({x:gantry.position.x,y:gantry.position.y+1.2,z:gantry.position.z,label:'STARK GANTRY · SUITS',kind:'friendly'})
-     visor.update({kit,pos,yaw,pitch,roll:bank*.22,speed:vel.length(),accel:cameraAccel,hp:combatStats.hp+(isRivals?rivals.bonusHp:isModel51?model51.bonusHp:0),power,flying,camo:isModel51?model51.cloaked:stealthCamoOn,drones:isModel51?model51.dronesTime>0:rescueDroneTime>0,turret:autoTurretTime>0,hulkbuster:!!veronica?.active,dt,targets})
+     visor.update({kit,pos,yaw,pitch,roll:bank*.22,speed:vel.length(),accel:cameraAccel,hp:combatStats.hp+(isRivals?rivals.bonusHp:isModel51?model51.bonusHp:0),power,flying,camo:isModel51?model51.cloaked:stealthCamoOn,drones:isModel51?model51.dronesTime>0:rescueDroneTime>0,turret:autoTurretTime>0,targets})
    }
-   scene.userData.speedLines=boost*boost*.22;setStyle(H.flash,'opacity',String(glare))
+   scene.userData.speedLines=boost*boost*.22;by('flash').style.opacity=glare
    records.update(dt)
    const lockTarget=getLockedTarget(eye(),heading,SKILL_TARGET_LOCK_RANGE,.05)||((actions.incidents.active||invasion.active||bosses?.active)&&actions.assist(eye(),heading,SKILL_TARGET_LOCK_RANGE,.82))
    if(lockTarget&&lockTarget!==lastLockObj)sound.lockChime?.()
    lastLockObj=lockTarget||null
-   const ret=H.ret
+   const ret=by('reticle')
    const hitFx=records.hitFlash
-   setData(ret,'m51Mode',isModel51?model51.mode:'')
-   setStyle(ret,'borderColor',hitFx>.15?'#ff5f40':lockTarget?'#ffbd52':isModel51?model51.modeSpec.colorHex:'#ffffffd0')
-   setClass(ret,'hit-confirm',hitFx>.12)
-   setStyle(ret,'opacity',String((1-plantView)*(1-orbit)*(1-tracking*(1-Math.max(aim,fire)))))
-   setStyle(ret,'transform','translate(-50%,-50%)'+(isModel51&&model51.mode==='stealth'?' rotate(45deg)':'')+' scale('+(1-.34*aim+(lockTarget?.14:0)+hitFx*.22)+')')
-   const dmgArc=H.dmgArc
+   ret.dataset.m51Mode=isModel51?model51.mode:''
+   ret.style.borderColor=hitFx>.15?'#ff5f40':lockTarget?'#ffbd52':isModel51?model51.modeSpec.colorHex:'#ffffffd0'
+   ret.classList.toggle('hit-confirm',hitFx>.12)
+   ret.style.opacity=String((1-plantView)*(1-orbit)*(1-tracking*(1-Math.max(aim,fire))))
+   ret.style.transform='translate(-50%,-50%)'+(isModel51&&model51.mode==='stealth'?' rotate(45deg)':'')+' scale('+(1-.34*aim+(lockTarget?.14:0)+hitFx*.22)+')'
+   const dmgArc=by('dmgArc')
    if(dmgArc){
      const dtDmg=records.dmgTimer
-     setStyle(dmgArc,'opacity',String(Math.min(1,dtDmg/.4)))
-     setStyle(dmgArc,'transform',`translate(-50%,-50%) rotate(${records.dmgAngle}rad)`)
+     dmgArc.style.opacity=String(Math.min(1,dtDmg/.4))
+     dmgArc.style.transform=`translate(-50%,-50%) rotate(${records.dmgAngle}rad)`
    }
-   const comboEl=H.comboEl
+   const comboEl=by('comboHud')
    if(comboEl){
      const showCombo=records.combo>0&&mode==='play'&&!actions.dead
-     setHidden(comboEl,!showCombo)
+     comboEl.hidden=!showCombo
      if(showCombo){
-       setText(H.comboFirst,records.combo+' HIT · ×'+records.multiplier)
-       setText(H.comboLast,records.score.toLocaleString()+' PTS')
+       setText(comboEl.firstElementChild,records.combo+' HIT · ×'+records.multiplier)
+       setText(comboEl.lastElementChild,records.score.toLocaleString()+' PTS')
      }
    }
-   const limbHudEl=H.limbHudEl
+   const limbHudEl=by('limbHud')
    if(limbHudEl){
      const showLimbs=mode==='play'&&!prehensile?.active&&!f1?.driving&&!pier?.riding
-     setHidden(limbHudEl,!showLimbs)
+     limbHudEl.hidden=!showLimbs
      if(showLimbs){
        const nanoMode=isNanotechArmor(kit)
        let anyTorn=false
-       for(const pill of H.limbPills){
+       for(const pill of limbHudEl.querySelectorAll('.limb-pill')){
          const z=pill.dataset.limb
          const v=limbState.zones[z]??1
          const torn=v<=LIMB_TORN_THRESHOLD
          if(torn)anyTorn=true
-         setData(pill,'state',torn?'torn':(nanoMode&&v<.99?'nano':v<.62?'warn':'ok'))
+         pill.dataset.state=torn?'torn':(nanoMode&&v<.99?'nano':v<.62?'warn':'ok')
        }
-       const repHint=H.repHint
+       const repHint=by('limbRepairHint')
        if(repHint){
          const dmgd=hasDamagedLimb()
-         setHidden(repHint,!dmgd)
+         repHint.hidden=!dmgd
          if(dmgd){
            const txt=limbState.repairProgress>.01
              ?`REPAIRING ARMOR · ${Math.round(limbState.repairProgress*100)}%`
@@ -4141,10 +4079,7 @@ async function launch(){
    before:()=>{if(mode==='play')pause();clearKeys()},
    onSettingChange:(grp,id,val)=>{
      if(grp==='video'&&id==='autoRepairCity')damageControl?.setEnabled?.(!!val)
-     if(grp==='audio'){
-       if(id==='adaptiveMusic')adaptiveMusic?.setEnabled?.(!!val)
-       syncAdaptiveAudio()
-     }
+     if(grp==='audio'&&id==='adaptiveMusic')adaptiveMusic?.setEnabled?.(!!val)
    },
    onExportProfile:()=>({
      forge:suitForge?.exportConfig?.()||{},
@@ -4306,24 +4241,22 @@ async function launch(){
        const brk=(pressed('KeyS','ArrowDown')?1:0)+Math.max(0,-(touch.forward||pad.forward||0))
        const str=(pressed('KeyD','ArrowRight')?1:0)-(pressed('KeyA','ArrowLeft')?1:0)+(touch.side||pad.side||0)
        const drsReq=pressed('ShiftLeft','ShiftRight','Space')||pad.boost||touch.boost
-       const wetTrack=!!(scene.userData.rain?.active||view.weather?.mode==='rain'||f1.wetTrack)
+       const wetTrack=!!(scene.userData.rain?.active||view.weather?.active==='rain'||f1.wetTrack)
        const car=f1.updateCar(dt,time,{throttle:clamp(thr,0,1),brake:clamp(brk,0,1),steer:clamp(str,-1,1),boost:drsReq},camera,{notify,ping:sound.click,prime:sound.prime,night:+(view.dusk||view.night),wet:wetTrack,...f1LapHooks})
        if(car){
          pos.set(car.x,car.y+.8,car.z);vel.set(car.vx,0,car.vz);yaw=car.yaw
          heading.copy(direction(yaw,0));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
          hero.root.visible=shade.visible=false
-         const H=hudEls()
-         setText(H.km,String(Math.round(Math.abs(car.speed)*3.6)))
-         setText(H.alt,'0')
-         setStyle(H.charge,'transform',`scaleX(${clamp(car.ers,0,1).toFixed(3)})`)
-         setText(H.suitHud??=by('suitHud'),'STARK GP #01')
-         setText(H.stance,`GEAR ${car.gearLabel}${car.drsOpen?' · DRS':''}`)
-         setStyle(H.hints,'opacity','0')
-         if(notice>0){notice=Math.max(0,notice-dt);if(notice<=0)setText(H.status,'')}
+         setText(by('km'),String(Math.round(Math.abs(car.speed)*3.6)))
+         setText(by('alt'),'0')
+         by('charge').style.transform=`scaleX(${clamp(car.ers,0,1).toFixed(3)})`
+         setText(by('suitHud'),'STARK GP #01')
+         setText(by('stance'),`GEAR ${car.gearLabel}${car.drsOpen?' · DRS':''}`)
+         by('hints').style.opacity=0
+         if(notice>0){notice=Math.max(0,notice-dt);if(notice<=0)setText(status,'')}
          scene.userData.speedLines=car.drsOpen?.16:0
          if(car.barrierHit>.15)sound.hit?.(car.barrierHit*.8)
          adaptiveMusic?.setIntensity(f1.lap>=3?.82:.42,'f1')
-         syncAdaptiveAudio()
          adaptiveMusic?.update(dt)
          sound.update(false,Math.abs(car.speed)*1.25,car.drsOpen?.95:car.rpm*.55,true,{altitude:.4,suit,grounded:true,runway:car.drsOpen})
        }
@@ -4336,7 +4269,7 @@ async function launch(){
        return
      }
      if(mode==='play'){
-       const stepState={kit,flying,beam:false,yaw,pitch,hulkbuster:!!veronica?.active}
+       const stepState={kit,flying,beam:false,yaw,pitch}
        gear.tick(dt);updateNanoWeapons(dt);projectiles.update(dt);missiles.update(dt);rounds.update(dt)
        actions.update(dt,stepState)
        if(!prehensile?.active){yaw=stepState.yaw;pitch=stepState.pitch}
@@ -4407,7 +4340,7 @@ async function launch(){
          }
          lastAltBand=altBand
          // Storm lightning strikes supercharge Mark 85 to 200% energy (Item 97) & Wet-Asphalt sheen (Item 98)
-         const rainActive=!!(scene.userData.rain?.active||view.weather?.mode==='rain')
+         const rainActive=!!(scene.userData.rain?.active||view.weather?.active==='rain')
          if(view.setWetPuddles)view.setWetPuddles(rainActive)
          if(activeMap==='city'&&rainActive){
            stormLightningTimer-=dt
@@ -4432,17 +4365,15 @@ async function launch(){
            if(benchmarkTimer<=0){
              benchmarkActive=false
              const res=computeBenchmarkStats(benchmarkFrames)
-             benchmarkFrames=[]
              benchmarkCb?.(res)
              notify(`BENCHMARK COMPLETE  ·  AVG ${res.avgFps} FPS  ·  1% LOW ${res.onePercentLowFps} FPS`,5.0)
            }
          }
-         const combatHpNow=actions.hp
+         const combatHpNow=actions.stats().hp
          const hpNorm=clamp(combatHpNow/100,0,1)
          const battleWear=hpNorm<.5?clamp((.5-hpNorm)*2,0,1):0
          const battleFlicker=hpNorm<.2?(.5+.5*Math.sin(time*34)):0
          hero.setBattleDamage?.(battleWear,battleFlicker)
-         hero.setArmorTear?.(hpNorm)
          const advRes=advancedCombat?.update?.({
            dt,time,pos,vel,yaw,pitch,flying,landed,boosting:boost>.25,
            aiming:rmb,holdingC:pressed('KeyC'),holdingShift:pressed('ShiftLeft','ShiftRight'),
@@ -4452,6 +4383,13 @@ async function launch(){
            waterY:0
          })
          if(advRes?.windRechargeBonus)power=Math.min(1,power+.15*dt)
+         if(advRes?.satBoostSlingshot){
+           actions.heal(100);power=1;vel.y=-68
+           notify('VERONICA SAT-BOOST SLINGSHOT!  100% HP/POWER · MACH 2 DIVE',2.4)
+         }
+         if(advRes?.windowShatter&&activeMap==='city'){
+           breakAt(pos,12,direction(yaw,0),false,'',null,false)
+         }
          camera.getWorldDirection(_frameCamAim).normalize()
          _frameEye.copy(pos).addScaledVector(up,1.03)
          const cbPowerMode=powerRouter?.mode||'balanced'
@@ -4491,7 +4429,7 @@ async function launch(){
            const cbDmg=165*(kit?.damage||1)*(powerRouter?.spec?.damageMult||1)*(suitForge?.modifiers?.damageMult||1)*cbAmbush
            if(cbHit?.boss)bosses.hurtBoss(cbDmg,cbHitPt)
            else if(cbHit?.enemy)actions.incidents.damage(cbHit.enemy,cbDmg,chargedBeamDir,'chest',cbHitPt)
-           damageAll(cbHitPt,9.5,cbDmg*.72,chargedBeamDir,'chest',false,{enemy:cbHit?.enemy,boss:!!cbHit?.boss})
+           damageAll(cbHitPt,9.5,cbDmg*.72,chargedBeamDir,'chest',true)
            if(breakAt(cbHitPt,11.5*(kit?.damage||1),chargedBeamDir,false,'',cbHit,!!cbHit?.boss))debris.hit(cbHitPt,cbNormal,1.8)
            fx.wave(cbHitPt,14);fx.hit(cbHitPt,cbNormal,2.2);fx.flash(chargedBeamOrigin,cbColor,2.8,.22)
            sound.combat('chest');sound.impact(true)
@@ -4516,7 +4454,7 @@ async function launch(){
              const tickDmg=28*(kit?.damage||1)*(powerRouter?.spec?.damageMult||1)*(suitForge?.modifiers?.damageMult||1)
              if(cbHit?.boss)bosses.hurtBoss(tickDmg,cbHitPt)
              else if(cbHit?.enemy)actions.incidents.damage(cbHit.enemy,tickDmg,chargedBeamDir,'beam',cbHitPt)
-             damageAll(cbHitPt,4.8,tickDmg,chargedBeamDir,'beam',false,{enemy:cbHit?.enemy,boss:!!cbHit?.boss})
+             damageAll(cbHitPt,4.8,tickDmg,chargedBeamDir,'beam',true)
              if(cbHit&&breakAt(cbHitPt,5.2*(kit?.damage||1),chargedBeamDir,true,'',cbHit,!!cbHit?.boss))debris.hit(cbHitPt,cbNormal,.65)
              if(cbHit){fx.hit(cbHitPt,cbNormal,.65,true);fx.flash(cbHitPt,cbColor,1.6,.08)}
              shake=Math.max(shake,.048)
@@ -4545,9 +4483,9 @@ async function launch(){
          landmarks2?.update?.(dt,time,pos,vel,+(view.dusk||view.night))
          damageControl?.update?.(dt,time)
          workshopNpcs?.update?.(dt,time,pos)
-         const musicInt=bosses?.active?(bosses.current?.phase>=2?.95:.68):(invasion.active?.85:inPatrol&&(heavyUnits?.threatLevel?.level>=3)?.65:boost>.6?.32:.04)
+         const musicInt=bosses?.active?(bosses.current?.phase>=2?.95:.68):(invasion.active?.85:inPatrol&&heavyUnits?.threatLevel>=3?.65:boost>.6?.32:.04)
          adaptiveMusic?.setIntensity(musicInt,bosses?.active?'boss':'patrol')
-         syncAdaptiveAudio()
+         adaptiveMusic?.setMuted(!!model.audio.muted)
          adaptiveMusic?.update(dt)
          veronica?.update(dt,time,pos,{vel,yaw,pitch,flying,boost,aim,fire,bank,grounded:landed,stridePhase:hero.stridePhase,action:actions.state.action,phase:actions.state.phase,hand:actions.state.hand,holding:actions.holding})
          grapple?.update(dt,time,pos,_frameCamAim,trace,land)
@@ -4582,7 +4520,7 @@ async function launch(){
            })
            tapRepulsorPulse=false
          }
-         const combatHp=actions.hp
+         const combatHp=actions.stats().hp
          jarvisVoice.update({
            dt,time,kit,pos,hp:combatHp,
            freeRoam:mode==='play'&&activeMap==='city'&&actions.incidents.active&&!invasion.active&&!course.active&&!arena.active&&!bosses.active&&!pier.riding&&!prehensile.active
@@ -4638,7 +4576,7 @@ async function launch(){
            const wlDmg=34*(kit?.damage||1)*(powerRouter?.spec?.damageMult||1)*(suitForge?.modifiers?.damageMult||1)
            if(wlHit?.boss)bosses.hurtBoss(wlDmg,wlHitPt)
            else if(wlHit?.enemy)actions.incidents.damage(wlHit.enemy,wlDmg,wlDir,'beam',wlHitPt)
-           damageAll(wlHitPt,2.4,wlDmg*.85,wlDir,'beam',false,{enemy:wlHit?.enemy,boss:!!wlHit?.boss})
+           damageAll(wlHitPt,2.4,wlDmg*.85,wlDir,'beam',true)
            if(wlHit&&breakAt(wlHitPt,3.8*(kit?.damage||1),wlDir,true,'',wlHit,!!wlHit?.boss))debris.hit(wlHitPt,wlNormal,.55)
            if(wlHit){fx.hit(wlHitPt,wlNormal,.52,true);fx.flash(wlHitPt,0xff3b5c,1.5,.07)}
            shake=Math.max(shake,.028)

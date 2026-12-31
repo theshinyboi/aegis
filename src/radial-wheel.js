@@ -1,4 +1,4 @@
-// Circular Arc-HUD Holographic Tool Wheel (toggle with Period . or Alt+Z).
+// Circular Arc-HUD Holographic Tool Wheel (toggle with KeyZ).
 // Gives instant one-click access to Biomes, Iconic Suits, Power Modes, Photo Mode,
 // Dynamic Events, Bosses, Stark Tech Progression, and Customizable Keybinds.
 
@@ -64,7 +64,7 @@ export function createRadialWheel({actions=[],sound}={}){
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${activeAccent}" stroke-width="1.9" aria-hidden="true"><use href="#${TOOL_GROUP_ICONS[activeItem?.group]||'i-wing'}"/></svg>
           <span style="font-size:9px;letter-spacing:.16em;color:${activeAccent};">${activeItem?activeItem.group:'J.A.R.V.I.S.'}</span>
           <span style="font-size:12px;color:#ffffff;">${activeItem?activeItem.label:'TOOL WHEEL'}</span>
-          <span style="font-size:9px;opacity:.75;font-weight:600;letter-spacing:.1em;color:#8ee4ff;">${activeItem?'CLICK TO RUN':'[. / ALT+Z / ESC]'}</span>
+          <span style="font-size:9px;opacity:.75;font-weight:600;letter-spacing:.1em;color:#8ee4ff;">${activeItem?'CLICK TO RUN':'[Z / ESC]'}</span>
         </button>
         ${actions.map((item,i)=>{
           const angle=(i/count)*Math.PI*2-Math.PI/2

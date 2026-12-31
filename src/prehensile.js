@@ -9,6 +9,66 @@ const V=T.Vector3,{sin,cos,PI,max,min}=Math
 // Open-City Civilian Tony Stark & Integrated Menu Suit-Up (Ctrl + X / Enter)
 // + Broken-Suit Emergency Eject (press Enter for a backup suit to assemble onto Tony)
 // + Stark Tower Balcony Launch Mid-Air Suit-Up (real menu assembly / nanotech wraps Tony mid-air)
+const PART_DEFS=[
+  {name:'Left Boot',     kind:'boot',   target:[ -.13, .22, 0 ], slot:2, delay:.00},
+  {name:'Right Boot',    kind:'boot',   target:[  .13, .22, 0 ], slot:2, delay:.05},
+  {name:'Left Greave',   kind:'limb',   target:[ -.14, .64, 0 ], slot:4, delay:.10},
+  {name:'Right Greave',  kind:'limb',   target:[  .14, .64, 0 ], slot:4, delay:.15},
+  {name:'Left Gauntlet', kind:'cuff',   target:[ -.32,1.15, 0 ], slot:2, delay:.20},
+  {name:'Right Gauntlet',kind:'cuff',   target:[  .32,1.15, 0 ], slot:2, delay:.25},
+  {name:'Chestplate',    kind:'chest',  target:[    0,1.28, 0 ], slot:2, delay:.31, reactor:true},
+  {name:'Helmet',        kind:'helmet', target:[    0,1.72, 0 ], slot:4, delay:.38}
+]
+
+function makePrehensilePlumeMat(hex){
+  return new T.ShaderMaterial({
+    transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false,
+    uniforms:{ink:{value:new T.Color(hex)},clock:{value:0}},
+    vertexShader:`
+      varying vec2 vUv;
+      varying float vRim;
+      void main(){
+        vUv=uv;
+        vec4 mv=modelViewMatrix*vec4(position,1.);
+        vRim=abs(dot(normalize(normalMatrix*normal),normalize(-mv.xyz)));
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader:`
+      varying vec2 vUv;
+      varying float vRim;
+      uniform vec3 ink;
+      uniform float clock;
+      void main(){
+        float along=clamp(1.-vUv.y,0.,1.);
+        float pulse=.75+.25*cos(along*18.-clock*30.);
+        float core=exp(-along*3.2)*pow(vRim,1.2)*pulse;
+        vec3 col=mix(ink,vec3(1.),clamp(core*1.1,0.,1.));
+        gl_FragColor=vec4(col,clamp((core+.35*(1.-along)*vRim),0.,.9));
+      }`
+  })
+}
+
+function buildModuleGeometry(kind){
+  if(kind==='helmet'){
+    const g=new T.SphereGeometry(.135,16,12)
+    g.scale(.92,1.08,1.02)
+    return g
+  }
+  if(kind==='chest'){
+    const s=new T.Shape()
+    s.moveTo(0,.26);s.lineTo(.22,.18);s.lineTo(.19,-.14);s.lineTo(.09,-.25)
+    s.lineTo(-.09,-.25);s.lineTo(-.19,-.14);s.lineTo(-.22,.18);s.closePath()
+    const g=new T.ExtrudeGeometry(s,{depth:.16,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.022,bevelThickness:.02})
+    g.translate(0,0,-.08)
+    return g
+  }
+  if(kind==='boot'){
+    const g=new T.CylinderGeometry(.078,.092,.32,12)
+    return g
+  }
+  return new T.CylinderGeometry(.082,.068,.38,12)
+}
+
 export function createPrehensileSuit(scene,{
   suits,finishes,statue,hero,land,trace,fx,sound,notify,voice,onSuitSync,onComplete
 }){
@@ -35,23 +95,9 @@ export function createPrehensileSuit(scene,{
   let brokenMode=false,airborneLaunch=false,silentEnter=false
   let walkPhase=0,walkWeight=0,runBlend=0,bodyOffsetYaw=0,turnRate=0
   const sentryPos=new V()
-  let sentryYaw=0,suitIndex=0,sentryNeedsRivalsSwap=false
-  let fallbackCapsule=null
+  let sentryYaw=0,suitIndex=0,activePlumeMat=null,sentryNeedsRivalsSwap=false
   const flyingPieces=[]
   const down=new V(0,-1,0)
-  const _tmpA=new V(),_tmpB=new V()
-
-  function disposeFallbackCapsule(){
-    if(!fallbackCapsule)return
-    fallbackCapsule.geometry?.dispose?.()
-    fallbackCapsule.material?.dispose?.()
-    fallbackCapsule=null
-  }
-
-  function clearSentry(){
-    sentryHolder.clear()
-    disposeFallbackCapsule()
-  }
 
   function clearPieces(){
     const geometries=new Set(),materials=new Set()
@@ -67,6 +113,7 @@ export function createPrehensileSuit(scene,{
     }
     for(const geometry of geometries)geometry.dispose()
     for(const material of materials)material.dispose()
+    activePlumeMat=null
   }
 
   function stepOut({suit,pos,vel,yaw,onStepOut,broken=false,silent=false,keepVelocity=false}){
@@ -85,12 +132,11 @@ export function createPrehensileSuit(scene,{
     if(!broken){
       const sy=sin(yaw),cy=cos(yaw)
       sentryPos.set(pos.x+sy*.95+cy*1.45,pos.y,pos.z+cy*.95-sy*1.45)
-      _tmpA.copy(sentryPos).setY(sentryPos.y+1.4)
-      const floorHit=trace(_tmpA,down,4,.15,true)
+      const floorHit=trace(sentryPos.clone().setY(sentryPos.y+1.4),down,4,.15,true)
       if(floorHit)sentryPos.y=floorHit.point.y+.02
       sentryYaw=yaw
 
-      clearSentry()
+      sentryHolder.clear()
       const isRivalsGlb=!!suits[suit]?.rivalsEndgameModel
       sentryNeedsRivalsSwap=false
       let built=null
@@ -109,19 +155,17 @@ export function createPrehensileSuit(scene,{
         const pal=finishes[suit]||finishes[0]
         const capsule=new T.Mesh(new T.CapsuleGeometry(.22,1.2,6,12),new T.MeshStandardMaterial({color:pal[2],metalness:.84,roughness:.22}))
         capsule.position.y=.88
-        fallbackCapsule=capsule
         sentryHolder.add(capsule)
       }
       sentryHolder.position.copy(sentryPos)
       sentryHolder.rotation.set(0,sentryYaw,0)
       sentryHolder.visible=true
     }else{
-      clearSentry()
+      sentryHolder.clear()
       sentryHolder.visible=false
       sentryPos.copy(pos)
-      _tmpA.copy(pos).setY(pos.y+1.1)
-      fx?.wave?.(_tmpA,8.5)
-      fx?.flash?.(_tmpA,0xff6b2e,2.6,.22)
+      fx?.wave?.(pos.clone().setY(pos.y+1.1),8.5)
+      fx?.flash?.(pos.clone().setY(pos.y+1.1),0xff6b2e,2.6,.22)
     }
 
     tony.setOutfit(loadTonyOutfitId())
@@ -206,10 +250,8 @@ export function createPrehensileSuit(scene,{
   }
 
   function reset(){
+    if(!active)return
     active=false;calling=false;callTime=0;latchCount=0;tickIdx=0;brokenMode=false;airborneLaunch=false
-    soloTimer=0;soloFireTimer=0;decoyTimer=0;gadgetCooldown=0
-    soloGauntlet.visible=false;decoyGroup.visible=false;sentryHolder.visible=false
-    clearSentry()
     clearPieces()
     tonyHolder.visible=true
     tonyHolder.scale.setScalar(1)
@@ -219,7 +261,7 @@ export function createPrehensileSuit(scene,{
     if(hero?.root)hero.root.visible=true
   }
 
-  const targetWorld=new V(),fwdVec=new V(),_camPos=new V(),_camLook=new V(),_soloDir=new V(),_soloDmgCb={fn:null}
+  const targetWorld=new V(),curvePt=new V(),fwdVec=new V()
 
   // Item 87: Tony Stark Out-of-Armor Gadget Wheel
   const TONY_GADGETS=[
@@ -240,7 +282,7 @@ export function createPrehensileSuit(scene,{
   sgCore.position.z=-.20
   soloGauntlet.add(sgShell,sgTrim,sgCore)
   root.add(soloGauntlet)
-  let soloTimer=0,soloFireTimer=0
+  let soloTimer=0
   const soloStart=new V(),soloTarget=new V()
 
   // Item 87: Holographic Tony Decoy Puck
@@ -274,20 +316,20 @@ export function createPrehensileSuit(scene,{
     if(!active||gadgetCooldown>0)return false
     const g=TONY_GADGETS[selectedGadgetIdx]
     gadgetCooldown=.85
-    _tmpA.copy(pos).setY(pos.y+1.35)
+    const origin=pos.clone().setY(pos.y+1.35)
     if(g.id==='taser_glove'){
-      _tmpB.copy(_tmpA).addScaledVector(dir,3.2)
-      fx?.flash?.(_tmpB,0x66f0ff,2.4,.14)
-      fx?.wave?.(_tmpB,5.2)
+      const hitPt=origin.clone().addScaledVector(dir,3.2)
+      fx?.flash?.(hitPt,0x66f0ff,2.4,.14)
+      fx?.wave?.(hitPt,5.2)
       sound?.impact?.(false)
-      damageArea?.(_tmpB,5.5,48,dir,'shock',false)
+      damageArea?.(hitPt,5.5,48,dir,'shock',false)
       notify?.('SHOCK-TASER GLOVE   /   High-voltage stun discharge!',1.2)
     }else if(g.id==='watch_repulsor'){
-      _tmpB.copy(_tmpA).addScaledVector(dir,16)
-      fx?.beam?.(_tmpA,_tmpB,0x7ceeff,.14,.14)
-      fx?.flash?.(_tmpB,0x7ceeff,2.0,.12)
-      sound?.shot?.(0)
-      damageArea?.(_tmpB,4.2,42,dir,'beam',false)
+      const hitPt=origin.clone().addScaledVector(dir,16)
+      fx?.beam?.(origin,hitPt,0x7ceeff,.14,.14)
+      fx?.flash?.(hitPt,0x7ceeff,2.0,.12)
+      sound?.fire?.(0)
+      damageArea?.(hitPt,4.2,42,dir,'beam',false)
       notify?.('WRIST-WATCH REPULSOR   /   Stun bolt fired!',1.2)
     }else{
       decoyGroup.position.copy(pos).addScaledVector(dir,2.6)
@@ -306,16 +348,18 @@ export function createPrehensileSuit(scene,{
     if(!active||calling||soloTimer>0)return false
     soloTimer=1.05
     soloStart.set(pos.x+10,pos.y+9,pos.z+8)
-    if(targetPos)soloTarget.copy(targetPos)
-    else soloTarget.copy(pos).setY(pos.y+1.35).addScaledVector(dir,12)
+    soloTarget.copy(targetPos||pos.clone().setY(pos.y+1.35).addScaledVector(dir,12))
     soloGauntlet.position.copy(soloStart)
     soloGauntlet.visible=true
     sound?.latch?.(4)
     notify?.('MARK 42 GAUNTLET SUMMONED   /   Autonomous defensive repulsor!',1.8)
     if(damageArea){
-      soloFireTimer=0.42
-      _soloDir.copy(dir)
-      _soloDmgCb.fn=damageArea
+      setTimeout(()=>{
+        fx?.beam?.(pos.clone().setY(pos.y+1.4),soloTarget,0x62e8ff,.20,.18)
+        fx?.flash?.(soloTarget,0x62e8ff,2.4,.14)
+        damageArea(soloTarget,6.0,68,dir,'beam',false)
+        sound?.fire?.(1)
+      },420)
     }
     return true
   }
@@ -326,13 +370,15 @@ export function createPrehensileSuit(scene,{
     return slowMoOrbit
   }
 
-  const _camOverride={active:true,timeScale:.38,camPos:_camPos,lookAt:_camLook}
   function getCameraOverride(pos){
     if(!calling||!slowMoOrbit)return null
     const rad=3.6
-    _camPos.set(pos.x+cos(orbitAngle)*rad,pos.y+1.75,pos.z+sin(orbitAngle)*rad)
-    _camLook.set(pos.x,pos.y+1.22,pos.z)
-    return _camOverride
+    return {
+      active:true,
+      timeScale:.38,
+      camPos:new V(pos.x+cos(orbitAngle)*rad,pos.y+1.75,pos.z+sin(orbitAngle)*rad),
+      lookAt:new V(pos.x,pos.y+1.22,pos.z)
+    }
   }
 
   function update({dt,time,pos,vel,yaw,pitch,pressed,analogForward=0,analogSide=0}){
@@ -343,23 +389,11 @@ export function createPrehensileSuit(scene,{
       if(decoyTimer<=0)decoyGroup.visible=false
     }
     if(gadgetCooldown>0)gadgetCooldown=max(0,gadgetCooldown-dt)
-    if(soloFireTimer>0){
-      soloFireTimer=max(0,soloFireTimer-dt)
-      if(soloFireTimer<=0&&_soloDmgCb.fn){
-        const fn=_soloDmgCb.fn
-        _soloDmgCb.fn=null
-        _tmpA.copy(pos).setY(pos.y+1.4)
-        fx?.beam?.(_tmpA,soloTarget,0x62e8ff,.20,.18)
-        fx?.flash?.(soloTarget,0x62e8ff,2.4,.14)
-        fn(soloTarget,6.0,68,_soloDir,'beam',false)
-        sound?.shot?.(1)
-      }
-    }
     if(soloTimer>0){
       soloTimer=max(0,soloTimer-dt)
       const u=1-soloTimer/1.05
-      _tmpA.set(pos.x+.45,pos.y+1.35,pos.z-.35)
-      soloGauntlet.position.lerpVectors(soloStart,_tmpA,min(1,u*1.7))
+      const aimPt=pos.clone().add(new V(.45,1.35,-.35))
+      soloGauntlet.position.lerpVectors(soloStart,aimPt,min(1,u*1.7))
       soloGauntlet.lookAt(soloTarget)
       if(soloTimer<=0)soloGauntlet.visible=false
     }
@@ -368,7 +402,7 @@ export function createPrehensileSuit(scene,{
     if(sentryNeedsRivalsSwap&&sentryHolder.visible&&suits[suitIndex]?.rivalsEndgameModel&&hero?.rivalsEndgame?.isReady?.()){
       const cloned=hero.rivalsEndgame.createStandingClone?.()
       if(cloned){
-        clearSentry()
+        sentryHolder.clear()
         sentryHolder.add(cloned)
         sentryNeedsRivalsSwap=false
       }
@@ -389,30 +423,12 @@ export function createPrehensileSuit(scene,{
 
     let onGroundNow=false
     if(airborneLaunch&&calling){
-      // Smooth heroic balcony glide while plates fly onto Tony mid-air, with ground & building collision!
+      // Smooth heroic balcony glide while plates fly onto Tony mid-air!
       const glideFwd=-12
       vel.x=T.MathUtils.lerp(vel.x,sy*glideFwd,1-Math.exp(-dt*4))
       vel.z=T.MathUtils.lerp(vel.z,cy*glideFwd,1-Math.exp(-dt*4))
       vel.y=max(-7.5,vel.y-7.2*dt)
-      const hStep=Math.hypot(vel.x,vel.z)*dt
-      if(hStep>1e-5){
-        fwdVec.set(vel.x,0,vel.z).normalize()
-        _tmpA.copy(pos).setY(pos.y+1.0)
-        const wallHit=trace(_tmpA,fwdVec,hStep+.35,.28,false)
-        if(wallHit){
-          const moved=max(0,wallHit.distance-.05)
-          pos.x+=fwdVec.x*moved;pos.z+=fwdVec.z*moved
-          vel.x=0;vel.z=0
-        }else{
-          pos.x+=vel.x*dt;pos.z+=vel.z*dt
-        }
-      }
-      const floorY=land.ground(pos.x,pos.z)+.021
-      _tmpA.copy(pos).setY(pos.y+1.15)
-      const downHit=trace(_tmpA,down,1.35-min(0,vel.y)*dt,.14,true)
-      const targetFloor=downHit?max(floorY,downHit.point.y+.021):floorY
-      pos.y=max(targetFloor,pos.y+vel.y*dt)
-      onGroundNow=pos.y<=targetFloor+.08
+      pos.x+=vel.x*dt;pos.z+=vel.z*dt;pos.y+=vel.y*dt
     }else{
       if(len>0){
         const nf=fwd/len,ns=str/len
@@ -431,8 +447,7 @@ export function createPrehensileSuit(scene,{
       }
 
       const groundY=land.ground(pos.x,pos.z)+.021
-      _tmpA.copy(pos).setY(pos.y+1.15)
-      const downHit=trace(_tmpA,down,1.35-min(0,vel.y)*dt,.14,true)
+      const downHit=trace(pos.clone().setY(pos.y+1.15),down,1.35-min(0,vel.y)*dt,.14,true)
       const floorY=downHit?max(groundY,downHit.point.y+.021):groundY
       const onGround=pos.y<=floorY+.06&&vel.y<=.1
       if(onGround){
@@ -447,8 +462,7 @@ export function createPrehensileSuit(scene,{
         fwdVec.set(vel.x,0,vel.z).normalize()
         let wall=null
         for(const hOff of [.35,.95,1.48]){
-          _tmpA.copy(pos).setY(pos.y+hOff)
-          const hit=trace(_tmpA,fwdVec,stepDist+.16,.28,false)
+          const hit=trace(pos.clone().setY(pos.y+hOff),fwdVec,stepDist+.16,.28,false)
           if(hit&&(!wall||hit.distance<wall.distance))wall=hit
         }
         if(!wall){
@@ -467,8 +481,7 @@ export function createPrehensileSuit(scene,{
             fwdVec.set(vel.x/slideSpd,0,vel.z/slideSpd)
             let edge=null
             for(const hOff of [.35,.95,1.48]){
-              _tmpA.copy(pos).setY(pos.y+hOff)
-              const hit=trace(_tmpA,fwdVec,rem+.04,.28,false)
+              const hit=trace(pos.clone().setY(pos.y+hOff),fwdVec,rem+.04,.28,false)
               if(hit&&(!edge||hit.distance<edge.distance))edge=hit
             }
             const slideMove=edge?max(0,edge.distance-.02):rem
@@ -544,10 +557,8 @@ export function createPrehensileSuit(scene,{
         hero?.assembly?.close?.()
         hero?.nanotechSuitUp?.close?.()
         if(hero?.root)hero.root.visible=true
-        _tmpA.copy(pos).setY(pos.y+1.1)
-        fx?.wave?.(_tmpA,6.5)
-        _tmpA.y=pos.y+1.2
-        fx?.flash?.(_tmpA,suits[finishedSuit]?.color??0x68e8ff,2.4,.14)
+        fx?.wave?.(pos.clone().setY(pos.y+1.1),6.5)
+        fx?.flash?.(pos.clone().setY(pos.y+1.2),suits[finishedSuit]?.color??0x68e8ff,2.4,.14)
         sound?.impact?.(false)
         onComplete?.(finishedAir,finishedSuit)
         notify?.(`${suits[finishedSuit]?.title||'Armor'}   /   Suit locked & online!`,1.5)

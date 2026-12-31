@@ -796,8 +796,8 @@ const drives=[
   [5,-2.14,.36,.086,26],[4,.74,.49,.30,-8],[8,1.07,.28,.126,15],
   [2,-.63,.32,.32,-7],[6,.16,.09,.38,9],[3,2.32,.08,.102,28],
   [4,-1.16,.41,.13,-13],[6,-.54,.48,.17,16],[8,1.91,.15,.092,-19],[3,-1.69,.23,.23,-12], [7,1.73,.11,.14,18], [5,-.32,.19,.32,-24], [6,.42,.18,.16,22], [7,.28,.24,.13,24], [4,.42,.21,.18,20], [7,.86,.16,.12,25], [8,.12,.22,.19,29],
-  [3,-.48,.16,.09,-14], [5,.54,.24,.21,19], [7,.92,.18,.15,27], [6,.78,.20,.17,23],
-  [7,.96,.18,.15,28]
+  [6,1.15,.14,.14,21], [3,-.48,.16,.09,-14], [5,.54,.24,.21,19], [7,.92,.18,.15,27], [6,.78,.20,.17,23],
+  [2,1.65,.09,.12,30], [7,.96,.18,.15,28]
 ]
 function ribbonsGeometry(){
   const p=[],indices=[]
@@ -919,8 +919,8 @@ const movement=[
   [ .31, .33, .19, .48, .11, .02, 4.7,-.09, .136],
   [ .64,-.22, .02, .22, .26, .21, 3.1,-.28, .065],
   [.17,.21,.65,.16,.13,.087,3.54,.21,.124], [.43,.56,.18,.41,.13,.18,4.35,-.18,.19], [.24,.28,.12,.25,.16,.08,4.8,.16,.12], [.18,.16,.52,.12,.11,.05,4.9,.19,.09], [.12,.18,.24,.18,.12,.06,4.2,.16,.08], [.28,.31,.16,.22,.18,.09,5.1,.23,.12], [.34,.22,.48,.19,.15,.04,3.9,.21,.14],
-  [.14,.16,.28,.14,.1,.04,5.4,.21,.08], [.31,.35,.22,.34,.19,.11,4.1,.25,.16], [.26,.29,.34,.19,.14,.08,5.6,.24,.13], [.29,.33,.31,.23,.15,.09,5.0,.26,.14],
-  [.24,.28,.30,.18,.13,.08,5.4,.22,.12]
+  [.22,.24,.56,.15,.12,.07,4.4,.18,.1], [.14,.16,.28,.14,.1,.04,5.4,.21,.08], [.31,.35,.22,.34,.19,.11,4.1,.25,.16], [.26,.29,.34,.19,.14,.08,5.6,.24,.13], [.29,.33,.31,.23,.15,.09,5.0,.26,.14],
+  [-.18,-.21,-.12,-.08,.04,-.06,7.4,-.14,.05], [.24,.28,.30,.18,.13,.08,5.4,.22,.12]
 ]
 export function suitRig(rig){
   const {spine,head,limbs}=rig
@@ -934,7 +934,6 @@ export function suitRig(rig){
     if(!packages.has(index))packages.set(index,buildAccessories(index,rig))
     parts=packages.get(index)
     for(const {mesh,parent} of parts)parent.add(mesh)
-    rig.postPose=parts.postPose?st=>parts.postPose(st,k.t):null
     recovery=flight=k.rotor=k.brake=0
     jets.set(index)
   }
@@ -962,7 +961,7 @@ export function suitRig(rig){
     flight=posed?0:flight+(inAir*strength-flight)*(1-exp(-ease*11))
     const clean=1-clip(max(recovery,state.dive||0,abs(sin((state.flip||0)*.5)),abs(sin((state.roll||0)*.5))))
     const sail=flight*clean*inAir*(action==='sweep'||action==='nanoblade'?1-clip(phase*6)*clip((1-phase)*9):1)
-    k.t=t;k.dt=ease;k.glide=posed?(state.statue?.02:.13):flight;k.boost=boost;k.hit=recovery
+    k.t=t;k.glide=posed?(state.statue?.02:.13):flight;k.boost=boost;k.hit=recovery
     if(idx>=18){
       const braking=clip(max(state.arrest||0,abs(state.drift||0),state.airReturn||0))
       k.brake=posed?0:k.brake+(braking-k.brake)*(1-exp(-ease*16))

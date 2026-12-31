@@ -103,7 +103,7 @@ export async function makeView(canvas,video) {
   sun.shadow.bias=-.00014;sun.shadow.normalBias=.042
   const rim=new T.DirectionalLight(0xa6cfff,.62);rim.position.set(1,1,-2)
   const hemi=new T.HemisphereLight(0xc2dfff,0xf5d6ba,1.08)
-  scene.add(camera,sun,sun.target,rim,hemi)
+  scene.add(sun,sun.target,rim,hemi)
   const dusk={value:0},night={value:0}
   const weather=seasonalLight(scene,sun,rim,hemi,lightDir,dusk,night)
   const climate={...scene.userData.climate,hazeColor:{value:scene.fog.color}}
@@ -197,7 +197,7 @@ export async function makeView(canvas,video) {
         vec3 moonDir=mix(normalize(vec3(-sunD.x*.85,.34,-sunD.z*.85)),sunD,night);
         float mDot=clamp(dot(d,moonDir),0.,1.);
         float moonVis=smoothstep(.02,.14,yp)*starShow*(1.-storm*.92);
-        float crater=mDot>0.9985?vnoise3(d*95.):0.;
+        float crater=vnoise3(d*95.);
         vec3 moonSurf=mix(vec3(.80,.88,1.04),vec3(1.05,1.09,1.16),crater);
         col+=moonSurf*smoothstep(.9991,.99955,mDot)*moonVis*mix(1.4,2.8,night);
         col+=vec3(.24,.36,.62)*(pow(mDot,120.)*.42+pow(mDot,24.)*.09)*moonVis*mix(1.,1.6,night);
@@ -238,29 +238,25 @@ export async function makeView(canvas,video) {
         cp.x*=1.55;
         float ci=skyFbmLo(cp+vec3(0.,0.,clock*.002));
         float ciAlpha=smoothstep(.54,.84,ci)*(.34+.22*dusk-.08*night)*cloudMask*(1.-storm*.4);
-        if(ciAlpha>.001){
-          vec3 ciCol=mix(mix(vec3(.96,.98,1.02),vec3(1.12,.68,.54),dusk),vec3(.16,.24,.40),night);
-          ciCol+=mix(vec3(.55,.41,.28),vec3(.18,.26,.42),night)*pow(sunDot,10.)*(1.-storm);
-          col=mix(col,ciCol,ciAlpha);
-        }
+        vec3 ciCol=mix(mix(vec3(.96,.98,1.02),vec3(1.12,.68,.54),dusk),vec3(.16,.24,.40),night);
+        ciCol+=mix(vec3(.55,.41,.28),vec3(.18,.26,.42),night)*pow(sunDot,10.)*(1.-storm);
+        col=mix(col,ciCol,ciAlpha);
 
         // Mid-altitude puffy cumulus banks with sunlit/moonlit silver lining & self-shadowed bellies
         vec3 qp=vec3(d.xz/(yp+.16)*.72+wind,3.2);
         float cBase=skyFbm(qp);
+        float cLightSample=skyFbmMid(qp+vec3(sunD.xz*.16,.05));
         float coverage=mix(.54,.36,storm);
         float cDens=smoothstep(coverage,coverage+.24,cBase);
-        if(cDens>.001){
-          float cLightSample=skyFbmMid(qp+vec3(sunD.xz*.16,.05));
-          float selfShade=clamp(.58+(cBase-cLightSample)*3.1,.08,1.0);
-          float silver=pow(sunDot,12.)*(1.-cDens*.65)*1.15*(1.-storm*.75);
-          vec3 litC=mix(mix(vec3(1.06,1.03,.98),vec3(1.24,.64,.42),dusk),vec3(.22,.31,.48),night);
-          vec3 shdC=mix(mix(vec3(.44,.54,.68),vec3(.24,.20,.32),dusk),vec3(.032,.050,.105),night);
-          litC=mix(litC,mix(vec3(.54,.60,.67),vec3(.12,.17,.25),night),storm*.88)*(1.-.38*rain);
-          shdC=mix(shdC,mix(vec3(.13,.17,.22),vec3(.025,.038,.072),night),storm*.92)*(1.-.42*rain);
-          vec3 cCol=mix(shdC,litC,selfShade)+mix(mix(vec3(1.,.91,.74),vec3(1.2,.62,.36),dusk),vec3(.34,.48,.76),night)*silver;
-          float cAlpha=cDens*cloudMask*mix(.78,.94,storm)*(1.-.2*midBand*mist)*mix(1.,.82,night);
-          col=mix(col,cCol,clamp(cAlpha,0.,.96));
-        }
+        float selfShade=clamp(.58+(cBase-cLightSample)*3.1,.08,1.0);
+        float silver=pow(sunDot,12.)*(1.-cDens*.65)*1.15*(1.-storm*.75);
+        vec3 litC=mix(mix(vec3(1.06,1.03,.98),vec3(1.24,.64,.42),dusk),vec3(.22,.31,.48),night);
+        vec3 shdC=mix(mix(vec3(.44,.54,.68),vec3(.24,.20,.32),dusk),vec3(.032,.050,.105),night);
+        litC=mix(litC,mix(vec3(.54,.60,.67),vec3(.12,.17,.25),night),storm*.88)*(1.-.38*rain);
+        shdC=mix(shdC,mix(vec3(.13,.17,.22),vec3(.025,.038,.072),night),storm*.92)*(1.-.42*rain);
+        vec3 cCol=mix(shdC,litC,selfShade)+mix(mix(vec3(1.,.91,.74),vec3(1.2,.62,.36),dusk),vec3(.34,.48,.76),night)*silver;
+        float cAlpha=cDens*cloudMask*mix(.78,.94,storm)*(1.-.2*midBand*mist)*mix(1.,.82,night);
+        col=mix(col,cCol,clamp(cAlpha,0.,.96));
       }
 
       // Overcast storm & rain atmospheric modulation
@@ -310,6 +306,16 @@ export async function makeView(canvas,video) {
     uniform float storm,rain,mist,clock;
     uniform vec3 hazeColor,sunDir;
     ${skyShaderShared}
+    vec3 canopy(vec3 c,vec3 d,float dusk){
+      float y=clamp(d.y,0.,1.);
+      float intensity=dot(c,vec3(.2126,.7152,.0722));
+      vec3 greys=mix(vec3(.71,.81,.92),vec3(.88,.77,.81),dusk);
+      vec3 overcast=greys*(.12+.65*intensity);
+      overcast*=mix(1.,.51,rain)*(.75+.35*(1.-y));
+      c=mix(c,overcast,storm*.964);
+      c=mix(c,hazeColor,clamp(.24*mist+.24*storm+.26*rain,.0,.82));
+      return mix(hazeColor,c,smoothstep(-.02,.08+.18*mist+.07*rain,y));
+    }
     vec3 coast(vec3 d,float dusk,float night){
       vec3 base=mix(mix(vec3(.58,.66,.78),vec3(.42,.27,.33),dusk),vec3(.04,.07,.14),night);
       return mix(hazeColor,base,.22*(1.-storm));
@@ -340,33 +346,21 @@ export async function makeView(canvas,video) {
   skybox.material.userData.isSkybox=true
   skybox.frustumCulled=false
   skybox.matrixAutoUpdate=false
-  // Draw skybox last among opaque meshes so hardware Early-Z skips occluded sky pixels
-  skybox.renderOrder=9999;scene.add(skybox)
+  skybox.renderOrder=-100;scene.add(skybox)
   const mirror=new T.PerspectiveCamera(),reflected=new T.WebGLRenderTarget(512,288)
   const reflection=new T.Matrix4(),refStrength={value:0}
   // Subdivided circular ocean well inside camera.far (9200) to prevent corner clipping & depth tearing
   const waterGeo=new T.CircleGeometry(7800,96)
   const water=new T.Mesh(waterGeo, new T.ShaderMaterial({
     name:'Harbor water surface',
-    uniforms:{...climate,floodFront:{value:0},t:{value:0},pilot:{value:new V()},wake:{value:new V()},ref:{value:reflected.texture},transform:{value:reflection},amount:refStrength},vertexShader:`
+    uniforms:{...climate,floodFront:{value:0},t:{value:0},pilot:{value:new V()},wake:{value:new V()},sky:{value:sky},ref:{value:reflected.texture},transform:{value:reflection},amount:refStrength},vertexShader:`
     varying vec3 w;
     void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
     fragmentShader:`
-    varying vec3 w;uniform vec3 pilot,wake;uniform float t,amount,dusk,night,floodFront;uniform sampler2D ref;uniform mat4 transform;
+    varying vec3 w;uniform vec3 pilot,wake;uniform float t,amount,dusk,night,floodFront;uniform sampler2D sky,ref;uniform mat4 transform;
     ${horizon}
     float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
     float noise(vec2 p){vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);}
-    vec3 noiseGrad(vec2 p){
-      vec2 a=floor(p),f=fract(p);
-      vec2 u=f*f*(3.-2.*f);
-      vec2 du=6.*f*(1.-f);
-      float h00=hash(a);
-      float h10=hash(a+vec2(1.,0.));
-      float h01=hash(a+vec2(0.,1.));
-      float h11=hash(a+vec2(1.,1.));
-      float k1=h10-h00,k2=h01-h00,k3=h00-h10-h01+h11;
-      return vec3(h00+k1*u.x+k2*u.y+k3*u.x*u.y,du.x*(k1+k3*u.y),du.y*(k2+k3*u.x));
-    }
     void main(){
       if(abs(w.x)<832. && ((w.z>92. && w.z<820.)||(w.z< -92. && w.z> -1236.))){
         float travel=length(w.xz-vec2(858.,-1116.));
@@ -374,14 +368,17 @@ export async function makeView(canvas,video) {
       }
       vec3 v=cameraPosition-w;float dist=length(v);v/=dist;
       vec2 p=w.xz;
-      // 3-octave analytic directional swell + capillary wave field (3x fewer hashes than finite differences)
-      vec3 g1=noiseGrad(p*vec2(.16,.38)+vec2(t*.22,-t*.14));
-      vec3 g2=noiseGrad(p*vec2(.52,1.18)+vec2(-t*.31,t*.26));
-      vec3 g3=noiseGrad(p*vec2(1.85,3.25)+vec2(t*.42,t*.35));
-      float w1=g1.x,w2=g2.x,w3=g3.x;
+      // 3-octave directional swell + capillary wave field for crisp realistic ocean normals
+      float w1=noise(p*vec2(.16,.38)+vec2(t*.22,-t*.14));
+      float w2=noise(p*vec2(.52,1.18)+vec2(-t*.31,t*.26));
+      float w3=noise(p*vec2(1.85,3.25)+vec2(t*.42,t*.35));
       float n=w1*.52+w2*.32+w3*.16;
-      float nx=g1.y*(.18*.52)+g2.y*(.16*.40)+g3.y*(.14*.22);
-      float nz=g1.z*(.18*.52)+g2.z*(.16*.40)+g3.z*(.14*.22);
+      float nx=(noise(p*vec2(.16,.38)+vec2(t*.22+.18,-t*.14))-w1)*.52
+              +(noise(p*vec2(.52,1.18)+vec2(-t*.31+.16,t*.26))-w2)*.40
+              +(noise(p*vec2(1.85,3.25)+vec2(t*.42+.14,t*.35))-w3)*.22;
+      float nz=(noise(p*vec2(.16,.38)+vec2(t*.22,-t*.14+.18))-w1)*.52
+              +(noise(p*vec2(.52,1.18)+vec2(-t*.31,t*.26+.16))-w2)*.40
+              +(noise(p*vec2(1.85,3.25)+vec2(t*.42,t*.35+.14))-w3)*.22;
       float detailFade=1.-smoothstep(180.,2200.,dist);
       vec3 norm=normalize(vec3(nx*(.42+.36*detailFade),1.,nz*(.46+.38*detailFade)));
       // Low passes leave two diverging crests and a short expanding wash.
@@ -449,11 +446,10 @@ export async function makeView(canvas,video) {
   water.material.userData.isWater=true
   water.rotation.x=-Math.PI/2;water.position.y=-5.02;water.updateMatrix();water.matrixAutoUpdate=false;scene.add(water)
   const last=new V(1e5,0,0)
-  let ratio=1,resolutionSetting=90,reflections=1,reflectionHz=12,shadowInterval=.14,dirty=true,lastShadow=-Infinity,lastAniso=-1,lastRequestedAniso=4,wasInGarage=false
-  function applyAnisotropy(requested,force=false){
-    lastRequestedAniso=requested
+  let ratio=1,resolutionSetting=90,reflections=1,reflectionHz=12,shadowInterval=.14,dirty=true,lastShadow=-Infinity,lastAniso=-1
+  function applyAnisotropy(requested){
     const maxA=isSoftwareGl?1:Math.min(renderer.capabilities.getMaxAnisotropy?.()||8,Math.max(1,Number(requested)||8))
-    if(!force&&maxA===lastAniso)return
+    if(maxA===lastAniso)return
     lastAniso=maxA
     scene.traverse(obj=>{
       const mats=Array.isArray(obj.material)?obj.material:obj.material?[obj.material]:[]
@@ -465,7 +461,6 @@ export async function makeView(canvas,video) {
       }
     })
   }
-  function refreshAnisotropy(){applyAnisotropy(lastRequestedAniso,true)}
   function setLightPhase(phase){
     const p=phase==='night'?'night':(phase==='sunset'||phase===true)?'sunset':'day'
     dusk.value=p==='sunset'?1:0
@@ -476,28 +471,6 @@ export async function makeView(canvas,video) {
   function sunset(value){
     if(value==='night'||value==='sunset'||value==='day')setLightPhase(value)
     else setLightPhase(value?'sunset':'day')
-  }
-  function setSunAngle(deg){
-    if(deg==null||!Number.isFinite(Number(deg))){
-      scene.userData.sunAngleOverride=null
-      weather.apply()
-      dirty=true
-      return
-    }
-    const rad=T.MathUtils.degToRad(T.MathUtils.clamp(Number(deg),2,88))
-    const horiz=Math.cos(rad)
-    const dirVec=new V(-0.56*horiz,Math.sin(rad),0.74*horiz).normalize()
-    scene.userData.sunAngleOverride=dirVec
-    lightDir.copy(dirVec)
-    sun.position.copy(sun.target.position).addScaledVector(lightDir,335)
-    dirty=true
-  }
-  function setWetPuddles(on){
-    const next=on?1:0
-    if(scene.userData.wetPuddlesOverride!==next){
-      scene.userData.wetPuddlesOverride=next
-      dirty=true
-    }
   }
   function resize(){
     camera.aspect=innerWidth/innerHeight
@@ -529,11 +502,9 @@ export async function makeView(canvas,video) {
     reflections=Math.max(0,Math.min(2,Number(v.reflections??1)|0))
     reflectionHz=isSoftwareGl?2:reflections===2?8:5
     stamp=-Infinity
-    if(reflections>0){
-      const rw=isSoftwareGl?192*(reflections||1):reflections===2?(platform.isDesktop?640:512):320
-      const rh=isSoftwareGl?108*(reflections||1):reflections===2?(platform.isDesktop?360:288):180
-      if(reflected.width!==rw||reflected.height!==rh)reflected.setSize(rw,rh)
-    }
+    const rw=isSoftwareGl?192*(reflections||1):reflections===2?(platform.isDesktop?640:512):320
+    const rh=isSoftwareGl?108*(reflections||1):reflections===2?(platform.isDesktop?360:288):180
+    reflected.setSize(rw,rh)
     applyAnisotropy(v.anisotropy??4)
     fx.configure(v,{isDesktop:platform.isDesktop})
     const nextRes=Number(v.resolution)||90
@@ -550,10 +521,7 @@ export async function makeView(canvas,video) {
   resize();addEventListener('resize',resize)
   function render(time,where,speed=0,turn=0,velocity){
     const updateShelter=dirty
-    if(!inArctic&&weather.update(time))dirty=true
-    if(scene.userData.wetPuddlesOverride&&scene.userData.climate?.wetness){
-      scene.userData.climate.wetness.value=Math.max(scene.userData.climate.wetness.value,0.92)
-    }
+    if(weather.update(time))dirty=true
     weather.hide()
     const uniforms=water.material.uniforms
     const nextWaterY=scene.userData.flood?.level??-5.02
@@ -565,20 +533,16 @@ export async function makeView(canvas,video) {
     uniforms.wake.value.set(vx/horiz,vz/horiz,T.MathUtils.smoothstep(horiz,5,49))
     water.material.uniforms.t.value=time
     if(skybox.position.distanceToSquared(camera.position)>.0001){skybox.position.copy(camera.position);skybox.updateMatrix()}
-    const inGarage=!inArctic&&where.y<-16&&where.y>-56&&((Math.abs(where.x-52)<28&&Math.abs(where.z)<22)||(Math.abs(where.x-52)<12&&where.z>=0&&where.z<92))
+    const inGarage=where.y<-18&&((Math.abs(where.x-52)<28&&Math.abs(where.z)<22)||(Math.abs(where.x-52)<12&&where.z>=0&&where.z<96))
     scene.userData.inGarage=inGarage
     if(inGarage){
       water.visible=false
       skybox.visible=false
-      scene.fog.density=.00018
-      wasInGarage=true
+      if(!inArctic)scene.fog.density=.00018
     }else{
       water.visible=!inArctic
       skybox.visible=true
-      if(wasInGarage){
-        wasInGarage=false
-        if(!inArctic)weather.apply()
-      }
+      if(!inArctic)scene.fog.density=.00058
     }
     // The deck starts in reflection range. Schedule shadows before the
     // first city draw, including the mirror pass, so a PCF sampler never
@@ -592,7 +556,7 @@ export async function makeView(canvas,video) {
       renderer.shadowMap.needsUpdate=true;dirty=false
     }
     const altFade=1-T.MathUtils.smoothstep(where.y,115,152)
-    refStrength.value=inArctic||inGarage||!reflections||scene.userData.inTunnel?0:(1-T.MathUtils.smoothstep(Math.abs(where.z),110,225))*altFade
+    refStrength.value=inGarage||!reflections||scene.userData.inTunnel?0:(1-T.MathUtils.smoothstep(Math.abs(where.z),110,225))*altFade
     if(!inGarage&&scene.userData.optimizer){
       scene.userData.optimizer.update(camera,inArctic?'arctic':'city')
     }
@@ -615,11 +579,11 @@ export async function makeView(canvas,video) {
       renderer.shadowMap.needsUpdate=false
       water.visible=false;renderer.setRenderTarget(reflected);renderer.render(scene,mirror);renderer.setRenderTarget(null)
       renderer.shadowMap.needsUpdate=prevShadowUpdate
-      skybox.position.copy(camera.position);skybox.updateMatrix();water.visible=!inArctic
+      skybox.position.copy(camera.position);skybox.updateMatrix();water.visible=true
     }
-    if(!inArctic&&!inGarage&&scene.userData.rain)scene.userData.rain.render(renderer,camera,skybox,water,where,reflections)
-    if(!inArctic&&!inGarage)weather.rain(renderer,camera,updateShelter)
-    scene.userData.frameInfo=fx.render(scene,camera,speed,turn,inArctic?-1:dusk.value,time)
+    if(!inGarage&&scene.userData.rain)scene.userData.rain.render(renderer,camera,skybox,water,where,reflections)
+    if(!inGarage)weather.rain(renderer,camera,updateShelter)
+    scene.userData.frameInfo=fx.render(scene,camera,speed,turn,dusk.value,time)
     weather.hide()
   }
   function afterDraw(cb){
@@ -707,18 +671,18 @@ export async function makeView(canvas,video) {
         await next()
         if(!active())break
         probe.position.set(x,y,z);probe.lookAt(x,y+fall,z-80)
-        const dest=renderer.getRenderTarget(),prior=reflected.viewport.clone(),skyPos=skybox.position.clone(),wasWater=water.visible
+        const dest=renderer.getRenderTarget(),prior=reflected.viewport.clone(),skyPos=skybox.position.clone()
         try{
           if(z===deck.spawnZ+3&&sun.castShadow){
             sun.target.position.copy(probe.position)
             sun.position.copy(probe.position).addScaledVector(lightDir,335)
             renderer.shadowMap.needsUpdate=true
           }
-          skybox.position.copy(probe.position);skybox.updateMatrix();water.visible=false
+          skybox.position.copy(probe.position);water.visible=false
           reflected.viewport.set(0,0,96,54);renderer.setRenderTarget(reflected)
           renderer.render(scene,probe)
         }finally{
-          reflected.viewport.copy(prior);water.visible=wasWater;skybox.position.copy(skyPos);skybox.updateMatrix()
+          reflected.viewport.copy(prior);water.visible=true;skybox.position.copy(skyPos)
           renderer.setRenderTarget(dest)
         }
       }
@@ -749,25 +713,22 @@ export async function makeView(canvas,video) {
     }
   }
   let inArctic=false
-  const arcticBg=new T.Color(0x0b1a2d)
   function setArcticMode(on){
     inArctic=!!on
-    scene.userData.inArctic=inArctic
     water.visible=!inArctic
-    skybox.visible=true
     if(inArctic){
       scene.fog.color.setHex(0xb8d4ea)
       scene.fog.density=.00105
       sun.color.setHex(0xd8ecff);sun.intensity=2.45
       rim.color.setHex(0x64f2c8);rim.intensity=.85
       hemi.color.setHex(0xcbe8ff);hemi.groundColor.setHex(0x7ca2bf);hemi.intensity=1.28
-      scene.background=arcticBg
-      sun.position.copy(sun.target.position).addScaledVector(lightDir,335)
+      scene.background=new T.Color(0x0b1a2d)
     }else{
+      scene.fog.density=.00058
       scene.background=null
       weather.apply()
     }
     dirty=true
   }
-  return {scene,camera,renderer,render,configure,sunset,setLightPhase,setArcticMode,setSunAngle,setWetPuddles,refreshAnisotropy,warm,afterDraw,primePark,weather,platform,get isDesktop(){return platform.isDesktop},get isSoftwareGl(){return isSoftwareGl},get dusk(){return dusk.value===1},get night(){return night.value===1},get arctic(){return inArctic},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(Math.abs(s-ratio)>=0.04){ratio=s;resize()}}}
+  return {scene,camera,renderer,render,configure,sunset,setLightPhase,setArcticMode,warm,afterDraw,primePark,weather,platform,get isDesktop(){return platform.isDesktop},get isSoftwareGl(){return isSoftwareGl},get dusk(){return dusk.value===1},get night(){return night.value===1},get arctic(){return inArctic},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(Math.abs(s-ratio)>=0.04){ratio=s;resize()}}}
 }

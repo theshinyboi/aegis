@@ -85,10 +85,7 @@ function firstExistingFile(paths) {
 function resolveStaticCandidate(reqUrl) {
   const { appRoot, distDir, webDir, publicDir, unpackedRoot } = getAppRoots()
   const rawPath = decodeURIComponent((reqUrl || '/').split('?')[0])
-  if (rawPath.includes('\0') || rawPath.split(/[/\\]/).includes('..')) {
-    return { candidate: '', allowed: false }
-  }
-  const rel = path.normalize(rawPath).replace(/^([/\\])+/, '')
+  const rel = path.normalize(rawPath).replace(/^([/\\])+/, '').replace(/^(\.\.[/\\])+/, '')
   if (!rel || rel === '.' || rel === path.sep) {
     const entry = firstExistingFile([
       path.join(webDir, 'index.html'),
@@ -97,23 +94,8 @@ function resolveStaticCandidate(reqUrl) {
     ])
     return { candidate: entry, allowed: true }
   }
-  const isModelRel = /^models[/\\]/i.test(rel)
-  if (isModelRel) {
-    const modelBases = [appRoot]
-    if (unpackedRoot) modelBases.push(unpackedRoot)
-    for (const base of modelBases) {
-      const modelsRoot = path.join(base, 'models')
-      const full = path.resolve(base, rel)
-      if (!isInsideRoot(full, modelsRoot)) return { candidate: '', allowed: false }
-      if (fs.existsSync(full)) {
-        try {
-          if (fs.statSync(full).isFile()) return { candidate: full, allowed: true }
-        } catch {}
-      }
-    }
-    return { candidate: '', allowed: true }
-  }
-  const searchDirs = [webDir, distDir, publicDir]
+  const searchDirs = [webDir, distDir, publicDir, appRoot]
+  if (unpackedRoot) searchDirs.push(unpackedRoot)
   for (const base of searchDirs) {
     const full = path.resolve(base, rel)
     if (!isInsideRoot(full, base)) return { candidate: '', allowed: false }
@@ -129,17 +111,6 @@ function resolveStaticCandidate(reqUrl) {
 function createStaticServer() {
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
-      if (req.method !== 'GET' && req.method !== 'HEAD') {
-        res.writeHead(405)
-        res.end('Method not allowed')
-        return
-      }
-      const cleanPath = (req.url || '/').split('?')[0]
-      if (cleanPath === '/favicon.ico') {
-        res.writeHead(204)
-        res.end()
-        return
-      }
       let resolved
       try {
         resolved = resolveStaticCandidate(req.url)
@@ -165,16 +136,7 @@ function createStaticServer() {
         'Cross-Origin-Opener-Policy': 'same-origin',
         'Cross-Origin-Embedder-Policy': 'credentialless'
       })
-      if (req.method === 'HEAD') {
-        res.end()
-        return
-      }
-      const stream = fs.createReadStream(candidate)
-      stream.on('error', () => {
-        if (!res.headersSent) res.writeHead(500)
-        res.end('Read error')
-      })
-      stream.pipe(res)
+      fs.createReadStream(candidate).pipe(res)
     })
     server.on('error', reject)
     server.listen(0, '127.0.0.1', () => {
@@ -227,7 +189,6 @@ ipcMain.handle('aegis:get-system-info', () => ({
 ipcMain.on('aegis:quit', () => app.quit())
 
 let staticServer = null
-let mainWin = null
 
 async function launch() {
   const { server, url } = await createStaticServer()
@@ -249,10 +210,6 @@ async function launch() {
       backgroundThrottling: false
     }
   })
-  mainWin = win
-  win.on('closed', () => {
-    if (mainWin === win) mainWin = null
-  })
 
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && input.key === 'F11') {
@@ -265,11 +222,6 @@ async function launch() {
 }
 
 if (gotLock) {
-  app.on('second-instance', () => {
-    if (!mainWin || mainWin.isDestroyed()) return
-    if (mainWin.isMinimized()) mainWin.restore()
-    mainWin.focus()
-  })
   app.whenReady().then(launch)
 }
 app.on('before-quit', () => {

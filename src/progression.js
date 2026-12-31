@@ -130,7 +130,7 @@ export function addXpPure(state,amount,reason='',suitKey=''){
   return {leveledUp,level:state.level,gain}
 }
 
-export function createProgression({storage=globalThis.localStorage,notify,sound,onChange,suits=null}={}){
+export function createProgression({storage=globalThis.localStorage,notify,sound,onChange}={}){
   let state=defaultProgressionState()
   try{
     const raw=storage?.getItem?.(PROG_STORAGE_KEY)
@@ -197,25 +197,16 @@ export function createProgression({storage=globalThis.localStorage,notify,sound,
     return res
   }
 
-  function resolveSuitKey(suitKey){
-    if(typeof suitKey==='number'&&Number.isInteger(suitKey)){
-      return suits?.[suitKey]?.title||`Suit ${suitKey}`
-    }
-    if(typeof suitKey==='string'&&suitKey.trim())return suitKey
-    return currentSuitKey
-  }
-
   function recordSuitUsage(suitKey,metrics={}){
-    const key=resolveSuitKey(suitKey)
-    const m=typeof metrics==='number'?{xpBonus:metrics}:(metrics||{})
-    currentSuitKey=key
-    const res=recordSuitUsagePure(state,key,m)
+    if(!suitKey)return null
+    currentSuitKey=suitKey
+    const res=recordSuitUsagePure(state,suitKey,metrics)
     if(res.tierUp){
       save()
       sound?.prime?.(1)
-      notify?.(`SUIT MASTERY TIER ${res.tier}   /   ${key}: ${res.info.label}`,2.8)
+      notify?.(`SUIT MASTERY TIER ${res.tier}   /   ${suitKey}: ${res.info.label}`,2.8)
       onChange?.(state,computeSuitMasteryBonuses(state,currentSuitKey),activeReactorColor())
-    }else if((m.kills||0)>0||(m.xpBonus||0)>0){
+    }else if((metrics.kills||0)>0||(metrics.xpBonus||0)>0){
       save()
     }
     if(isOpen)renderPanel()
@@ -223,11 +214,11 @@ export function createProgression({storage=globalThis.localStorage,notify,sound,
   }
 
   function setCurrentSuit(suitKey){
-    currentSuitKey=resolveSuitKey(suitKey)
+    if(suitKey)currentSuitKey=suitKey
   }
 
   function getSuitMastery(suitKey=currentSuitKey){
-    return getSuitMasteryInfo(state,resolveSuitKey(suitKey))
+    return getSuitMasteryInfo(state,suitKey)
   }
 
   function exportState(){
@@ -346,13 +337,8 @@ export function createProgression({storage=globalThis.localStorage,notify,sound,
 
   function toggle(){if(isOpen)close();else open()}
 
-  function getMasteryBonuses(suitKey=currentSuitKey){
-    const b=computeSuitMasteryBonuses(state,resolveSuitKey(suitKey))
-    return {...b,speedMult:b.flightMult}
-  }
-
   return {
-    award,recordSuitUsage,setCurrentSuit,getSuitMastery,getMasteryBonuses,exportState,importState,
+    award,recordSuitUsage,setCurrentSuit,getSuitMastery,exportState,importState,
     open,close,toggle,unlockPerk,applyReactorColor,activeReactorColor,
     get isOpen(){return isOpen},
     get state(){return state},
