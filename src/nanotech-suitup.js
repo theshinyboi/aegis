@@ -64,7 +64,7 @@ export function computeNanotechWaveState(t) {
 
   const ringAlpha = smooth(0.02, 0.12, u) * (1 - smooth(0.76, 0.94, u))
   const swarmFade = smooth(0.00, 0.09, u) * (1 - smooth(0.78, 0.98, u))
-  const glowIntensity = 0.6 + 1.8 * chestPulse + 2.0 * helmetSnap + 2.6 * lockFlash
+  const glowIntensity = 0.55 + 0.9 * chestPulse + 0.95 * helmetSnap + 1.15 * lockFlash
 
   return {
     active: true,
@@ -102,8 +102,8 @@ if (nanoSweep.x > 0.5) {
   float _seam = 1.0 - smoothstep(0.0, 0.085, _edge);
   float _fine = 1.0 - smoothstep(0.0, 0.022, _edge);
   float _hexGrid = smoothstep(0.42, 0.62, _hex) * (1.0 - smoothstep(0.0, 0.24, _edge));
-  vec3 _nanoCol = mix(nanoTint, vec3(0.95, 0.99, 1.0), _fine * 0.72);
-  outgoingLight += _nanoCol * (_seam * 2.6 + _hexGrid * 1.15 + nanoSweep.w * 0.45);
+  vec3 _nanoCol = mix(nanoTint, vec3(0.95, 0.99, 1.0), _fine * 0.58);
+  outgoingLight += _nanoCol * (_seam * 1.35 + _hexGrid * 0.55 + nanoSweep.w * 0.22);
 }
 #include <opaque_fragment>`
 
@@ -139,7 +139,7 @@ export function hookMaterialNanotechSweep(mat, sweepUniform, tintUniform, skipMa
   return true
 }
 
-const TILE_COUNT = 220
+const TILE_COUNT = 72
 const _mat = new T.Matrix4()
 const _pos = new T.Vector3()
 const _quat = new T.Quaternion()
@@ -232,14 +232,14 @@ export function createNanotechSuitUp(rig, armor) {
   group.add(upperRing, upperHexRing, lowerRing, lowerHexRing)
 
   // Instanced beveled hexagonal nanobot platelets (zero-GC liquid metal swarm)
-  const hexGeo = new T.CylinderGeometry(0.032, 0.038, 0.012, 6)
+  const hexGeo = new T.CylinderGeometry(0.024, 0.028, 0.010, 6)
   hexGeo.rotateX(Math.PI / 2)
   const hexMat = new T.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.22,
-    metalness: 0.88,
+    roughness: 0.24,
+    metalness: 0.86,
     emissive: 0x0b2a36,
-    emissiveIntensity: 0.65
+    emissiveIntensity: 0.35
   })
   const swarm = new T.InstancedMesh(hexGeo, hexMat, TILE_COUNT)
   swarm.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -304,10 +304,10 @@ export function createNanotechSuitUp(rig, armor) {
     armor?.energy?.(st.glowIntensity)
 
     // Chest reactor housing bloom & hex aperture expansion
-    chestCoreMat.opacity = clamp01(st.chestPulse * 0.92 + st.helmetSnap * 0.25)
-    chestCore.scale.setScalar(0.65 + st.chestPulse * 1.45)
-    chestRingMat.opacity = clamp01(st.chestPulse * 0.85 + st.ringAlpha * 0.35)
-    chestRing.scale.setScalar(0.75 + st.u * 2.8)
+    chestCoreMat.opacity = clamp01(st.chestPulse * 0.52 + st.helmetSnap * 0.14)
+    chestCore.scale.setScalar(0.55 + st.chestPulse * 0.85)
+    chestRingMat.opacity = clamp01(st.chestPulse * 0.46 + st.ringAlpha * 0.20)
+    chestRing.scale.setScalar(0.75 + st.u * 2.0)
     chestRing.rotation.z = worldTime * 2.6 + st.u * 5.2
 
     // Dual racing wavefront rings track the exact silhouette profile of the suit
@@ -316,8 +316,8 @@ export function createNanotechSuitUp(rig, armor) {
     const lLeg = smooth(0.32, 0.68, st.u)
     const lRadius = 0.34 - lLeg * 0.06 + Math.sin(st.u * Math.PI) * 0.05
 
-    ringMat.opacity = st.ringAlpha * 0.88
-    accentRingMat.opacity = st.ringAlpha * 0.65
+    ringMat.opacity = st.ringAlpha * 0.48
+    accentRingMat.opacity = st.ringAlpha * 0.34
     upperRing.position.y = st.upperY
     upperRing.scale.setScalar(uRadius / 0.32)
     upperHexRing.position.y = st.upperY + 0.015
@@ -358,7 +358,7 @@ export function createNanotechSuitUp(rig, armor) {
       _pos.set(px, py, pz)
       _euler.set(sd.spinX * (1 - snap), sd.spinY * (1 - snap) + theta, sd.spinZ * (1 - snap))
       _quat.setFromEuler(_euler)
-      const sVal = sd.size * arc * 1.45 * st.swarmFade
+      const sVal = sd.size * arc * 0.95 * st.swarmFade
       _scale.set(sVal, sVal, sVal)
       _mat.compose(_pos, _quat, _scale)
       swarm.setMatrixAt(i, _mat)

@@ -10,7 +10,7 @@ import {
   resolveLockedMeleeCameraFocus,
   resolveMeleeDashTarget
 } from './avengers-combat.js'
-import {computeKillHeal,computeKnockbackImpulse,isNanotechArmor} from './combat-physics.js'
+import {computeKillHeal,computeKnockbackImpulse,computeOverallHpRegenRate,isNanotechArmor} from './combat-physics.js'
 const V=T.Vector3,down=new V(0,-1,0),up=new V(0,1,0)
 const clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp,by=id=>document.getElementById(id)
 const duration={idle:1,pulse:.244,punch:MELEE_MOVE_SPECS.punch.dur,cross:MELEE_MOVE_SPECS.cross.dur,kick:.50,spinKick:MELEE_MOVE_SPECS.spinKick.dur,uppercut:MELEE_MOVE_SPECS.uppercut.dur,repulsorPalm:MELEE_MOVE_SPECS.repulsorPalm.dur,jetRam:MELEE_MOVE_SPECS.jetRam.dur,helmSmash:MELEE_MOVE_SPECS.helmSmash.dur,parry:.405,somersault:1.04,dodge:.46,backroll:.91,block:.35,hurt:.34,ko:1.04,
@@ -18,7 +18,7 @@ const duration={idle:1,pulse:.244,punch:MELEE_MOVE_SPECS.punch.dur,cross:MELEE_M
 const combo=['punch','cross','kick','spinKick','uppercut','repulsorPalm','jetRam','helmSmash']
 const names={somersault:'Jet rebound',sweep:'Solar sweep',nanoblade:'Nanoblades',chest:'Core burst',salvo:'Salvo',flame:'Fire jets',dodge:'Evade',backroll:'Back roll',parry:'Riposte',lift:'Lift',carry:'Carry',throw:'Throw',airdrop:'Air drop',block:'Guard',hurt:'Hit',uppercut:'Thruster uppercut',cross:'Power cross',punch:'Repulsor jab',kick:'Jet kick',spinKick:'Jet spin kick',repulsorPalm:'Repulsor palm',jetRam:'Jet ram strike',helmSmash:'Hammer slam',ko:'Offline'}
 const moveSkills=['chest','salvo','flame','sweep']
-export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city,hero,pos,vel,heading,lateral,eye,pressed,breakAt,debris,kick,knocked,onArmorBreak,rebound,interceptHit,externalFight,externalRay,externalTarget,getLockedTarget,damageBoss,consumeAmbush,onJetDashTakeoff}){
+export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city,hero,pos,vel,heading,lateral,eye,pressed,breakAt,debris,kick,knocked,onArmorBreak,onDamageTaken,rebound,interceptHit,externalFight,externalRay,externalTarget,getLockedTarget,damageBoss,consumeAmbush,onJetDashTakeoff}){
  const evadeDir=new V(),tmpV=new V(),palmA=new V(),palmB=new V(),dashTargetVec=new V()
  let hp=100,elapsed=0,phase=0,action='idle',stance=0,dodgeSide=1,chain=0,chainLife=0,invuln=0,parry=0
  let age=0,attackDelivered=false,clears=0,target=null,focused=false,queued=false,bruised=0,comboBonus=0
@@ -114,6 +114,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
      sound.combat('hurt')
    }
    const loss=Math.max(1,Math.round(amount));hp=Math.max(0,hp-loss);bruised=4.8;invuln=.25
+   onDamageTaken?.(loss,dir)
    fx.flash(eye(),0xff5421,1.31,.16);kick(.12,.22)
    if(dir){
      const kb=computeKnockbackImpulse({amount:loss,isPlayer:true,heavy:loss>=15,resistance:kit?.guard&&kit.guard<0.1?1.22:1})
@@ -381,7 +382,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
     for(const k in cd)cd[k]=Math.max(0,cd[k]-dt)
     if(!hp)return
     invuln-=dt;parry-=dt;chainLife-=dt;grace-=dt;bruised-=dt
-    if(bruised<=0&&isNanotechArmor(kit))hp=Math.min(100,hp+dt*5.2)
+    if(bruised<=0)hp=Math.min(100,hp+dt*computeOverallHpRegenRate(kit,{outOfCombat:true}))
     if(chainLife<=0)chain=0
     if(kneeDrive&&connected&&phase>.614&&air&&rebound()){
       queued=false;chain=chainLife=0;change('somersault')

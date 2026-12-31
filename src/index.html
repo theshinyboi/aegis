@@ -138,22 +138,13 @@
    <button type="button" data-launch="grandPrix"><kbd>8</kbd> Grand Prix</button>
   </div>
  </div>
- <div id="hallWardrobeWrap" class="hall-wardrobe">
-  <button type="button" id="hallOutfitToggle" aria-expanded="false" aria-controls="hallOutfits" title="Show or hide Tony Stark wardrobe [C cycles outfit]">
-   <span class="hw-tag">Wardrobe</span>
+ <div id="hallWardrobeWrap" class="hall-wardrobe" hidden aria-hidden="true">
+  <button type="button" id="hallOutfitToggle" aria-expanded="false" aria-controls="hallOutfits" title="Tony Stark Stealth Track Suit">
+   <span class="hw-tag">Outfit</span>
    <strong id="hallOutfitCurrent">Stealth Suit</strong>
-   <kbd>C</kbd>
-   <i class="hw-caret" aria-hidden="true">▴</i>
   </button>
   <div id="hallOutfits" role="group" aria-label="Tony Stark outfits" hidden>
-   <button type="button" data-tony-outfit="stark_executive" aria-pressed="true" title="Infinity War · Stealth track suit GLB with glowing Mark 50 Arc Reactor &amp; 8 baked animations">Stealth Suit</button>
-   <button type="button" data-tony-outfit="avengers_sabbath" aria-pressed="false" title="Avengers (2012) · Vintage graphic rock tee, bare forearms &amp; Mk VII bracelets">Avengers Tee</button>
-   <button type="button" data-tony-outfit="avengers_blazer" aria-pressed="false" title="Avengers (2012) · Open charcoal blazer over dark tee, amber aviators &amp; Mk VII cuffs">Avengers Blazer</button>
-   <button type="button" data-tony-outfit="im3_malibu" aria-pressed="false" title="Iron Man 3 (2013) · Heather charcoal henley, rolled sleeves &amp; Mk 42 forearm implants">IM3 Workshop</button>
-   <button type="button" data-tony-outfit="im3_mechanic" aria-pressed="false" title="Iron Man 3 (2013) · Charcoal thermal crewneck with gas-mask print, glowing Arc Reactor, pushed-up sleeves &amp; twin cuffs">IM3 Mechanic</button>
-   <button type="button" data-tony-outfit="im3_tennessee" aria-pressed="false" title="Iron Man 3 (2013) · Insulated Rose Hill navy snow parka, fur collar &amp; winter gloves">IM3 Snow Parka</button>
-   <button type="button" data-tony-outfit="im3_mansion" aria-pressed="false" title="Iron Man 3 (2013) · DIY infiltration thermal, chest harness &amp; improvised repulsor glove">IM3 Tactical</button>
-   <button type="button" data-tony-outfit="all_new_outfit" aria-pressed="false" title="Custom GLB · High-detail Tony Stark suit with articulated walk animations">all new outfit</button>
+   <button type="button" data-tony-outfit="stark_executive" aria-pressed="true">Stealth Suit</button>
   </div>
  </div>
  <div id="hallPrompt"></div>
@@ -198,6 +189,14 @@
    <div class="energy-wrap">
     <div class="hud-bar-head"><span>ARC ENERGY</span></div>
     <div class="track"><div id="charge"></div></div>
+   </div>
+   <div id="limbHud" class="limb-hud" aria-label="Armor limb status">
+    <span class="limb-pill" data-limb="shoulders" data-state="ok">SHD</span>
+    <span class="limb-pill" data-limb="torso" data-state="ok">CORE</span>
+    <span class="limb-pill" data-limb="leftArm" data-state="ok">L-ARM</span>
+    <span class="limb-pill" data-limb="rightArm" data-state="ok">R-ARM</span>
+    <span class="limb-pill" data-limb="legs" data-state="ok">LEGS</span>
+    <span id="limbRepairHint" class="limb-repair" hidden>HOLD [R] FIELD REPAIR</span>
    </div>
   </div>
   <div class="equip">
@@ -353,12 +352,28 @@
  <div class="forge-shell">
   <div class="forge-top">
    <div>
-    <h2 id="forgeTitle">Modular Suit Forge</h2>
-    <p>3×3 Holographic Circuit Grid · 5 Saveable Loadouts</p>
+    <h2 id="forgeTitle">Suit Forge Motherboard</h2>
+    <p>10×7 Hardware PCB · Shared Arc Reactor Power Budget · Rotate [R]</p>
    </div>
    <button id="forgeClose" type="button" aria-label="Close Suit Forge"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
   </div>
   <div class="forge-body"></div>
+ </div>
+</dialog>
+<dialog id="starkArcade" hidden aria-labelledby="arcadeTitle">
+ <div class="arcade-shell">
+  <div class="arcade-top">
+   <div>
+    <h2 id="arcadeTitle">STARK PENTHOUSE ARCADE</h2>
+    <p>Holographic Lounge Console · Play Tetris &amp; Arc Breaker</p>
+   </div>
+   <div class="arcade-tabs" role="tablist" aria-label="Arcade minigames">
+    <button type="button" role="tab" data-arcade-game="tetris" aria-selected="true">TETRIS</button>
+    <button type="button" role="tab" data-arcade-game="breaker" aria-selected="false">ARC BREAKER</button>
+   </div>
+   <button id="arcadeClose" type="button" aria-label="Close Stark Arcade"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="arcade-body"></div>
  </div>
 </dialog>
 <div id="error" hidden></div>

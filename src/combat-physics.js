@@ -14,6 +14,18 @@ export function isNanotechArmor(kit) {
 }
 
 /**
+ * Out-of-combat overall suit HP regeneration rate (HP per second).
+ * Applies to ALL armors (mechanical and nanotech) once out of combat.
+ * Note: Individual armor piece integrity (`limbState.zones`) does NOT
+ * automatically regenerate out of combat — pieces require explicit repair,
+ * suit swap, Tower visit, or nanotech on-demand mass redistribution.
+ */
+export function computeOverallHpRegenRate(kit, { outOfCombat = true } = {}) {
+  if (!outOfCombat) return 0
+  return isNanotechArmor(kit) ? 2.0 : 3.0
+}
+
+/**
  * HP restored upon defeating a hostile in combat (works for all suits,
  * and is the primary field recovery method for non-nanotech armors).
  */
@@ -38,6 +50,185 @@ export function computeArmorTearState(hpRatio = 1) {
     forearmsIntact: hp > 0.4,
     chestGreavesIntact: hp > 0.2
   }
+}
+
+export const ARMOR_LIMB_ZONES = ['torso', 'shoulders', 'leftArm', 'rightArm', 'legs']
+export const LIMB_TORN_THRESHOLD = 0.28
+
+export function createLimbIntegrityState() {
+  return {
+    zones: { torso: 1, shoulders: 1, leftArm: 1, rightArm: 1, legs: 1 },
+    repairProgress: 0,
+    lastHitZone: 'torso'
+  }
+}
+
+export function isLimbTorn(limbState, zone) {
+  if (!limbState?.zones) return false
+  return (limbState.zones[zone] ?? 1) <= LIMB_TORN_THRESHOLD
+}
+
+/**
+ * Applies incoming combat damage across the 5 armor limb zones.
+ * Accepts an optional hitZone ('legs'|'leftArm'|'rightArm'|'shoulders'|'torso')
+ * or automatically selects a deterministic biased zone based on damage & hitSeed.
+ */
+export function applyLimbDamage(limbState, amount = 10, {
+  hitZone = null,
+  limbArmorMult = 1,
+  hitSeed = 0
+} = {}) {
+  const dmg = Math.max(0, Number(amount) || 0)
+  if (!limbState?.zones || dmg <= 0) return { zone: 'torso', newlyTorn: [] }
+  const resist = Math.max(0.5, Number(limbArmorMult) || 1)
+  const zones = limbState.zones
+  const before = {}
+  for (const z of ARMOR_LIMB_ZONES) before[z] = isLimbTorn(limbState, z)
+
+  let primary = hitZone && ARMOR_LIMB_ZONES.includes(hitZone) ? hitZone : null
+  if (!primary) {
+    const order = ['shoulders', 'rightArm', 'leftArm', 'legs', 'torso']
+    primary = order[Math.abs(Math.floor(hitSeed)) % order.length]
+  }
+  const primaryLoss = (dmg * 0.045) / resist
+  const splashLoss = (dmg * 0.003) / resist
+  zones[primary] = clamp(zones[primary] - primaryLoss, 0, 1)
+  for (const z of ARMOR_LIMB_ZONES) {
+    if (z !== primary) zones[z] = clamp(zones[z] - splashLoss, 0, 1)
+  }
+  limbState.lastHitZone = primary
+
+  const newlyTorn = []
+  for (const z of ARMOR_LIMB_ZONES) {
+    if (!before[z] && isLimbTorn(limbState, z)) newlyTorn.push(z)
+  }
+  return { zone: primary, newlyTorn }
+}
+
+/**
+ * Legs torn apart disable flight thrusters (grounded until repaired or redistributed).
+ */
+export function canFlyWithLimbs(limbState) {
+  return !isLimbTorn(limbState, 'legs')
+}
+
+export const SKILL_REQUIRED_LIMB = {
+  wrist_laser: 'rightArm',
+  sweep: 'rightArm',
+  displacer: 'rightArm',
+  rotary: 'rightArm',
+  blades: 'rightArm',
+  rv_blade: 'rightArm',
+  hammer: 'rightArm',
+  repulsor_right: 'rightArm',
+
+  fire: 'leftArm',
+  shield: 'leftArm',
+  rv_shield: 'leftArm',
+  tether: 'leftArm',
+  repulsor_left: 'leftArm',
+
+  salvo: 'shoulders',
+  rockets: 'shoulders',
+  rv_missiles: 'shoulders',
+  turret: 'shoulders',
+  crab: 'shoulders',
+  shock: 'shoulders',
+  signature: 'shoulders',
+  fracture: 'shoulders',
+  drones: 'shoulders',
+
+  unibeam: 'torso',
+  rv_unibeam: 'torso',
+  rv_ult: 'torso'
+}
+
+export function requiredLimbForSkill(skillId) {
+  return SKILL_REQUIRED_LIMB[skillId] || null
+}
+
+export function canUseSkillWithLimbs(skillId, limbState) {
+  const req = requiredLimbForSkill(skillId)
+  if (!req) return { ok: true, requiredLimb: null }
+  if (isLimbTorn(limbState, req)) {
+    return { ok: false, requiredLimb: req }
+  }
+  return { ok: true, requiredLimb: req }
+}
+
+/**
+ * Picks the healthiest intact donor armor zone to supply nanotech mass
+ * when a nanotech armor reconstructs a torn limb/weapon on demand.
+ */
+export function selectNanoDonorZone(targetZone, limbState) {
+  if (!limbState?.zones) return null
+  let bestZone = null
+  let bestVal = LIMB_TORN_THRESHOLD + 0.16
+  for (const z of ARMOR_LIMB_ZONES) {
+    if (z === targetZone) continue
+    const v = limbState.zones[z] ?? 0
+    if (v > bestVal) {
+      bestVal = v
+      bestZone = z
+    }
+  }
+  return bestZone
+}
+
+/**
+ * Nanotech mass redistribution: strips nano particles from an intact donor zone
+ * and moves them into the torn target zone so the requested skill or flight works.
+ */
+export function transferNanoMass(targetZone, limbState) {
+  const donor = selectNanoDonorZone(targetZone, limbState)
+  if (!donor) return { ok: false, donor: null, target: targetZone }
+  const donorVal = limbState.zones[donor]
+  const shift = clamp(donorVal - 0.18, 0.22, 0.45)
+  limbState.zones[donor] = clamp(donorVal - shift, 0.12, 1)
+  limbState.zones[targetZone] = clamp((limbState.zones[targetZone] ?? 0) + shift * 0.85, 0.42, 0.72)
+  return { ok: true, donor, target: targetZone, transferred: shift }
+}
+
+/**
+ * Passive nanotech self-repair tick (only active on nanotech suits).
+ */
+export function stepNanoLimbRegen(limbState, dt = 0.016, nanoRegenMult = 1) {
+  if (!limbState?.zones) return false
+  const rate = 0.0085 * Math.max(0.4, Number(nanoRegenMult) || 1) * clamp(dt, 0, 0.1)
+  let changed = false
+  for (const z of ARMOR_LIMB_ZONES) {
+    if (limbState.zones[z] < 1) {
+      limbState.zones[z] = clamp(limbState.zones[z] + rate, 0, 1)
+      changed = true
+    }
+  }
+  return changed
+}
+
+/**
+ * Mechanical field repair tick while holding [R] (restores all torn limbs).
+ */
+export function stepFieldRepair(limbState, dt = 0.016, repairSpeedMult = 1) {
+  if (!limbState?.zones) return { completed: false, progress: 0 }
+  const needsRepair = ARMOR_LIMB_ZONES.some(z => limbState.zones[z] < 0.99)
+  if (!needsRepair) {
+    limbState.repairProgress = 0
+    return { completed: false, progress: 0 }
+  }
+  const speed = 0.32 * Math.max(0.5, Number(repairSpeedMult) || 1)
+  limbState.repairProgress = clamp((limbState.repairProgress || 0) + speed * clamp(dt, 0, 0.1), 0, 1)
+  if (limbState.repairProgress >= 1) {
+    for (const z of ARMOR_LIMB_ZONES) limbState.zones[z] = 1
+    limbState.repairProgress = 0
+    return { completed: true, progress: 1 }
+  }
+  return { completed: false, progress: limbState.repairProgress }
+}
+
+export function restoreAllLimbs(limbState) {
+  if (!limbState?.zones) return
+  for (const z of ARMOR_LIMB_ZONES) limbState.zones[z] = 1
+  limbState.repairProgress = 0
 }
 
 /**

@@ -446,65 +446,164 @@ body.overview #menu #inspect:active{cursor:grabbing}
 @keyframes ultronPulse{0%{opacity:.95}50%{opacity:.55}100%{opacity:.92}}
 
 #suitForge{
-  margin:auto;padding:0;border:1px solid #5cecff55;border-radius:14px;
-  background:#0a121cf5;color:#e8f3ff;max-width:min(960px,94vw);width:94vw;max-height:90vh;overflow:auto;
-  box-shadow:0 22px 60px #000c
+  margin:auto;padding:0;border:1px solid #38ecff44;border-radius:12px;
+  background:#090e15f7;color:#e6f2ff;max-width:min(1180px,96vw);width:96vw;max-height:92vh;overflow:auto;
+  box-shadow:0 24px 68px #000e;font-family:'JetBrains Mono',monospace
 }
-#suitForge::backdrop{background:#02060bcc}
+#suitForge::backdrop{background:#02050ad9}
 #suitForge[hidden]{display:none}
-.forge-shell{padding:20px 22px 24px}
-.forge-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;border-bottom:1px solid #22384c;padding-bottom:12px;margin-bottom:14px}
-.forge-top h2{margin:0;font:800 24px/1.1 Display,'JetBrains Mono',monospace;letter-spacing:.08em;color:#7beeff}
-.forge-top p{margin:4px 0 0;font-size:12px;color:#93aec6;letter-spacing:.06em;text-transform:uppercase}
+.forge-shell{padding:16px 20px 20px}
+.forge-top{display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:1px solid #1e2e40;padding-bottom:10px;margin-bottom:12px}
+.forge-top h2{margin:0;font:800 18px/1.15 'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:#f0f7ff}
+.forge-top p{margin:3px 0 0;font-size:11px;color:#829cb5;letter-spacing:.06em;text-transform:uppercase}
 #forgeClose{
-  width:34px;height:34px;border-radius:8px;border:1px solid #2e485e;background:#111f2e;color:#d6ecff;
+  width:32px;height:32px;border-radius:7px;border:1px solid #2b3e52;background:#111b27;color:#d4e8fb;
   display:grid;place-items:center;cursor:pointer
 }
-#forgeClose:hover{border-color:#5cecff;color:#fff}
-#forgeClose svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2}
-.forge-presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:16px}
-.forge-preset{
-  text-align:left;padding:10px 12px;border:1px solid #2a4358;border-radius:9px;
-  background:#101d2b;color:#eaf5ff;cursor:pointer
+#forgeClose:hover{border-color:#38ecff;color:#fff}
+#forgeClose svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
+
+/* Suit Forge Motherboard Workstation */
+.sf-top-bar{display:grid;grid-template-columns:1.45fr 1fr;gap:12px;margin-bottom:12px;align-items:stretch}
+.sf-slots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.sf-slot-btn{
+  text-align:left;padding:7px 8px;border:1px solid #223244;border-radius:7px;background:#0e1722;color:#b8cfe4;
+  cursor:pointer;font-family:'JetBrains Mono',monospace;transition:border-color .14s,background .14s
 }
-.forge-preset:hover{border-color:#ffb84d;background:#182636}
-.forge-preset strong{display:block;font-size:13px;color:#ffcb6b;letter-spacing:.04em}
-.forge-preset small{display:block;font-size:11px;color:#9eb5cb;margin-top:2px}
-.forge-layout{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
-@media(max-width:760px){.forge-layout{grid-template-columns:1fr}}
-.forge-list{display:grid;gap:12px}
-.forge-slot h4,.forge-circuit-head h4{
-  margin:0 0 6px;font:700 12px/1 Type,'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#7beeff
+.sf-slot-btn em{display:block;font-style:normal;font-size:9px;letter-spacing:.1em;color:#6f8ca6}
+.sf-slot-btn strong{display:block;font-size:10px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e6f4ff}
+.sf-slot-btn:hover{border-color:#38ecff88;background:#132131}
+.sf-slot-btn.active{border-color:#38ecff;background:#10293d;box-shadow:inset 0 0 0 1px #38ecff55}
+.sf-slot-btn.active em{color:#5cecff}
+
+.sf-budget{padding:8px 12px;border:1px solid #213447;border-radius:8px;background:#0c141f;display:flex;flex-direction:column;justify-content:center;gap:5px}
+.sf-budget-head{display:flex;justify-content:space-between;align-items:baseline;font-size:10px;letter-spacing:.08em;color:#8aa4be}
+.sf-budget-head strong{font-size:13px;font-variant-numeric:tabular-nums;color:#5cecff}
+.sf-budget.mid .sf-budget-head strong{color:#ffcf54}
+.sf-budget.hot .sf-budget-head strong{color:#ff5b3a}
+.sf-budget-track{height:7px;border-radius:4px;background:#152231;overflow:hidden;border:1px solid #22374c}
+.sf-budget-fill{height:100%;background:linear-gradient(90deg,#1ea8e6,#5cecff);transition:width .16s ease}
+.sf-budget.mid .sf-budget-fill{background:linear-gradient(90deg,#e59c24,#ffcf54)}
+.sf-budget.hot .sf-budget-fill{background:linear-gradient(90deg,#d93626,#ff6a38)}
+.sf-budget-meta{display:flex;justify-content:space-between;font-size:10px;color:#7f9bb5;font-variant-numeric:tabular-nums}
+.sf-budget-meta b{color:#dceeff}
+
+.sf-workspace{display:grid;grid-template-columns:270px 1fr 252px;gap:12px;align-items:start}
+@media(max-width:980px){.sf-top-bar,.sf-workspace{grid-template-columns:1fr}}
+
+.sf-catalog,.sf-board-panel,.sf-telemetry{
+  border:1px solid #1f3144;border-radius:9px;background:#0c131d;padding:10px
 }
-.forge-options{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-.forge-options button{
-  text-align:left;padding:8px 10px;border:1px solid #22374a;border-radius:8px;
-  background:#0e1925;color:#d8eaf8;cursor:pointer
+.sf-cats{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.sf-cat-btn{
+  padding:4px 7px;border:1px solid #24374a;border-radius:5px;background:#101a26;color:#93aec6;
+  font:700 10px/1 'JetBrains Mono',monospace;text-transform:uppercase;cursor:pointer
 }
-.forge-options button b{display:block;font-size:12px;color:#f4fbff}
-.forge-options button small{display:block;font-size:11px;color:#8ea9c2;margin-top:2px;line-height:1.25}
-.forge-options button[aria-pressed=true]{
-  border-color:#5cecff;background:#112e42;box-shadow:inset 0 0 0 1px #5cecff88
+.sf-cat-btn:hover{border-color:#5cecff88;color:#e8f6ff}
+.sf-cat-btn.active{border-color:#38ecff;background:#112c3f;color:#7beeff}
+.sf-mod-list{display:flex;flex-direction:column;gap:6px;max-height:436px;overflow-y:auto;padding-right:3px}
+.sf-mod-card{
+  position:relative;display:grid;grid-template-columns:46px 1fr;gap:8px;align-items:center;
+  text-align:left;padding:7px 8px;border:1px solid #1f3042;border-radius:7px;background:#0f1824;color:#d8ebfa;
+  cursor:pointer;font-family:'JetBrains Mono',monospace;transition:border-color .12s,background .12s
 }
-.forge-circuit{padding:12px;border:1px solid #22384c;border-radius:10px;background:#0c1724}
-.forge-circuit-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-.forge-circuit-head span{font-size:11px;color:#ffcb6b;font-weight:700}
-.circuit-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
-.circuit-node{
-  padding:8px 6px;border:1px solid #274056;border-radius:8px;background:#0f1d2b;color:#c5dcf0;
-  text-align:center;cursor:pointer
+.sf-mod-card:hover{border-color:var(--mod-col,#38ecff);background:#142131}
+.sf-mod-card.selected{border-color:var(--mod-col,#38ecff);background:#132638;box-shadow:inset 0 0 0 1px var(--mod-col,#38ecff)}
+.sf-mod-card.installed{opacity:.76;border-style:dashed}
+.sf-mod-shape{display:grid;place-items:center;min-height:36px;background:#091018;border:1px solid #1c2c3d;border-radius:5px;padding:3px}
+.sf-mod-head{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.sf-mod-head strong{font-size:11px;color:#f2f8ff;line-height:1.2}
+.sf-cost-tag{font-size:10px;font-weight:700;color:#5cecff;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sf-cost-tag.cool{color:#42ff9c}
+.sf-cost-tag.oc{color:#ff6e3a}
+.sf-mod-copy small{display:block;font-size:10px;color:#8aa4bd;line-height:1.28;margin-top:2px}
+.sf-inst-badge{position:absolute;right:6px;bottom:4px;font-size:8px;letter-spacing:.08em;color:#42ff9c;font-weight:700}
+
+.sf-board-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px;flex-wrap:wrap}
+.sf-sel-readout{display:flex;align-items:center;gap:7px;font-size:11px}
+.sf-sel-dot{width:9px;height:9px;border-radius:2px;flex:none}
+.sf-sel-readout strong{color:#f0f8ff}
+.sf-sel-readout small{color:#84a0b8;font-size:10px}
+.sf-board-actions{display:flex;gap:5px}
+.sf-act-btn{
+  padding:5px 8px;border:1px solid #293e54;border-radius:6px;background:#111d2a;color:#d6eafc;
+  font:700 10px/1 'JetBrains Mono',monospace;cursor:pointer
 }
-.circuit-node span{display:block;font:800 10px/1 Type,'JetBrains Mono',monospace;color:#6ecae0;letter-spacing:.1em}
-.circuit-node b{display:block;font-size:11px;margin:3px 0 2px;color:#f0f8ff}
-.circuit-node small{display:block;font-size:10px;color:#8ba7c0}
-.circuit-node[aria-pressed=true]{
-  border-color:#ffb84d;background:#262112;box-shadow:inset 0 0 0 1px #ffb84d88
+.sf-act-btn:hover{border-color:#38ecff;color:#fff}
+
+.sf-pcb-frame{
+  padding:10px;border:1px solid #22384e;border-radius:8px;
+  background:radial-gradient(circle at 50% 45%,#102030 0%,#080d14 78%);
+  background-image:radial-gradient(circle at 50% 45%,#102030 0%,#080d14 78%),repeating-linear-gradient(0deg,#1a2d4018 0 1px,transparent 1px 16px),repeating-linear-gradient(90deg,#1a2d4018 0 1px,transparent 1px 16px)
 }
-.circuit-node[aria-pressed=true] span{color:#ffcb6b}
-.forge-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
-.forge-metrics div{padding:7px 9px;border-radius:7px;background:#0a131e;border:1px solid #1d3042}
-.forge-metrics dt{font-size:10px;color:#89a4bd;text-transform:uppercase;letter-spacing:.08em}
-.forge-metrics dd{margin:2px 0 0;font:700 14px/1.1 Type,'JetBrains Mono',monospace;color:#7beeff}
+.sf-board{display:grid;gap:4px;aspect-ratio:10 / 7;width:100%}
+.sf-core-socket{
+  position:relative;border:2px solid #5cecff;border-radius:9px;
+  background:radial-gradient(circle,#26a8e055 0%,#0b2033 70%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  box-shadow:0 0 18px #38ecff44,inset 0 0 16px #38ecff33;user-select:none
+}
+.sf-core-ring{width:54%;aspect-ratio:1;border:2px solid #8cf6ff;border-radius:50%;position:absolute;box-shadow:0 0 12px #38ecffaa}
+.sf-core-inner{width:28%;aspect-ratio:1;border-radius:50%;background:#d8fcff;position:absolute;box-shadow:0 0 14px #5cecff}
+.sf-core-socket span{position:relative;z-index:1;margin-top:52%;font-size:8px;font-weight:800;letter-spacing:.1em;color:#d6fbff;text-shadow:0 1px 4px #000}
+
+.sf-cell{
+  position:relative;border:1px solid #1d2d3e;border-radius:5px;background:#0e1722;
+  cursor:pointer;padding:0;display:grid;place-items:center;overflow:hidden;
+  transition:border-color .1s,background .1s,transform .1s
+}
+.sf-cell.empty:hover{border-color:#446684;background:#132130}
+.sf-via{width:5px;height:5px;border-radius:50%;background:#1e3145;border:1px solid #2b4560}
+.sf-cell.occupied{
+  border-color:var(--mod-col,#38ecff);
+  background:linear-gradient(155deg,#182738 0%,#0f1a26 100%);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mod-col,#38ecff) 40%,transparent)
+}
+.sf-cell.occupied.linked{
+  box-shadow:inset 0 0 10px color-mix(in srgb,var(--mod-col,#38ecff) 36%,transparent),0 0 8px color-mix(in srgb,var(--mod-col,#38ecff) 30%,transparent)
+}
+.sf-chip-led{position:absolute;top:3px;right:3px;width:4px;height:4px;border-radius:50%;background:var(--mod-col,#38ecff)}
+.sf-chip-tag{font:800 8px/1 'JetBrains Mono',monospace;color:#f4fbff;letter-spacing:.04em;text-align:center;padding:0 2px}
+.sf-chip-pin{width:14px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--mod-col,#38ecff) 55%,#1b2c3d)}
+.sf-cell.preview-ok{border-color:#42ff9c!important;background:#123828!important}
+.sf-cell.preview-bad{border-color:#ff4b3a!important;background:#3a1518!important}
+
+.sf-status{margin-top:8px;padding:6px 9px;border-radius:6px;background:#0a111a;border:1px solid #1b2c3d;font-size:10px;color:#93aec6}
+.sf-status.ok{border-color:#42ff9c55;color:#7bffb8}
+.sf-status.err{border-color:#ff4b3a66;color:#ff8478}
+
+.sf-telemetry h4{margin:0 0 7px;font-size:10px;letter-spacing:.1em;color:#5cecff;text-transform:uppercase}
+.sf-metrics{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:0 0 12px}
+.sf-metrics div{padding:5px 7px;border-radius:6px;background:#091018;border:1px solid #1a2a3b}
+.sf-metrics dt{font-size:9px;color:#7c97b0;text-transform:uppercase;letter-spacing:.06em}
+.sf-metrics dd{margin:2px 0 0;font:700 12px/1.1 'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;color:#eaf6ff}
+.sf-installed-tags{display:flex;flex-wrap:wrap;gap:5px}
+.sf-inst-chip{
+  display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border-radius:5px;
+  border:1px solid var(--mod-col,#38ecff);background:#101c2a;color:#eaf6ff;
+  font:700 10px/1 'JetBrains Mono',monospace;cursor:pointer
+}
+.sf-inst-chip small{font-size:9px;color:#8cb0cb}
+.sf-inst-chip.linked small{color:#42ff9c}
+.sf-inst-chip i{font-style:normal;color:#ff7b6b}
+.sf-empty-tags{font-size:10px;color:#6f88a0}
+
+/* 5-Zone Armor Limb Integrity HUD */
+.limb-hud{
+  display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;padding-top:6px;border-top:1px solid #5cecff26;
+  font:700 9px/1 'JetBrains Mono',monospace;font-variant-numeric:tabular-nums
+}
+.limb-pill{
+  padding:2px 5px;border-radius:3px;border:1px solid #2b4e66;background:#081420cc;color:#9cd8f5;letter-spacing:.04em
+}
+.limb-pill b{color:#eef9ff}
+.limb-pill[data-state="warn"]{border-color:#ffae38aa;color:#ffd080;background:#261b0acc}
+.limb-pill[data-state="torn"]{border-color:#ff4538;color:#ff8f85;background:#320d10dd}
+.limb-pill[data-state="nano"]{border-color:#38ecff;color:#a8fbff;background:#0d2c3edd}
+.limb-repair{
+  width:100%;margin-top:2px;padding:3px 6px;border-radius:3px;background:#2d1a08dd;border:1px solid #ffb84d;
+  color:#ffda85;font-size:9px;letter-spacing:.07em;text-align:center
+}
 
 /* Combat feedback: hit-confirm reticle, directional damage arc & combo HUD */
 #reticle.hit-confirm::before,#reticle.hit-confirm::after{
@@ -533,6 +632,71 @@ body.overview #menu #inspect:active{cursor:grabbing}
   #powerBar strong{min-width:52px}
   #comboHud{top:46px;right:8px;padding:5px 8px}
   #comboHud strong{font-size:11px}
+}
+
+/* Stark Penthouse Arcade Console (Tetris & Arc Breaker) */
+#starkArcade{
+  position:fixed;inset:0;margin:auto;padding:0;border:none;background:transparent;color:#dff6ff;
+  max-width:740px;width:calc(100vw - 32px);max-height:calc(100vh - 32px);overflow:visible;z-index:40;
+  font-family:'JetBrains Mono',Type,ui-monospace,monospace
+}
+#starkArcade::backdrop{background:rgba(3,8,15,.82)}
+.arcade-shell{
+  display:flex;flex-direction:column;gap:12px;padding:16px 18px;border-radius:12px;
+  background:#07111cf5;border:1px solid #38ecff66;box-shadow:0 22px 60px #000c,inset 0 0 0 1px #5cecff18
+}
+.arcade-top{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:10px;
+  border-bottom:1px solid #38ecff2e;flex-wrap:wrap
+}
+.arcade-top h2{margin:0;font-size:15px;letter-spacing:.14em;color:#e8fbff}
+.arcade-top p{margin:2px 0 0;font-size:10px;color:#7fb7d4;letter-spacing:.06em}
+.arcade-tabs{display:flex;gap:6px}
+.arcade-tabs button{
+  padding:6px 12px;border-radius:5px;border:1px solid #2b5470;background:#0a1a29;color:#8cc7e6;
+  font:700 11px/1 'JetBrains Mono',monospace;letter-spacing:.08em;cursor:pointer
+}
+.arcade-tabs button[aria-selected="true"]{
+  border-color:#38ecff;background:#103248;color:#eafcff;box-shadow:0 0 12px #38ecff44
+}
+#arcadeClose{
+  width:32px;height:32px;display:grid;place-items:center;border-radius:6px;border:1px solid #2f5570;
+  background:#0a1826;color:#9cd8f5;cursor:pointer
+}
+#arcadeClose:hover{border-color:#38ecff;color:#fff}
+#arcadeClose svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
+.arcade-body{display:grid;grid-template-columns:360px 1fr;gap:16px;align-items:start}
+.arcade-stage{
+  background:#050c14;border:1px solid #2b5a78;border-radius:8px;padding:4px;
+  box-shadow:inset 0 0 24px #000a
+}
+#arcadeCanvas{display:block;width:100%;height:auto;border-radius:4px}
+.arcade-side{display:flex;flex-direction:column;gap:10px}
+.arcade-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.arcade-stat{
+  padding:9px 10px;border-radius:6px;background:#0a1724;border:1px solid #244862
+}
+.arcade-stat:last-child{grid-column:1 / -1}
+.arcade-stat small{display:block;font-size:9px;letter-spacing:.12em;color:#74a8c4}
+.arcade-stat strong{display:block;margin-top:3px;font-size:18px;color:#eafcff;font-variant-numeric:tabular-nums}
+.arcade-status{
+  padding:8px 10px;border-radius:6px;background:#0d2030;border:1px solid #38ecff44;
+  font-size:10px;font-weight:700;letter-spacing:.08em;color:#8eeeff;text-align:center
+}
+.arcade-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.arcade-actions button,.arcade-touch button{
+  padding:8px 10px;border-radius:6px;border:1px solid #2c5875;background:#0c1e2e;color:#d6f4ff;
+  font:700 11px/1 'JetBrains Mono',monospace;letter-spacing:.06em;cursor:pointer
+}
+.arcade-actions button:hover,.arcade-touch button:hover{border-color:#38ecff;background:#13324a}
+.arcade-touch{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.arcade-controls{
+  padding:9px 10px;border-radius:6px;background:#07121c;border:1px solid #1f3d54;
+  font-size:10px;line-height:1.55;color:#8ab6cf
+}
+.arcade-controls span{color:#e6fbff;font-weight:700}
+@media(max-width:720px){
+  .arcade-body{grid-template-columns:1fr}
 }
 
 

@@ -84,21 +84,21 @@ export function worldExpansionGroundAt(x,z,y=0,activeMap='city'){
     return STARK_GARAGE.y
   }
   // Upper crown roof deck
-  if(y>=ph.y+82&&abs(dx)<=15.5&&dz>=-18&&dz<=7){
-    return ph.y+86.95
+  if(y>=ph.y+94&&abs(dx)<=26.0&&dz>=-24&&dz<=19){
+    return ph.y+98.0
   }
   // Penthouse interior deck & cantilevered south launch balcony
   if(y>=ph.y-6&&y<=ph.y+22){
-    if(abs(dx)<=25.5&&abs(dz)<=20.5)return ph.y
-    if(abs(dx)<=9.0&&dz>=12&&dz<=32.2)return ph.y
+    if(abs(dx)<=28.5&&abs(dz)<=23.0)return ph.y
+    if(abs(dx)<=9.0&&dz>=12&&dz<=32.8)return ph.y
   }
-  // Enclosed Launch Hangar interior floor & Garage-style Launch Pad Tunnel
-  if(y>=hgY-4&&y<=hgY+15){
-    if(abs(dx)<=5.8&&dz>=-19.0&&dz<=26.5)return hgY+.17
-    if(abs(dx)<=24.2&&abs(dz)<=25.2)return hgY
+  // Enclosed 64m Workshop, Hall of Armor & Physical Launch Hangar floor
+  if(y>=hgY-4&&y<=hgY+18){
+    if(abs(dx)<=6.2&&dz>=-19.0&&dz<=32.2)return hgY+.17
+    if(abs(dx)<=30.2&&abs(dz)<=30.2)return hgY
   }
   // Waterfront Stark Plaza island & walk-in Plaza Lobby floor
-  if(y<15.5&&abs(dx)<=41.5&&abs(dz)<=41.5){
+  if(y<15.5&&abs(dx)<=43.0&&abs(dz)<=43.0){
     return 1.2
   }
   return null
@@ -297,18 +297,26 @@ export function createWorldExpansion(scene,{
   // INTERACTIVE STATIONS, COLLISION & LIFECYCLE
   // =========================================================================
   const stations=[
-    {id:'holo',x:phX,y:phY,z:phZ-4.0,r:4.6,prompt:'[G] Holo-Table · Suit Forge & Full Repair'},
-    {id:'bar',x:phX+11.5,y:phY,z:phZ-5.5,r:4.6,prompt:'[G] Stark Bar · Refresh & Restore (+45 HP)'},
-    {id:'desk',x:phX-9.6,y:phY,z:phZ+5.0,r:4.6,prompt:'[G] Command Desk · Launch Off Balcony'},
+    {id:'holo',x:phX,y:phY,z:phZ-4.0,r:4.8,prompt:'[G] Holo-Table · Suit Forge & Full Repair'},
+    {id:'arcade',x:phX-14.8,y:phY,z:phZ-10.5,r:4.8,prompt:'[G] Stark Arcade Cabinet · Play Tetris & Arc Breaker'},
+    {id:'sofa',x:phX-14.0,y:phY,z:phZ+2.0,r:5.2,prompt:'[G] Luxury Lounge Sofa · Sit & Enjoy Manhattan Skyline'},
+    {id:'bar',x:phX+13.5,y:phY,z:phZ-5.5,r:5.2,prompt:'[G] Stark Wet Bar · Pour Signature Drink (+45 HP & Energy)'},
+    {id:'jukebox',x:phX+14.5,y:phY,z:phZ+7.5,r:4.8,prompt:'[G] Vinyl Jukebox · Cycle Lounge Audio & Mood Lights'},
+    {id:'telescope',x:phX-16.5,y:phY,z:phZ+13.5,r:4.6,prompt:'[G] Skyline Telescope · Toggle Panoramic Harbor Zoom'},
+    {id:'weather_wall',x:phX,y:phY,z:phZ-17.5,r:5.0,prompt:'[G] Sky & Weather Console · Cycle Manhattan Time & Weather'},
+    {id:'desk',x:phX-9.6,y:phY,z:phZ+9.8,r:4.6,prompt:'[G] Command Desk · Launch Off Balcony'},
     {id:'elev_ph',x:phX+elevX,y:phY,z:phZ+elevZ,r:4.8,prompt:'[G] Stark Glass Elevator · Choose Floor (PH / HG / B1 / L)'},
     {id:'elev_hangar',x:phX+elevX,y:hangarY,z:phZ+elevZ,r:4.8,prompt:'[G] Stark Glass Elevator · Choose Floor (PH / HG / B1 / L)'},
     {id:'elev_lobby',x:phX+elevX,y:1.2,z:phZ+elevZ,r:4.8,prompt:'[G] Stark Glass Elevator · Choose Floor (PH / HG / B1 / L)'},
-    {id:'hangar_launch',x:phX,y:hangarY,z:phZ+11.5,r:6.2,prompt:'[W + SHIFT] Launch Pad · Lean Forward & Launch to Manhattan ([G] Quick Launch)'}
+    {id:'hangar_forge',x:phX-16.8,y:hangarY,z:phZ-4.5,r:5.2,prompt:'[G] Workshop Holo-Desk · Open Suit Forge Motherboard & Full Repair'},
+    {id:'hangar_turntable',x:phX,y:hangarY,z:phZ-21.5,r:6.0,prompt:'[G] Stark Turntable · Full Armor & Limb Restoration'},
+    {id:'hangar_hall',x:phX+23.0,y:hangarY,z:phZ-1.0,r:7.0,prompt:'[G] Hall of Armor Bays · Open Suit Switcher'},
+    {id:'hangar_launch',x:phX,y:hangarY,z:phZ+12.0,r:6.8,prompt:'[W + SHIFT] Physical Launch Runway · Catapult Out to Manhattan ([G] Launch Now)'}
   ]
 
   function nearestStation(p){
     if(!p||activeMap!=='city')return null
-    if(abs(p.x-phX)>46||abs(p.z-phZ)>46)return null
+    if(abs(p.x-phX)>52||abs(p.z-phZ)>52)return null
     let best=null,bestD=Infinity
     for(const st of stations){
       if(abs(p.y-st.y)>5.5)continue
@@ -325,24 +333,75 @@ export function createWorldExpansion(scene,{
     return st?st.prompt:null
   }
 
+  let barDrinkIdx=0
+  const BAR_DRINKS=[
+    'ARC REACTOR ESPRESSO · +45 HP & Full Energy',
+    'PALLADIUM CITRUS TONIC · +45 HP & Full Energy',
+    'MALIBU RESERVE · +45 HP & Full Energy'
+  ]
+
   function interact(p,handlers={}){
     if(!p||activeMap!=='city')return false
     if(garage?.isInside?.(p))return garage.interact(p,handlers)
     const st=nearestStation(p)
     if(!st)return false
-    if(st.id==='holo'){
+    if(st.id==='holo'||st.id==='hangar_forge'){
       handlers.onReleaseLock?.()
       handlers.heal?.(100)
+      handlers.restoreLimbs?.()
       handlers.setPower?.(1)
       handlers.openForge?.()
       sound?.click?.()
-      notify?.('STARK HOLO-TABLE   /   Armor repaired & Suit Forge online',2.2)
+      notify?.('SUIT FORGE MOTHERBOARD   /   Armor repaired & PCB online',2.2)
+      return true
+    }
+    if(st.id==='arcade'){
+      handlers.onReleaseLock?.()
+      handlers.openArcade?.('tetris')
+      sound?.click?.()
+      return true
+    }
+    if(st.id==='sofa'){
+      handlers.toggleLoungeSofa?.({x:phX-14.2,y:phY,z:phZ+2.0})
+      sound?.click?.()
+      return true
+    }
+    if(st.id==='jukebox'){
+      const mood=starkBuilt.setPenthouseMood?.((starkBuilt.penthouseMoodIndex??0)+1)
+      handlers.cycleJukebox?.(mood)
+      sound?.click?.()
+      return true
+    }
+    if(st.id==='telescope'){
+      handlers.toggleTelescope?.({x:phX-16.5,y:phY+1.65,z:phZ+13.5})
+      sound?.click?.()
+      return true
+    }
+    if(st.id==='weather_wall'){
+      handlers.cyclePenthouseWeather?.()
+      sound?.click?.()
+      return true
+    }
+    if(st.id==='hangar_turntable'){
+      handlers.heal?.(100)
+      handlers.restoreLimbs?.()
+      handlers.setPower?.(1)
+      sound?.click?.()
+      notify?.('STARK TURNTABLE   /   All armor plates & limbs restored to 100%',2.2)
+      return true
+    }
+    if(st.id==='hangar_hall'){
+      handlers.openGantry?.()||handlers.openHall?.()
+      sound?.click?.()
       return true
     }
     if(st.id==='bar'){
+      const drink=BAR_DRINKS[barDrinkIdx%BAR_DRINKS.length]
+      barDrinkIdx++
       handlers.heal?.(45)
+      handlers.setPower?.(1)
       sound?.click?.()
-      notify?.('STARK BAR   /   Refreshed (+45 HP)',1.8)
+      notify?.(`STARK WET BAR   /   ${drink}`,2.1)
       return true
     }
     if(st.id==='desk'){
@@ -397,10 +456,10 @@ export function createWorldExpansion(scene,{
     return worldExpansionGroundAt(x,z,y,mapOverride)
   }
 
-  // Fast spatial-guarded AABB separation (zero work outside 56m of Stark Tower!)
+  // Fast spatial-guarded AABB separation (zero work outside 64m of Stark Tower!)
   function separate(p,vel,r=0.45){
     if(!p||activeMap!=='city')return false
-    if(abs(p.x-phX)>56||abs(p.z-phZ)>56)return false
+    if(abs(p.x-phX)>64||abs(p.z-phZ)>64)return false
     if(p.y<-18&&garage?.separate)return garage.separate(p,vel,r)
     let hit=false
     const py0=p.y,py1=p.y+1.75
@@ -476,7 +535,7 @@ export function createWorldExpansion(scene,{
         const placed=starkBuilt.populateHangarArmors?.(statue)||0
         if(placed>0)hangarArmorsReady=true
       }
-      starkBuilt.update(time)
+      starkBuilt.update(time,playerPos)
       if(garage?.root?.visible)garage.update?.(dt,time,playerPos)
 
       // Trigger balcony launch callout when stepping/leaping off the south runway
@@ -544,6 +603,8 @@ export function createWorldExpansion(scene,{
   return {
     update,updateBiomeProps,syncCrimeBlips,ray,separate,groundAt,damage,target,hostiles,reset,triggerTurbineRescue,setActiveMap,interact,prompt,
     instancing,batchStats,garage,
+    starkTower:starkBuilt,
+    setLaunchWave:starkBuilt.setLaunchWave,
     populateHangarArmors:starkBuilt.populateHangarArmors,
     get structParts(){return structParts},
     get activeMap(){return activeMap},
@@ -551,7 +612,7 @@ export function createWorldExpansion(scene,{
     get arcticMapGroup(){return arcticMapGroup},
     get tower(){return tower},
     get hangarY(){return hangarY},
-    get hangarPos(){return new V(phX,hangarY+.19,phZ-14.5)},
+    get hangarPos(){return new V(phX,hangarY+.19,phZ-12.5)},
     get penthousePos(){return new V(phX,phY+.02,phZ+4.5)},
     get garagePos(){return new V(STARK_GARAGE.x,STARK_GARAGE.y+.02,STARK_GARAGE.z-8.5)},
     get garageGantryPos(){return new V(STARK_GARAGE.x+STARK_GARAGE.gantryLocalX,STARK_GARAGE.y+.02,STARK_GARAGE.z+STARK_GARAGE.gantryLocalZ)},

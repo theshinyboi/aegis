@@ -22,6 +22,8 @@ import {MAX_FLIGHT_SPEED,THRUSTER_MAX_FLIGHT_SPEED,BOOST_LOCKOUT_SECONDS,getEffe
 import {makeF1Circuit} from './f1-circuit.js'
 import {createPowerRouter} from './power-routing.js'
 import {mountSuitForge} from './suit-forge.js'
+import {mountStarkArcade} from './penthouse-minigames.js'
+import {ARMOR_LIMB_ZONES,LIMB_TORN_THRESHOLD,isNanotechArmor,createLimbIntegrityState,isLimbTorn,applyLimbDamage,canFlyWithLimbs,canUseSkillWithLimbs,transferNanoMass,stepFieldRepair,restoreAllLimbs} from './combat-physics.js'
 import {createCastAndWingman} from './cast-comms.js'
 import {biomeAt,createWorldExpansion,worldExpansionGroundAt} from './world-expansion.js'
 import {createVeronicaSystem} from './veronica.js'
@@ -95,6 +97,12 @@ async function launch(){
  let garageHidden=false
  const cityObjects=[]
  const city=createCity(scene),blocks=createBuildings(scene,city.lots),timesSquare=createTimesSquare(scene,{lots:city.lots,towers:blocks.towers}),hero=createHero(scene)
+ scene.userData.onBuildingDamage=(tower,pt,r,collapsed)=>{
+   if(!timesSquare||activeMap!=='city')return
+   if(collapsed)timesSquare.breakForBuilding(tower.id,{fx,sound})
+   else timesSquare.syncWithBuildings([tower],{fx,sound})
+ }
+ scene.userData.onBuildingsReset=()=>timesSquare?.reset?.()
  view.weather.city(city,blocks)
  const port=harbor(scene)
  const works30=works(scene)
@@ -293,9 +301,74 @@ async function launch(){
    if(!picked.target)return null
    return lockedTargetVec.set(picked.target.pos.x,picked.target.pos.y,picked.target.pos.z)
  }
+ const limbState=createLimbIntegrityState()
+ let limbHitSeed=0
+ const towerLaunch={active:false,t:0,dur:1.38,startZ:0,startY:0}
+ const LIMB_LABELS={torso:'TORSO',shoulders:'SHOULDERS',leftArm:'LEFT ARM',rightArm:'RIGHT ARM',legs:'LEGS'}
+ const hasDamagedLimb=()=>ARMOR_LIMB_ZONES.some(z=>(limbState.zones[z]??1)<0.99)
+ function applyIncomingLimbHit(loss,dir){
+   if(!loss||loss<=0||prehensile?.active||veronica?.active)return
+   const limbArmorMult=suitForge?.modifiers?.limbArmorMult||1
+   const res=applyLimbDamage(limbState,loss,{limbArmorMult,hitSeed:++limbHitSeed})
+   if(res.newlyTorn.length){
+     if(res.newlyTorn.includes('legs')&&flying){
+       if(isNanotechArmor(kit)){
+         const xfer=transferNanoMass('legs',limbState)
+         if(xfer.ok){
+           hero.triggerNanoTransfer?.(xfer.donor,'legs',.7)
+           fx.flash(eye(),kit?.color||0x68e8ff,0.72,.09)
+           notify(`NANOTECH REDISTRIBUTION   /   ${LIMB_LABELS[xfer.donor]} → LEGS flight restored`,1.7)
+         }else{
+           flying=false;diving=false
+           notify('NANITE MASS DEPLETED   /   Leg thrusters offline',1.9)
+         }
+       }else{
+         flying=false;diving=false;vel.y=Math.min(vel.y,2)
+         notify('LEG ARMOR TORN   /   Flight disabled · Hold [R] Repair, swap suit, or visit Tower',2.5)
+       }
+     }else{
+       notify(`ARMOR TEAR   /   ${res.newlyTorn.map(z=>LIMB_LABELS[z]||z).join(' + ')} TORN!`,1.9)
+     }
+   }
+ }
+ function ensureFlightLimbAvailable(){
+   if(canFlyWithLimbs(limbState))return true
+   if(isNanotechArmor(kit)){
+     const xfer=transferNanoMass('legs',limbState)
+     if(xfer.ok){
+       hero.triggerNanoTransfer?.(xfer.donor,'legs',.7)
+       fx.flash(eye(),kit?.color||0x68e8ff,0.68,.09)
+       notify(`NANOTECH TRANSFER   /   ${LIMB_LABELS[xfer.donor]} → LEGS thrusters rebuilt`,1.5)
+       return true
+     }
+     notify('NANITE MASS LOW   /   Wait for nanotech self-repair',1.5)
+     return false
+   }
+   notify('LEG ARMOR TORN   /   Flight disabled · Hold [R] Field Repair, swap suit, or visit Stark Tower',2.2)
+   return false
+ }
+ function ensureSkillLimbAvailable(skillId){
+   const chk=canUseSkillWithLimbs(skillId,limbState)
+   if(chk.ok)return true
+   const zone=chk.requiredLimb
+   if(isNanotechArmor(kit)){
+     const xfer=transferNanoMass(zone,limbState)
+     if(xfer.ok){
+       hero.triggerNanoTransfer?.(xfer.donor,zone,.7)
+       fx.flash(eye(),kit?.color||0x68e8ff,0.65,.08)
+       notify(`NANOTECH TRANSFER   /   ${LIMB_LABELS[xfer.donor]} → ${LIMB_LABELS[zone]} rebuilt`,1.45)
+       return true
+     }
+     notify(`${LIMB_LABELS[zone]} TORN   /   Waiting for nanotech mass regen`,1.5)
+     return false
+   }
+   notify(`${LIMB_LABELS[zone]} TORN   /   Weapon offline · Hold [R] Field Repair, swap suit, or visit Tower`,2.1)
+   return false
+ }
  const actions=pilotActions({externalFight,externalRay:(...args)=>bosses?.ray(...args)??deckFight?.ray(...args),consumeAmbush,
   externalTarget:(...args)=>bosses?.target(...args)??invasion?.target(...args),getLockedTarget,
-  onJetDashTakeoff:()=>{flying=true;landed=false;diving=false;boostLift=.16},
+  onJetDashTakeoff:()=>{if(!ensureFlightLimbAvailable())return;flying=true;landed=false;diving=false;boostLift=.16},
+  onDamageTaken:(loss,dir)=>applyIncomingLimbHit(loss,dir),
   damageBoss:(pt,r,amt)=>bosses?.active?bosses.damage(pt,r,amt):0,
   scene,camera,fx,land,trace,sound,notify,alarm:scene.userData.alarm,interceptHit:stealthIntercept,
   city,hero,pos,vel,heading,lateral,eye,pressed,breakAt,debris,
@@ -453,6 +526,7 @@ async function launch(){
    if(mode==='home')lockSuit()
    if(!init){sound.init();sound.click();poseFlash=1}
    suit=(n+suits.length)%suits.length;kit=suits[suit]
+   restoreAllLimbs(limbState)
    resetSpecialty(mode!=='play')
    missiles.clear();rounds.clear()
    hero.setModel51Skin?.(model51Skin)
@@ -742,7 +816,8 @@ async function launch(){
      f1Hit+worldHit
    const objects=works30.damage(p,r)+city.damage(p,r,d)+port.damage(p,r,d)+pier.damage(p,r)
    const surface=(objects>0&&r<8&&p.y>.08)?0:land.damage(p,r)
-   const n=blocks.damage(p,r,d,null,continuous)+objects+surface
+   const billBroken=activeMap==='city'?timesSquare.breakAt(p,r,{fx,sound,dir:d}):0
+   const n=blocks.damage(p,r,d,null,continuous)+objects+surface+billBroken
    if(n||f1Hit||worldHit){hitCount+=n;view.shadow()}
    return n+extra
  }
@@ -769,6 +844,7 @@ async function launch(){
    resetChargedBeamState(chargedBeamState);chargedBeamTick=0;chargedBeamFx?.reset()
    lmbTapPending=false;tapRepulsorPulse=false
    resetWristLaserState(wristLaserState,true);wristLaserFx?.reset()
+   restoreAllLimbs(limbState);towerLaunch.active=false;worldExp?.setLaunchWave?.(-1)
    resetSpecialty();lastHp=100
    if(jump){
      if(invade){
@@ -874,7 +950,7 @@ async function launch(){
    if(route||patrol||invade)practiceStart=false
    else if(mode==='home'||renew&&practice)practiceStart=practice
    if(mode==='home'||patrol)hints=12
-   if(renew){bosses?.clear();prehensile?.reset();atmosphere?.reset();rivals?.reset();model51?.reset();jarvisVoice?.clearAlert();dynamicEvents?.clear();carrier.reset();deckFight.reset();works30.reset();blocks.reset();city.reset();port.reset();pier.reset();land.reset();debris.reset();crowd.reset();hitCount=0;padOpen=true;course.clear();f1.reset();worldExp?.reset?.();reset(true,patrol||actions.incidents.active,invade)}
+   if(renew){bosses?.clear();prehensile?.reset();atmosphere?.reset();rivals?.reset();model51?.reset();jarvisVoice?.clearAlert();dynamicEvents?.clear();carrier.reset();deckFight.reset();works30.reset();blocks.reset();timesSquare?.reset?.();city.reset();port.reset();pier.reset();land.reset();debris.reset();crowd.reset();hitCount=0;padOpen=true;course.clear();f1.reset();worldExp?.reset?.();reset(true,patrol||actions.incidents.active,invade)}
    if(route){f1.clear();actions.clear();bosses?.clear();dynamicEvents?.clear();jarvisVoice?.clearAlert?.();reset(false);course.start(pos)}
    else if(patrol&&!actions.incidents.active){f1.clear();course.clear();streetStart();pitch=-.075;actions.start(yaw)}
    else if(mode==='home'&&!renew){bosses?.clear();dynamicEvents?.clear();jarvisVoice?.clearAlert?.();startFreeFlight()}
@@ -1215,6 +1291,37 @@ async function launch(){
      notify(`SUIT FORGE   /   Speed ${Math.round(mods.flightMult*100)}% · Firepower ${Math.round(mods.damageMult*100)}% · ${mods.multiLockCap}-Lock`,1.8)
    }
  })
+ let penthouseActivity=null
+ let jukeboxTrack=0
+ let jukeboxTimer=0
+ const JUKEBOX_TRACKS=[
+   {label:'OFF',notes:null},
+   {label:'STARK LOUNGE SYNTH',notes:[220,277.18,329.63,440]},
+   {label:'MALIBU SUNSET CHILL',notes:[196,246.94,293.66,392]},
+   {label:'MIDNIGHT MANHATTAN',notes:[174.61,220,261.63,349.23]}
+ ]
+ function playJukeboxPulse(notes){
+   if(!notes||!notes.length)return
+   try{
+     const AC=globalThis.AudioContext||globalThis.webkitAudioContext
+     if(!AC)return
+     if(!playJukeboxPulse._ac)playJukeboxPulse._ac=new AC()
+     const ac=playJukeboxPulse._ac
+     if(ac.state==='suspended')ac.resume?.().catch(()=>{})
+     const f=notes[Math.floor(Math.random()*notes.length)]
+     const osc=ac.createOscillator(),g=ac.createGain()
+     osc.type='sine';osc.frequency.value=f
+     g.gain.setValueAtTime(0.0001,ac.currentTime)
+     g.gain.linearRampToValueAtTime(0.025,ac.currentTime+0.12)
+     g.gain.exponentialRampToValueAtTime(0.0004,ac.currentTime+1.4)
+     osc.connect(g);g.connect(ac.destination)
+     osc.start();osc.stop(ac.currentTime+1.45)
+   }catch{}
+ }
+ const starkArcade=mountStarkArcade({
+   sound,
+   onClose:()=>reclaimLockAfterOverlay()
+ })
  bosses=createBossSystem(scene,{
    land,fx,sound,notify,voice:speakLine,
    hitPlayer:absorbIncomingHit,
@@ -1377,6 +1484,7 @@ async function launch(){
    if(id==='hb_clap')return !!veronica?.thunderclap?.(pos,aimDirNow())
    if(id==='hb_slam')return !!veronica?.seismicSlam?.(pos,aimDirNow())
    if(id==='hb_ram')return !!veronica?.jetRam?.(pos,vel,aimDirNow())
+   if(!ensureSkillLimbAvailable(id))return false
    if(id==='hb_lift'){
      if(!actions.holding){actions.input('KeyT',yaw,landed&&!flying,true);progression?.award?.(15,'carThrows');return true}
      actions.input('KeyE',yaw,landed&&!flying,true);return true
@@ -1385,17 +1493,17 @@ async function launch(){
    if(id==='hb_breaker')return !!seismicBreaker()
    if(id==='hb_eject')return !!ejectHulkbuster()
    // Model 51 Chronovium skills
-   if(id==='m51_missiles')return !!model51?.triggerMissiles?.()
-   if(id==='m51_drones')return !!model51?.triggerDrones?.()
+   if(id==='m51_missiles'){const ok=!!model51?.triggerMissiles?.();if(ok)hero.triggerHardpoint?.('salvo',1.45);return ok}
+   if(id==='m51_drones'){const ok=!!model51?.triggerDrones?.();if(ok)hero.triggerHardpoint?.('turret',1.6);return ok}
    if(id==='m51_mode')return !!model51?.cycleMode?.(1)
    if(id==='m51_katana'){
-     if(actions.input('KeyY',yaw,landed&&!flying,true)){model51?.onKatanaSlash?.(pos,vel,aimDirNow());return true}
+     if(actions.input('KeyY',yaw,landed&&!flying,true)){hero.triggerHardpoint?.('blades',1.2);model51?.onKatanaSlash?.(pos,vel,aimDirNow());return true}
      return false
    }
-   if(id==='m51_beam')return !!model51?.triggerBeamPulse?.()
+   if(id==='m51_beam'){const ok=!!model51?.triggerBeamPulse?.();if(ok)hero.triggerHardpoint?.('unibeam',1.5);return ok}
    if(id==='m51_overdrive')return !!model51?.triggerOverdrive?.()
    if(id==='m51_shield'){
-     if(gear.shield()){notify('Model 51   /   Chronovium barrier deployed',1.05);return true}
+     if(gear.shield()){hero.triggerHardpoint?.('shield',1.4);notify('Model 51   /   Chronovium barrier deployed',1.05);return true}
      notify('Shield   /   recharging',.8);return false
    }
    if(id==='m51_skin'){
@@ -1404,30 +1512,31 @@ async function launch(){
      sound.click()
      return true
    }
-   if(id==='m51_ult')return !!model51?.triggerUltimate?.()
+   if(id==='m51_ult'){const ok=!!model51?.triggerUltimate?.();if(ok)hero.triggerHardpoint?.('unibeam',2.0);return ok}
    // Mark 86 Rivals skills
    if(id==='rv_missiles'){
      const launched=!!rivals.triggerMicroMissiles(flying&&(boost>.2||pressed('ShiftLeft','ShiftRight')),flying)
-     if(launched&&flying)boost=Math.max(boost,.6)
+     if(launched){hero.triggerHardpoint?.('rv_missiles',1.45);if(flying)boost=Math.max(boost,.6)}
      return launched
    }
    if(id==='rv_blade'){
-     if(actions.input('KeyY',yaw,landed&&!flying,true)){rivals.onChronoBlade?.(pos,vel,aimDirNow());return true}
+     if(actions.input('KeyY',yaw,landed&&!flying,true)){hero.triggerHardpoint?.('blades',1.2);rivals.onChronoBlade?.(pos,vel,aimDirNow());return true}
      return false
    }
-   if(id==='rv_unibeam')return !!rivals.triggerUnibeam?.()
+   if(id==='rv_unibeam'){const ok=!!rivals.triggerUnibeam?.();if(ok)hero.triggerHardpoint?.('rv_unibeam',1.65);return ok}
    if(id==='rv_shield'){
-     if(gear.shield()){notify(kit.title+'   /   Chronovium nanoshield deployed',1.05);return true}
+     if(gear.shield()){hero.triggerHardpoint?.('rv_shield',1.35);notify(kit.title+'   /   Chronovium nanoshield deployed',1.05);return true}
      notify('Shield   /   recharging',.8);return false
    }
    if(id==='rv_overdrive')return !!rivals.triggerOverdrive()
    if(id==='rv_lift')return !!actions.input(actions.holding?'KeyE':'KeyT',yaw,landed&&!flying,true)
-   if(id==='rv_ult')return !!rivals.triggerUltimate()
+   if(id==='rv_ult'){const ok=!!rivals.triggerUltimate();if(ok)hero.triggerHardpoint?.('rv_ult',2.0);return ok}
    // Standard / Nano / Special suit skills
-   if(id==='unibeam')return !!actions.input('Digit1',yaw,landed&&!flying,true)
+   if(id==='unibeam'){const ok=!!actions.input('Digit1',yaw,landed&&!flying,true);if(ok)hero.triggerHardpoint?.('unibeam',1.65);return ok}
    if(id==='wrist_laser'){
      const res=triggerWristLaser(wristLaserState,{canFire:actions.canFire})
      if(res.triggered){
+       hero.triggerHardpoint?.('wrist_laser',1.65)
        sound.combat('charge');sound.shot(true,1,40)
        notify(kit.title+'   /   High-Heat Wrist Laser!',1.2)
        return true
@@ -1435,11 +1544,17 @@ async function launch(){
      if(wristLaserState.cooldown>0)notify('Wrist laser   /   '+wristLaserState.cooldown.toFixed(1)+'s',.8)
      return false
    }
-   if(id==='salvo'){if(flying){fireMultiTargetSalvo();return true}return !!actions.input('Digit2',yaw,landed&&!flying,true)}
-   if(id==='fire')return !!actions.input('Digit3',yaw,landed&&!flying,true)
-   if(id==='sweep')return !!actions.input('Digit4',yaw,landed&&!flying,true)
+   if(id==='salvo'){
+     if(flying){fireMultiTargetSalvo();return true}
+     const ok=!!actions.input('Digit2',yaw,landed&&!flying,true)
+     if(ok)hero.triggerHardpoint?.('salvo',1.5)
+     return ok
+   }
+   if(id==='fire'){const ok=!!actions.input('Digit3',yaw,landed&&!flying,true);if(ok)hero.triggerHardpoint?.('fire',1.55);return ok}
+   if(id==='sweep'){const ok=!!actions.input('Digit4',yaw,landed&&!flying,true);if(ok)hero.triggerHardpoint?.('sweep',1.35);return ok}
    if(id==='shield'){
      if(gear.shield()){
+       hero.triggerHardpoint?.('shield',1.4)
        if(kit?.rescueDrones){
          const healed=actions.heal(30);fx.wave(eye(),9);fx.flash(eye(),0x9fe8ff,2.2,.14)
          notify(kit.title+'   /   Repair barrier   /   +'+Math.round(healed)+' armor',1.2)
@@ -1449,12 +1564,13 @@ async function launch(){
      notify('Shield   /   recharging',.8);return false
    }
    if(id==='tether'){
-     if(grapple?.toggleOrThrow(pos,aimDirNow(),suitForge?.modifiers?.grappleMult||1))return true
+     if(grapple?.toggleOrThrow(pos,aimDirNow(),suitForge?.modifiers?.grappleMult||1)){hero.triggerHardpoint?.('tether',1.3);return true}
      return false
    }
    if(id==='shock'){
      if(shockCD>0){notify('Shock wave   /   '+shockCD.toFixed(1)+'s',.8);return false}
      if(!actions.startAction('shock'))return false
+     hero.triggerHardpoint?.('shock',1.3)
      const center=eye(),r=17*kit.damage,dmg=55*kit.damage
      if(actions.incidents.active)actions.incidents.area(center,r,dmg,up,'shock')
      const bossHit=bosses?.active?bosses.damage(center,r,dmg):0
@@ -1464,24 +1580,27 @@ async function launch(){
    }
    if(id==='signature'){
      const stormOn=!!(scene.userData.rain?.active||view.weather?.active==='rain')
-     return !!suitSigs.trigger({kit,pos,vel,heading,camPos:camera.position,camDir:aimDirNow(),stormActive:stormOn,trace})
+     const ok=!!suitSigs.trigger({kit,pos,vel,heading,camPos:camera.position,camDir:aimDirNow(),stormActive:stormOn,trace})
+     if(ok)hero.triggerHardpoint?.('signature',1.6)
+     return ok
    }
    if(id==='fracture'){
-     if(ruptureCD<=0&&actions.startAction('fracture')){rupture={age:0,stage:0};ruptureCD=6;sound.click();return true}
+     if(ruptureCD<=0&&actions.startAction('fracture')){hero.triggerHardpoint?.('fracture',1.4);rupture={age:0,stage:0};ruptureCD=6;sound.click();return true}
      return false
    }
    if(id==='rotary'){
-     if(nanoGunCD<=0){nanoGunTime=2.45;nanoGunCD=5.1;nanoGunShot=0;notify(kit.title+'   /   Rotary gun deployed',1.0);return true}
+     if(nanoGunCD<=0){hero.triggerHardpoint?.('rotary',2.5);nanoGunTime=2.45;nanoGunCD=5.1;nanoGunShot=0;notify(kit.title+'   /   Rotary gun deployed',1.0);return true}
      notify('Rotary gun   /   '+nanoGunCD.toFixed(1)+'s',.8);return false
    }
    if(id==='rockets'){
-     if(nanoRocketCD<=0){nanoRocketTime=kit?.modularPod?.36:.82;nanoRocketCD=kit?.modularPod?3.8:6.2;nanoRocketShot=0;notify(kit.title+'   /   Rocket pods fired',1.0);return true}
+     if(nanoRocketCD<=0){hero.triggerHardpoint?.('rockets',1.55);nanoRocketTime=kit?.modularPod?.36:.82;nanoRocketCD=kit?.modularPod?3.8:6.2;nanoRocketShot=0;notify(kit.title+'   /   Rocket pods fired',1.0);return true}
      notify('Rocket pods   /   '+nanoRocketCD.toFixed(1)+'s',.8);return false
    }
-   if(id==='blades')return !!actions.input('KeyY',yaw,landed&&!flying,true)
+   if(id==='blades'){const ok=!!actions.input('KeyY',yaw,landed&&!flying,true);if(ok)hero.triggerHardpoint?.('blades',1.25);return ok}
    if(id==='hammer'){
      if(shockCD>0){notify((kit?.heavySlam?'Seismic slam':'Nanohammer')+'   /   '+shockCD.toFixed(1)+'s',.8);return false}
      if(!actions.startAction('shock'))return false
+     hero.triggerHardpoint?.('hammer',1.3)
      const center=eye(),heavy=!!kit?.heavySlam,r=(heavy?28:kit?.refocuser?25.5:21)*kit.damage,dmg=(heavy?110:kit?.refocuser?94:78)*kit.damage
      if(actions.incidents.active)actions.incidents.area(center,r,dmg,up,'shock')
      const bossHit=bosses?.active?bosses.damage(center,r,dmg):0
@@ -1492,19 +1611,19 @@ async function launch(){
      notify(kit.title+'   /   '+(heavy?'Seismic slam':'Nanohammer impact'),1.1);return true
    }
    if(id==='drones'){
-     if(rescueDroneCD<=0){rescueDroneTime=9;rescueDroneCD=16;rescueDroneShot=0;notify(kit.title+'   /   Drone escort halo',1.1);return true}
+     if(rescueDroneCD<=0){hero.triggerHardpoint?.('drones',1.6);rescueDroneTime=9;rescueDroneCD=16;rescueDroneShot=0;notify(kit.title+'   /   Drone escort halo',1.1);return true}
      notify('Drone halo   /   '+rescueDroneCD.toFixed(1)+'s',.8);return false
    }
    if(id==='turret'){
-     if(autoTurretCD<=0){autoTurretTime=6;autoTurretCD=12;autoTurretShot=0;notify(kit.title+'   /   Auto-tracking shoulder gatling',1.1);return true}
+     if(autoTurretCD<=0){hero.triggerHardpoint?.('turret',6.0);autoTurretTime=6;autoTurretCD=12;autoTurretShot=0;notify(kit.title+'   /   Auto-tracking shoulder gatling',1.1);return true}
      notify('Auto-gatling   /   '+autoTurretCD.toFixed(1)+'s',.8);return false
    }
    if(id==='crab'){
-     if(crabCD<=0){crabTime=1.6;crabCD=6.5;crabShot=0;notify(kit.title+'   /   Crab cannon array',1.05);return true}
+     if(crabCD<=0){hero.triggerHardpoint?.('crab',1.9);crabTime=1.6;crabCD=6.5;crabShot=0;notify(kit.title+'   /   Crab cannon array',1.05);return true}
      notify('Crab cannon   /   '+crabCD.toFixed(1)+'s',.8);return false
    }
    if(id==='displacer'){
-     if(dispCD<=0){dispTime=.75;dispCD=7.2;dispFired=false;sound.combat('charge');notify(kit.title+'   /   Energy displacer cannon',1.05);return true}
+     if(dispCD<=0){hero.triggerHardpoint?.('displacer',1.4);dispTime=.75;dispCD=7.2;dispFired=false;sound.combat('charge');notify(kit.title+'   /   Energy displacer cannon',1.05);return true}
      notify('Energy displacer   /   '+dispCD.toFixed(1)+'s',.8);return false
    }
    if(id==='camo'){toggleCamo();return true}
@@ -1588,6 +1707,7 @@ async function launch(){
    if(veronica?.active||veronica?.dropping)veronica.reset()
    if(prehensile?.active)prehensile.reset()
    stats.flush();clearKeys();gear.clear();clearMotion();f1.clear()
+   restoreAllLimbs(limbState);towerLaunch.active=false;worldExp?.setLaunchWave?.(-1)
    visorOff()
    pos.copy(worldExp.penthousePos);vel.setScalar(0)
    yaw=Math.PI;pitch=-.04;flying=false;landed=true;diving=false
@@ -1595,7 +1715,7 @@ async function launch(){
    prehensile.stepOut({suit,pos,vel,yaw,silent:true,onStepOut:()=>{flying=false;landed=true;diving=false}})
    hints=0;stats.anchor();view.shadow()
    const bioEl=by('biomeTag');if(bioEl)setText(bioEl,biomeAt(pos,activeMap).label)
-   notify('STARK TOWER PENTHOUSE   /   Take the Glass Elevator [G] to B1 Garage & Hall of Armor!',3.0)
+   notify('STARK TOWER PENTHOUSE   /   Armor restored · Take Glass Elevator [G] to Hangar & Garage!',3.0)
  }
  function visitGarage(){
    if(actions.dead)return
@@ -1607,6 +1727,7 @@ async function launch(){
    if(veronica?.active||veronica?.dropping)veronica.reset()
    if(prehensile?.active)prehensile.reset()
    stats.flush();clearKeys();gear.clear();clearMotion();f1.clear()
+   restoreAllLimbs(limbState);towerLaunch.active=false;worldExp?.setLaunchWave?.(-1)
    visorOff()
    pos.copy(worldExp.garagePos);vel.setScalar(0)
    yaw=-Math.PI*.72;pitch=-.05;flying=false;landed=true;diving=false
@@ -1619,7 +1740,7 @@ async function launch(){
    syncGarageIsolation(true)
    hints=0;stats.anchor()
    const bioEl=by('biomeTag');if(bioEl)setText(bioEl,biomeAt(pos,activeMap).label)
-   notify('STARK GARAGE B1   /   Step onto center gantry for Suit Switcher · Fly South Exit Bay to Manhattan',3.2)
+   notify('STARK GARAGE B1   /   Armor restored · Center gantry for Suit Switcher · South Exit Bay to Launch Hangar',3.2)
  }
  function visitHangar(){
    if(actions.dead)return
@@ -1632,6 +1753,7 @@ async function launch(){
    if(veronica?.active||veronica?.dropping)veronica.reset()
    if(prehensile?.active)prehensile.reset()
    stats.flush();clearKeys();gear.clear();clearMotion();f1.clear()
+   restoreAllLimbs(limbState);towerLaunch.active=false;worldExp?.setLaunchWave?.(-1)
    visorOff()
    pos.copy(worldExp.hangarPos);vel.setScalar(0)
    yaw=Math.PI;pitch=.01;flying=false;landed=true;diving=false
@@ -1639,10 +1761,13 @@ async function launch(){
    heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
    hints=0;stats.anchor();view.shadow()
    const bioEl=by('biomeTag');if(bioEl)setText(bioEl,biomeAt(pos,activeMap).label)
-   notify('LAUNCH HANGAR   /   Hold W + Shift on the launch pad to lean forward, charge & launch to Manhattan!',3.2)
+   notify('STARK TOWER HANGAR   /   Hold W+Shift or press [G] on the launch rail to catapult out through the bay doors!',3.4)
  }
  function launchFromHangarExit(){
    if(actions.dead)return
+   const hgY=worldExp?.hangarY||146
+   const alreadyInHangar=activeMap==='city'&&!worldExp?.garage?.isInside?.(pos)&&Math.abs(pos.x-52)<34&&Math.abs(pos.y-hgY)<14&&pos.z>=-32&&pos.z<=34
+   const savedX=pos.x,savedZ=pos.z
    gantry?.closeSwitcher?.(false)
    worldExp?.garage?.closeElevator?.(false)
    setActiveMap('city')
@@ -1651,10 +1776,14 @@ async function launch(){
    if(prehensile?.active)prehensile.reset()
    stats.flush();clearKeys();gear.clear();clearMotion();f1.clear()
    visorOff()
-   const hgY=worldExp?.hangarY||146
-   pos.set(52,hgY+1.2,24.5)
-   yaw=Math.PI;pitch=.04;flying=true;landed=false;diving=false;opening=1;launchAge=0;launchAssist=false;deckLoad=0
-   vel.copy(direction(yaw,.125)).multiplyScalar(Math.min(kit.boost,54))
+   // Real physical catapult launch straight down the illuminated runway out through the open diamond bay doors (no teleport out!)
+   const startZ=alreadyInHangar?clamp(savedZ,-22,22):-12
+   const startX=alreadyInHangar?clamp(savedX,46,58):52
+   pos.set(startX,hgY+.22,startZ)
+   yaw=Math.PI;pitch=.02;flying=true;landed=false;diving=false;opening=1;launchAge=0;launchAssist=false;deckLoad=0
+   vel.set(0,.4,22)
+   towerLaunch.active=true;towerLaunch.t=0;towerLaunch.dur=1.38;towerLaunch.startZ=startZ;towerLaunch.startY=hgY+.22
+   worldExp?.setLaunchWave?.(0)
    heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
    aero.ignition(pos,heading,vel,suit?kit.color:null)
    fx.flash(pos.clone(),kit?.color??0x5cecff,3.2,.18)
@@ -1662,11 +1791,10 @@ async function launch(){
    sound.sonicBoom?.()
    hints=0;stats.anchor();view.shadow()
    const bioEl=by('biomeTag');if(bioEl)setText(bioEl,biomeAt(pos,activeMap).label)
-   notify('LAUNCH HANGAR   /   Launched to Manhattan!',2.2)
+   notify('STARK TOWER CATAPULT   /   Accelerating down launch rail through open bay doors!',2.2)
  }
  function launchFromGarageExit(){
    launchFromHangarExit()
-   notify('FLIGHT EXIT BAY   /   Launched out of Stark Tower Hangar to Manhattan!',2.4)
  }
  function reclaimLockAfterOverlay(){
    requestAnimationFrame(()=>{
@@ -1699,9 +1827,49 @@ async function launch(){
  }
  function makeWorldInteractHandlers(){
    return {
-     heal:n=>actions.heal(n),
+     heal:n=>{actions.heal(n);restoreAllLimbs(limbState)},
+     restoreLimbs:()=>{restoreAllLimbs(limbState);notify('STARK TOWER REPAIR   /   All armor limbs restored to 100%',1.5)},
      setPower:v=>{power=v},
      openForge:()=>suitForge?.open(),
+     openArcade:(gameId='tetris')=>{
+       penthouseActivity=null
+       starkArcade?.open(gameId)
+     },
+     toggleLoungeSofa:(seat)=>{
+       if(penthouseActivity?.kind==='sofa'){
+         penthouseActivity=null
+         notify('PENTHOUSE LOUNGE   /   Stood up from sectional sofa',1.4)
+         return
+       }
+       flying=false;landed=true;diving=false;vel.setScalar(0)
+       if(seat){pos.set(seat.x+0.8,seat.y+.02,seat.z)}
+       yaw=-Math.PI*.35;pitch=-.05
+       penthouseActivity={kind:'sofa',pos:seat}
+       power=1
+       notify('PENTHOUSE LOUNGE   /   Relaxing on sofa · [G] or [WASD] to stand up',2.4)
+     },
+     toggleTelescope:(scope)=>{
+       if(penthouseActivity?.kind==='telescope'){
+         penthouseActivity=null
+         notify('SKYLINE TELESCOPE   /   Exited harbor view',1.4)
+         return
+       }
+       flying=false;landed=true;diving=false;vel.setScalar(0)
+       yaw=Math.PI*.22;pitch=-.08
+       penthouseActivity={kind:'telescope',pos:scope}
+       notify('SKYLINE TELESCOPE   /   Panoramic Manhattan zoom · Move mouse or [G]/[Esc] to exit',2.4)
+     },
+     cycleJukebox:(mood)=>{
+       jukeboxTrack=(jukeboxTrack+1)%JUKEBOX_TRACKS.length
+       const tr=JUKEBOX_TRACKS[jukeboxTrack]
+       if(tr.notes)playJukeboxPulse(tr.notes)
+       notify(`VINYL JUKEBOX   /   ${tr.label} · Mood: ${mood?.label||'STARK CYAN'}`,2.2)
+     },
+     cyclePenthouseWeather:()=>{
+       nextPlayLighting()
+       changeWeather()
+       notify('SKY & WEATHER CONSOLE   /   Updated Manhattan skyline lighting & weather',2.0)
+     },
      openHall:()=>hall?.enter?.(suit),
      openTech:()=>progression?.open?.(),
      launchCars:()=>visitGrandPrix(true),
@@ -1736,7 +1904,9 @@ async function launch(){
  by('starkTowerBtn')?.addEventListener('click',()=>enterCityWithLoader('Initializing Stark Tower Penthouse & Hangar…',()=>{play();visitPenthouse()}))
  by('arcticBtn')?.addEventListener('click',()=>enterCityWithLoader('Streaming Arctic Snow Outpost…',()=>{play();visitArctic()}))
  function fireMultiTargetSalvo(){
+   if(!ensureSkillLimbAvailable('salvo'))return
    if(multiSalvoCD>0){notify(`MULTI-LOCK SALVO   /   ${multiSalvoCD.toFixed(1)}s`,.8);return}
+   hero.triggerHardpoint?.('salvo',1.45)
    const cap=suitForge?.modifiers?.multiLockCap||4
    const camDir=camera.getWorldDirection(new V()).normalize()
    const list=hostiles()
@@ -1958,7 +2128,7 @@ async function launch(){
  }
  let lastLockObj=null
  function overlayOpen(){
-   return !!(skillWheel?.isOpen||radialWheel?.isOpen||progression?.isOpen||keybinds?.isOpen||suitForge?.isOpen||photoMode?.active||gantry?.isSwitcherOpen||worldExp?.garage?.isElevatorOpen||hall?.active)
+   return !!(skillWheel?.isOpen||radialWheel?.isOpen||progression?.isOpen||keybinds?.isOpen||suitForge?.isOpen||starkArcade?.isOpen||photoMode?.active||gantry?.isSwitcherOpen||worldExp?.garage?.isElevatorOpen||hall?.active)
  }
  const lockGuard=createLockGuard({onPause:pause})
  document.addEventListener('pointerlockchange',()=>{
@@ -2171,6 +2341,15 @@ async function launch(){
        return
      }
    }
+   if(starkArcade?.isOpen){
+     if(k==='Escape'){e.preventDefault();starkArcade.close()}
+     return
+   }
+   if(penthouseActivity&&(k==='Escape'||k==='Space'||k==='KeyW'||k==='KeyA'||k==='KeyS'||k==='KeyD')){
+     const exited=penthouseActivity.kind
+     penthouseActivity=null
+     if(k==='Escape'){e.preventDefault();notify(exited==='sofa'?'PENTHOUSE LOUNGE   /   Stood up':'SKYLINE TELESCOPE   /   Exited',1.2);return}
+   }
    if(skillWheel.isOpen&&k==='Escape'){e.preventDefault();skillWheel.close(false);return}
    if(radialWheel.isOpen&&(k==='Escape'||keybinds.matches('radialWheel',e))){
      e.preventDefault();radialWheel.close();return
@@ -2229,11 +2408,17 @@ async function launch(){
      else if(k==='KeyR'){prehensile.reset();reset()}
      return
    }
-   if(keybinds.matches('interact',e)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+   const inStarkInterior=activeMap==='city'&&['penthouse','hangar','garage'].includes(biomeAt(pos,activeMap).id)
+   const wantStarkInteract=keybinds.matches('interact',e)||(inStarkInterior&&k==='KeyE'&&!flying&&!actions.holding&&!kit?.rivals&&!kit?.model51)
+   if(wantStarkInteract&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
      if(gantry.occupied){e.preventDefault();gantry.toggleSwitcher();return}
      if(workshopNpcs?.interact(pos)){e.preventDefault();return}
      if(worldExp?.interact?.(pos,makeWorldInteractHandlers())){e.preventDefault();sound.click?.();return}
-     if(worldExp?.garage?.isInside?.(pos)){e.preventDefault();return}
+     if(inStarkInterior||worldExp?.garage?.isInside?.(pos)){
+       e.preventDefault()
+       if(k==='KeyG')notify('STARK TOWER   /   Walk closer to Arcade, Sofa, Bar, Jukebox, Telescope, Holo-Table or Elevator',1.6)
+       return
+     }
    }
    if(gantry.occupied&&(k==='ArrowLeft'||k==='ArrowRight')){gantry.swap(k==='ArrowRight'?1:-1);return}
    if(k==='Backspace'||k==='Home'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
@@ -2530,10 +2715,16 @@ async function launch(){
      notify('AERIAL MELEE LUNGE!',.9)
    }
    if(k==='Space'&&!flying&&landed&&!atmosphere?.iceStalled)preload=.001
-   if(['KeyJ','KeyK','KeyL','KeyB','Digit2','Digit3','Digit4','Tab'].includes(k))actions.input(k,yaw,landed&&!flying)
+   if(['KeyJ','KeyK','KeyL','KeyB','Digit2','Digit3','Digit4','Tab'].includes(k)){
+     const directSkill=k==='Digit2'?'salvo':k==='Digit3'?'fire':k==='Digit4'?'sweep':null
+     if(directSkill&&!ensureSkillLimbAvailable(directSkill))return
+     const acted=actions.input(k,yaw,landed&&!flying)
+     if(acted&&directSkill)hero.triggerHardpoint?.(directSkill,1.5)
+   }
    if((actions.state.action==='sweep'||actions.state.action==='nanoblade')&&k!=='KeyR'&&k!=='KeyP'&&k!=='Escape'&&k!=='KeyH'&&k!=='KeyM')return
    if(actions.state.action==='backroll'&&(k==='KeyV'||k==='KeyF'))return
    if(k==='KeyV'&&landed&&!flying&&!atmosphere?.iceStalled){
+     if(!ensureFlightLimbAvailable())return
      const vault=pressed('KeyS')&&!actions.busy&&aero.spring(pos,vel,direction(yaw,0))
      flying=true;landed=false
      if(vault){pos.y+=.008;preload=0}
@@ -2543,8 +2734,16 @@ async function launch(){
      if(handleAirStuntKey(k,e))return
    }
    if(k==='KeyU'&&!flying&&!manual.pinned)notify(hintFor(jumpTip,psJump,padJump),1.25)
-   if(k==='KeyR'){if(invasion.active)play(false,true);else reset();return}
+   if(k==='KeyR'){
+     if(!e.ctrlKey&&hasDamagedLimb()){
+       if(!e.repeat)notify(landed&&!flying?(isNanotechArmor(kit)?'NANO FIELD REPAIR   /   Hold [R] to reconstruct torn armor plates…':'FIELD REPAIR   /   Hold [R] to repair torn armor plates…'):'LAND FIRST   /   Hold [R] on ground to repair armor pieces',1.3)
+       return
+     }
+     if(invasion.active)play(false,true);else reset();return
+   }
    if(k==='KeyX'&&ruptureCD<=0&&actions.startAction('fracture')){
+     if(!ensureSkillLimbAvailable('fracture'))return
+     hero.triggerHardpoint?.('fracture',1.4)
      rupture={age:0,stage:0}
      ruptureCD=6
      sound.click()
@@ -2557,6 +2756,7 @@ async function launch(){
    if(k==='KeyF'&&!e.ctrlKey&&!e.metaKey){
      if(e.altKey){
        if(atmosphere?.iceStalled){notify('Thrusters frozen   /   Drop altitude or hold [F] Unibeam to thaw!',1.2);return}
+       if(!flying&&!ensureFlightLimbAvailable())return
        diving=false;flying=!flying
        if(flying){if(landed)depart(0);landed=false;vel.y=Math.max(vel.y,11);pos.y+=.12}
        return
@@ -2585,6 +2785,8 @@ async function launch(){
      const painted=advancedCombat.releaseMissilePaint()
      const canFirePainted=shouldUseMissilePaintOnF({quadControls:model.controls?.quadControls,activeSkillId:skillWheel?.getActive?.()?.id||'',skillWheelOpen:skillWheel?.isOpen})
      if(canFirePainted&&painted.length>0){
+       if(!ensureSkillLimbAvailable('salvo'))return
+       hero.triggerHardpoint?.('salvo',1.55)
        const launchFrom=eye()
        const salvoMult=suitForge?.modifiers?.salvoMult||1
        for(let i=0;i<painted.length;i++){
@@ -2769,6 +2971,31 @@ async function launch(){
      }
      return
    }
+   if(towerLaunch.active){
+     towerLaunch.t+=dt
+     const u=clamp(towerLaunch.t/towerLaunch.dur,0,1)
+     const smooth=u*u*(3-2*u)
+     const spd=18+46*smooth
+     pos.x=damp(pos.x,52,10,dt)
+     pos.z+=spd*dt
+     const clearPortal=pos.z>26
+     if(clearPortal)pos.y+=(4.5+5.5*u)*dt
+     else pos.y=damp(pos.y,towerLaunch.startY+.42,8,dt)
+     vel.set(0,clearPortal?6.8:.4,spd)
+     yaw=Math.PI;pitch=clearPortal?.09:.02
+     flying=true;landed=false;diving=false
+     boost=Math.max(boost,.92)
+     shake=Math.max(shake,.04*(1-u*.45))
+     heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
+     worldExp?.setLaunchWave?.(u)
+     if(u>=1||pos.z>=62){
+       towerLaunch.active=false
+       worldExp?.setLaunchWave?.(-1)
+       vel.set(0,7.2,Math.min(kit.boost,52))
+       notify('MANHATTAN AIRSPACE   /   Clear of Stark Tower launch bay!',1.8)
+     }
+     return
+   }
    const priorAir=flying||!landed,fall=vel.y,approachSpeed=Math.hypot(vel.x,vel.z)
    let side=touch.side||pad.side||(+pressed('KeyD')-pressed('KeyA')),forward=touch.forward||pad.forward||(+pressed('KeyW')-pressed('KeyS'))
    acro.update(dt,flying&&!diving)
@@ -2784,7 +3011,7 @@ async function launch(){
    }
    // Check active launch pad: Stark Tower Launch Hangar runway, B1 Garage launch tunnel, or legacy deck.
    const hgY=worldExp?.hangarY||146
-   const onHangarPad=activeMap==='city'&&!flying&&Math.abs(pos.x-52)<5.6&&pos.z>=-14.5&&pos.z<=22.5&&Math.abs(pos.y-(hgY+.17))<.35
+   const onHangarPad=activeMap==='city'&&!flying&&Math.abs(pos.x-52)<6.5&&pos.z>=-24&&pos.z<=28&&Math.abs(pos.y-(hgY+.17))<.55
    const onGaragePad=activeMap==='city'&&!flying&&!!worldExp?.garage?.isInside?.(pos)&&Math.abs(pos.x-52)<5.6&&pos.z>=10&&pos.z<=89&&Math.abs(pos.y+42)<.45
    const onLegacyDeck=!flying&&Math.abs(pos.x-deck.x)<4.4&&pos.z<=deck.apron&&pos.z>deck.exit&&Math.abs(pos.y-deck.top-.17)<.22
    if(onLegacyDeck&&hitCount&&time>=nextPadCheck)checkPad()
@@ -2826,8 +3053,9 @@ async function launch(){
      yaw=padEval.nextYaw
      pitch=padEval.nextPitch
      if(padEval.launchTriggered){
-       if(activePad.id==='garage'){
-         launchFromGarageExit()
+       if(activePad.id==='garage'||activePad.id==='hangar'){
+         launchFromHangarExit()
+         return
        }else{
          flying=true;landed=launchAssist=false;preload=deckLoad=0
          forward=1;opening=1;launchAge=0
@@ -2849,12 +3077,15 @@ async function launch(){
    }
    if(!rolling)rollPulse=false
    if((climb>0||preload>0)&&!flying&&!rolling){
-     preload+=dt
-     if(preload>=.115||!landed&&preload<.02){
-       const pushed=landed&&!launchAssist
-       actions.startAction('launch');flying=true;landed=false;vel.y=10;preload=0
-       if(pushed)depart(forward)
-       if(vel.y>0)pos.y+=.035
+     if(!ensureFlightLimbAvailable()){preload=0}
+     else{
+       preload+=dt
+       if(preload>=.115||!landed&&preload<.02){
+         const pushed=landed&&!launchAssist
+         actions.startAction('launch');flying=true;landed=false;vel.y=10;preload=0
+         if(pushed)depart(forward)
+         if(vel.y>0)pos.y+=.035
+       }
      }
    }
    // Ranged attacks own the arms. Keep steering and the flight motor live.
@@ -3263,7 +3494,7 @@ async function launch(){
      shotDelay,winding,twinPulse:suit===11&&!rmb&&((winding?hand+1:hand)%3===0),shieldLife:gear.shieldLife,shockCD,nanoGun:nanoGunPose,nanoRockets:nanoRocketPose,crabCannon:crabPose,displacer:dispPose,rescueDrones:rescueDronePose,stealthCamo:kit?.model51?(model51?.stealthPose||0):stealthCamoPose,autoTurret:autoTurretPose,turretYaw,rivalsOverdrive:kit?.model51?(model51?.overdrivePose||0):(rivals?.overdrivePose||0),rivalsMissiles:kit?.model51?(model51?.missilePose||0):(rivals?.missilePose||0),rivalsUnibeam:kit?.model51?(model51?.beamActive?1:0):(rivals?.unibeamActive?1:0),rivalsPulse:kit?.model51?(model51?.pulsePose||0):(rivals?.pulsePose||0),rivalsUltWindup:kit?.model51?(model51?.ultWindup||0):(rivals?.ultWindup||0),tetherTarget:gear.target,pathPitch:freeFlight&&ranged?actualPitch:undefined,sightPitch:pitch,
       pathYaw:flightAngle,loop:acro.loop,cork:acro.cork,wallKick:acro.kick,liftBurst:boostLift/.22,
      run:landed?run:0,fly:+flying,boost:Math.max(boost,flying?(kit?.model51?(model51?.overdrivePose||0):(rivals?.overdrivePose||0)):0),bank,aim:aim||(kit?.rivals&&rivals?.unibeamActive?1:0)||(kit?.model51&&model51?.beamActive?1:0)||(atmosphere?.unibeamOverdrive?1:0)||cbAimBoost,fire:Math.max(fire,chargedBeamState.continuousActive||chargedBeamState.burstActive||wristLaserFiring?1:chargedBeamState.progress*.85)||(kit?.rivals&&((tapRepulsorPulse&&rmb&&!cbSuppress)||rivals?.unibeamActive)?1:0)||(kit?.model51&&((!m51WeaponMode.useStandardRepulsor&&tapRepulsorPulse&&rmb&&!cbSuppress)||model51?.beamActive)?1:0),pitch:circuit||screw?0:aim>.05||fire>.1||cbAimBoost>0||atmosphere?.unibeamOverdrive||['chest','salvo','beam','flame'].includes(actions.state.action)?pitch:actualPitch,suit,model51Skin:kit?.model51?getModel51SkinForMode(model51?.mode||'assault'):model51Skin,model51Mode:model51?.mode||'assault',powerMode:powerRouter?.mode||'balanced',
-     ...actions.state,breach:brace,grounded:landed,sprint,turn,vy:vel.y,hand:(rmb||chargedBeamState.burstActive||chargedBeamState.continuousActive||wristLaserFiring)?1:(winding?hand%2:Math.max(0,hand-1)%2),
+     ...actions.state,limbState,breach:brace,grounded:landed,sprint,turn,vy:vel.y,hand:(rmb||chargedBeamState.burstActive||chargedBeamState.continuousActive||wristLaserFiring)?1:(winding?hand%2:Math.max(0,hand-1)%2),
      strafe,brake:braking,land:Math.max(landing,preload*.36*8),drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,dive:+diving,vertical:clamp(vel.y/20,-1,1)})
    if(preload>0){
      for(const foot of hero.feet){
@@ -3381,10 +3612,10 @@ async function launch(){
        sweepView,rollView,tracking,opening,tunnel,runwayLens,glide,plantView,orbit,melee:meleeView,
        fovBoost:camFeel.fovBoost,distLag:camFeel.distLag,turnLead:camFeel.turnLead,rollBoost:camFeel.rollBoost
      })
-     const desired=rivalsCam.fov+4.2*aero.front.gain+Math.sin(aero.flip*.5)**2*6
+     const desired=penthouseActivity?.kind==='telescope'?22:penthouseActivity?.kind==='sofa'?66:(rivalsCam.fov+4.2*aero.front.gain+Math.sin(aero.flip*.5)**2*6)
      camera.fov=damp(camera.fov,desired,7.6,dt)
-     camDist=damp(camDist,rivalsCam.dist,7.2,dt)
-     offset=damp(offset,rivalsCam.lateralOffset,7.6,dt)
+     camDist=damp(camDist,penthouseActivity?.kind==='telescope'?0.2:penthouseActivity?.kind==='sofa'?3.6:rivalsCam.dist,7.2,dt)
+     offset=damp(offset,penthouseActivity?.kind==='telescope'?0:rivalsCam.lateralOffset,7.6,dt)
      const base=pos.clone().addScaledVector(up,rivalsCam.baseHeight)
      const vertical=new V().crossVectors(lateral,heading)
      base.y+=Math.min(.018,vel.length()*.0015)*-Math.cos(4*Math.PI*(hero.stridePhase-.094))*(landed&&!actions.busy?1:0)
@@ -3511,6 +3742,7 @@ async function launch(){
    const sight=actions.sight(camera.position,axis,invasion.active?1560:680)
    const end=sight?sight.point:camera.position.clone().addScaledVector(axis,660)
    const armIdx=rmb?1:(hand%2)
+   if(!ensureSkillLimbAvailable(armIdx===1?'repulsor_right':'repulsor_left')){winding=queuedShot=false;return}
    const emitter=orb?hero.limbs[armIdx].elbow.getObjectByName('bracer'):null
    const a=emitter?emitter.localToWorld(new V(0,0,0)):hero.palms[armIdx].getWorldPosition(new V())
    const d=end.clone().sub(a).normalize()
@@ -3799,6 +4031,35 @@ async function launch(){
        setText(comboEl.lastElementChild,records.score.toLocaleString()+' PTS')
      }
    }
+   const limbHudEl=by('limbHud')
+   if(limbHudEl){
+     const showLimbs=mode==='play'&&!prehensile?.active&&!f1?.driving&&!pier?.riding
+     limbHudEl.hidden=!showLimbs
+     if(showLimbs){
+       const nanoMode=isNanotechArmor(kit)
+       let anyTorn=false
+       for(const pill of limbHudEl.querySelectorAll('.limb-pill')){
+         const z=pill.dataset.limb
+         const v=limbState.zones[z]??1
+         const torn=v<=LIMB_TORN_THRESHOLD
+         if(torn)anyTorn=true
+         pill.dataset.state=torn?'torn':(nanoMode&&v<.99?'nano':v<.62?'warn':'ok')
+       }
+       const repHint=by('limbRepairHint')
+       if(repHint){
+         const dmgd=hasDamagedLimb()
+         repHint.hidden=!dmgd
+         if(dmgd){
+           const txt=limbState.repairProgress>.01
+             ?`REPAIRING ARMOR · ${Math.round(limbState.repairProgress*100)}%`
+             :nanoMode
+               ?(anyTorn?'HOLD [R] NANO-REPAIR · USE SKILL TO REDISTRIBUTE':'ARMOR PIECE DAMAGED · HOLD [R] ON GROUND')
+               :(anyTorn?'HOLD [R] REPAIR · SWAP SUIT · STARK TOWER':'ARMOR PIECE DAMAGED · HOLD [R] ON GROUND')
+           setText(repHint,txt)
+         }
+       }
+     }
+   }
  }
  const meter=by('meter19')
  let msTotal=0,frames=0
@@ -4021,7 +4282,7 @@ async function launch(){
          }
          carrier.update(step,pos,!flying&&landed)
          motion(step)
-         if(activeMap==='city'){
+         if(activeMap==='city'&&!towerLaunch.active){
            const pr=veronica?.active?.75:prehensile?.active?.32:.45
            if(f1?.separate)f1.separate(pos,vel,pr)
            if(worldExp?.separate)worldExp.separate(pos,vel,pr)
@@ -4034,6 +4295,28 @@ async function launch(){
          airLungeCD=Math.max(0,airLungeCD-dt)
          const passiveRegen=(powerRouter?.spec?.hpRegen||0)+(suitForge?.modifiers?.hpRegen||0)
          if(passiveRegen>0)actions.heal(passiveRegen*dt)
+         // Armor pieces NEVER auto-regenerate out of combat (for mechanical OR nanotech suits).
+         // Players repair damaged/torn pieces via Hold [R] on ground, suit swap, Tower visit,
+         // or nanotech on-demand limb mass redistribution when activating a torn limb.
+         if(pressed('KeyR')&&!flying&&landed&&!prehensile?.active&&hasDamagedLimb()){
+           const rep=stepFieldRepair(limbState,dt,(suitForge?.modifiers?.repairSpeedMult||1)*(isNanotechArmor(kit)?0.9:1))
+           if(Math.random()<dt*2.4)fx.flash(eye(),isNanotechArmor(kit)?0x5cecff:0xffc857,0.55,.05)
+           if(rep.completed){
+             actions.heal(35);fx.wave(eye(),5.5);sound.click?.()
+             notify(isNanotechArmor(kit)?'NANO RECONSTRUCTION COMPLETE   /   All armor pieces restored!':'FIELD REPAIR COMPLETE   /   All armor pieces restored!',1.8)
+           }
+         }else if(limbState.repairProgress>0){
+           limbState.repairProgress=Math.max(0,limbState.repairProgress-dt*.65)
+         }
+         // Penthouse Lounge Jukebox ambient synth pulse when inside Stark Penthouse
+         if(jukeboxTrack>0&&biomeAt(pos,activeMap).id==='penthouse'){
+           jukeboxTimer-=dt
+           if(jukeboxTimer<=0){
+             jukeboxTimer=1.65
+             playJukeboxPulse(JUKEBOX_TRACKS[jukeboxTrack]?.notes)
+           }
+         }
+         if(penthouseActivity&&biomeAt(pos,activeMap).id!=='penthouse')penthouseActivity=null
          if(ultronGlitchTimer>0){
            ultronGlitchTimer=Math.max(0,ultronGlitchTimer-dt)
            const gEl=by('ultronGlitch');if(gEl)gEl.hidden=ultronGlitchTimer<=0
@@ -4329,7 +4612,7 @@ async function launch(){
    scheduleNext()
  }
  addEventListener('resize',()=>{if(mode==='pause')view.render(time,pos)})
- if(DEBUG)window.pilot={preflight,touch,carrier,deckFight,invasion,arena,hall,gantry,visor,bosses,heavyUnits,landmarks2,damageControl,workshopNpcs,adaptiveMusic,menuGroups,advancedCombat,prehensile,atmosphere,chargedBeam:chargedBeamState,chargedBeamFx,wristLaser:wristLaserState,wristLaserFx,rivals,model51,jarvisVoice,progression,dynamicEvents,suitSigs,keybinds,photoMode,radialWheel,skillWheel,visitMeridian,visitGrandPrix,visitPenthouse,visitHangar,visitGarage,visitArctic,setActiveMap,get activeMap(){return activeMap},get model51Skin(){return model51Skin},worldExp,veronica,suitForge,castWingman,grapple,powerRouter,f1,sound,options,pad,fx,projectiles,missiles,rounds,works30,pier,stats,acro,bay,port,actions,setSuit,applyModel51Skin,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,damageAll,play,pause,pose,motion,cameraFrame,shoot,shootButton,step(sec){frame(prev+sec*1000)},
+ if(DEBUG)window.pilot={preflight,touch,carrier,deckFight,invasion,arena,hall,gantry,visor,bosses,heavyUnits,landmarks2,damageControl,workshopNpcs,adaptiveMusic,menuGroups,advancedCombat,prehensile,atmosphere,chargedBeam:chargedBeamState,chargedBeamFx,wristLaser:wristLaserState,wristLaserFx,rivals,model51,jarvisVoice,progression,dynamicEvents,suitSigs,keybinds,photoMode,radialWheel,skillWheel,visitMeridian,visitGrandPrix,visitPenthouse,visitHangar,visitGarage,visitArctic,setActiveMap,get activeMap(){return activeMap},get model51Skin(){return model51Skin},worldExp,veronica,suitForge,starkArcade,castWingman,grapple,powerRouter,f1,sound,options,pad,fx,projectiles,missiles,rounds,works30,pier,stats,acro,bay,port,actions,setSuit,applyModel51Skin,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,damageAll,play,pause,pose,motion,cameraFrame,shoot,shootButton,step(sec){frame(prev+sec*1000)},
   look(a,b){yaw=a;pitch=b}, setFly(v){flying=v},state:()=>({mode,suit,aim,fire,lmb,rmb,chargedBeam:{...chargedBeamState},cameraDist:camera.position.distanceTo(pos),cameraFov:camera.fov,dusk:view.dusk,night:view.night,wingCarry,launchAssist,kneel,flare,brace,glideAge,glidePose,glidePrep,glideSide,combat:actions.stats(),equipment:gear.stats(),hitCount,drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,maneuver:acro.name||aero.label,position:pos.toArray(),speed:vel.length(),flying,landed,power,boost,shockCD,time,yaw,pitch,scale,lastfps,render:{...scene.userData.frameInfo},mem:{...view.renderer.info.memory}})}
  scheduleNext()
 }

@@ -2174,22 +2174,26 @@ export function createBuildings(scene,lots) {
           stats.area+=count*stepX*stepZ;
           stats.collapses++;
           traces.clearWall(t.id);
+          scene.userData.onBuildingDamage?.(t,point,radius,!grid.includes(1)||count>=12);
           if((shear&&pristine||pulse&&continuous)&&count>=180&&!isDeck(t))
             queueDrop(t,loose,count,point,roof,pristine);
           else collapse(t,loose,count,point,roof);
-        }else if(!pulse&&bays>=6){
-          // A direct break can consume an entire low-rise without leaving
-          // any unsupported storeys. Still leave debris at that footprint.
-          const gone=!grid.includes(1);
-          const p=gone?new V(t.x,1.3,t.z):
-            new V(clamp(x,t.base,t.base+t.w),clamp(y,.4,t.top),clamp(z,t.back,t.back+t.d));
-          if(gone){
-            stats.collapses++;
-            traces.clearWall(t.id);
-            scene.userData.onCollapse?.(p,max(t.w,t.d),'settle');
+        }else{
+          scene.userData.onBuildingDamage?.(t,point,radius,!grid.includes(1));
+          if(!pulse&&bays>=6){
+            // A direct break can consume an entire low-rise without leaving
+            // any unsupported storeys. Still leave debris at that footprint.
+            const gone=!grid.includes(1);
+            const p=gone?new V(t.x,1.3,t.z):
+              new V(clamp(x,t.base,t.base+t.w),clamp(y,.4,t.top),clamp(z,t.back,t.back+t.d));
+            if(gone){
+              stats.collapses++;
+              traces.clearWall(t.id);
+              scene.userData.onCollapse?.(p,max(t.w,t.d),'settle');
+            }
+            dust.bedding(p,gone?max(t.w,t.d):min(24,max(12,radius*2.7)),t,
+              gone?min(50,ceil(bays*.64)):clamp(ceil(bays*.12),2,8),gone?null:dir);
           }
-          dust.bedding(p,gone?max(t.w,t.d):min(24,max(12,radius*2.7)),t,
-            gone?min(50,ceil(bays*.64)):clamp(ceil(bays*.12),2,8),gone?null:dir);
         }
         if(isDeck(t))lost+=dropSpans(t,severedBays(t));
         removed+=lost+count;
@@ -2531,6 +2535,7 @@ export function createBuildings(scene,lots) {
     if(changed.size){field.mark();field.flush();borough.sync(true)}
     damageCost=0;surfaces.clear();pending.clear();changed.clear();detailing.clear();falling.length=0;dust.reset();traces.reset();salvage.reset();
     hardware.reset();stats.area=stats.collapses=0;
+    scene.userData.onBuildingsReset?.();
   }
   function dispose() {
     reset();salvage.dispose();dust.dispose();traces.dispose();borough.dispose();chunks.forEach(remove);mat.dispose();field.texture.dispose();

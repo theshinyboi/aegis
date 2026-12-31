@@ -21,7 +21,9 @@ import {
   NANO_SWEEP_FRAG_DECL,
   NANO_SWEEP_FRAG_BODY
 } from './nanotech-suitup.js';
-import {computeArmorTearState} from './combat-physics.js';
+import {computeArmorTearState,isNanotechArmor} from './combat-physics.js';
+import {createArmorHardpoints} from './armor-hardpoints.js';
+import {createNanoParticleSwarm} from './nano-particles.js';
 
 function armorMaterial() {
   const detail={value:0},finishMap={value:null};
@@ -1826,6 +1828,8 @@ export function createHero(scene) {
   wristLaserGroup.visible=false;
   const rightArmJoint=limbs[1]?.elbow||limbs[0]?.elbow;
   if(rightArmJoint)rightArmJoint.add(wristLaserGroup);
+  const hardpoints=createArmorHardpoints({limbs,shoulders,chest});
+  const nanoSwarm=createNanoParticleSwarm(root);
   let lastTearTier=0,tearState=computeArmorTearState(1);
   let suit=-1,latch=0,auxiliary,baseArmorHidden=false,model51Skin='classic',lastStealthCloak=0;
   const applyModel51SkinColors=()=>{
@@ -1923,22 +1927,39 @@ export function createHero(scene) {
       const rendered=rivalsEndgame.update(dt,state);
       syncBaseArmorVisibility(rendered);
     }
-    // Progressive outer armor plate tearing & restoration (Item #3)
-    const showShoulderR=tearState.shoulderRightIntact;
-    const showShoulderL=tearState.shoulderLeftIntact;
-    const showForearms=tearState.forearmsIntact;
-    const showGreaves=tearState.chestGreavesIntact;
+    // Progressive outer armor plate tearing & 5-zone limb integrity visibility
+    const lz=state.limbState?.zones;
+    const showShoulderR=tearState.shoulderRightIntact&&((lz?.shoulders??1)>0.22);
+    const showShoulderL=tearState.shoulderLeftIntact&&((lz?.shoulders??1)>0.22);
+    const showLeftArm=tearState.forearmsIntact&&((lz?.leftArm??1)>0.22);
+    const showRightArm=tearState.forearmsIntact&&((lz?.rightArm??1)>0.22);
+    const showLegs=tearState.chestGreavesIntact&&((lz?.legs??1)>0.22);
     if(!glbLive){
       if(limbs[1]?.guard)limbs[1].guard.visible=showShoulderR;
       if(limbs[0]?.guard)limbs[0].guard.visible=showShoulderL;
-      for(const lm of limbs){
-        if(lm.blade)lm.blade.visible=showForearms;
-        if(lm.fin)lm.fin.visible=showGreaves;
-      }
+      if(limbs[0]?.blade)limbs[0].blade.visible=showLeftArm;
+      if(limbs[1]?.blade)limbs[1].blade.visible=showRightArm;
+      if(limbs[2]?.fin)limbs[2].fin.visible=showLegs;
+      if(limbs[3]?.fin)limbs[3].fin.visible=showLegs;
       for(const sh of shutters){
-        if(!showGreaves&&sh.scoop)sh.scoop.visible=false;
-        else if(sh.scoop)sh.scoop.visible=true;
+        if(sh.scoop)sh.scoop.visible=showLegs&&((lz?.torso??1)>0.22);
       }
+    }
+    // Articulated skill weapon hardpoints (wrist laser, flamethrower, shoulder missiles & coil turret, chest aperture)
+    if(!state.showcase&&!state.statue){
+      const hpAction=state.wristLaserFiring?'lasers':(state.action||'');
+      hardpoints.update(dt,{action:hpAction});
+      const nanoOn=isNanotechArmor(suits[suit]);
+      const pal=suit===35?getModel51Skin(model51Skin).palette:(finishes[suit]||[]);
+      nanoSwarm.update(dt,{
+        active:nanoOn,
+        limbState:state.limbState||null,
+        time:state.time||0,
+        accentHex:pal[7]||0x5cecff,
+        shellHex:pal[2]||0xd63638
+      });
+    }else{
+      nanoSwarm.clear();
     }
     // Right-forearm wrist laser emitter visibility & pulse glow (Item #9)
     const showWL=Boolean(!state.showcase&&!state.statue&&(state.wristLaserEquipped||state.wristLaserFiring));
@@ -1992,6 +2013,9 @@ export function createHero(scene) {
     return next;
   }
   return {...rig,update,setSuit,setModel51Skin,quality,assembly,nanotechSuitUp,rivalsEndgame,material:armor.material,applyLivery,setBattleDamage,setArmorTear,wristLaserMuzzle,
+    hardpoints,nanoSwarm,
+    triggerHardpoint(skill,dur){return hardpoints.trigger(skill,dur)},
+    triggerNanoTransfer(fromZone,toZone,dur){nanoSwarm.triggerTransfer(fromZone,toZone,dur)},
     armorMaterial(i){const a=armorMaterial();a.set(i);return a.material},
     get stridePhase(){return motion.phase},
     get tearState(){return {...tearState}},

@@ -127,11 +127,11 @@ export function deckActor(type,id) {
   root.add(body)
   const p=root.position
   const actor={type,crew,robot,height,root,p,body,near,far,hips,chest,head,legs,arms,id,phase:id*1.72,gtaNpc:null}
-  if(!robot) {
+  if(crew) {
     ensureCharacterPackLoaded()
     const mountGtaDeckActor=()=>{
       if(actor.gtaNpc||!isCharacterPackReady())return
-      const arch=pickNpcArchetype(id,crew?'crew':'gang')
+      const arch=pickNpcArchetype(id,'crew')
       const npc=createGtaNpcInstance(arch.id)
       if(!npc)return
       npc.setStatureMultiplier(height)

@@ -1,7 +1,6 @@
 import {patrolKit} from './people21.js'
 import * as T from 'three'
 import {computeKnockbackImpulse,computeThrowVelocity,stepRagdollPhysics} from './combat-physics.js'
-import {isCharacterPackReady,onCharacterPackReady,createGtaNpcInstance,pickNpcArchetype,ensureCharacterPackLoaded} from './aegis-character-pack.js'
 
 const V=T.Vector3, UP=new V(0,1,0), DOWN=new V(0,-1,0)
 const {PI,sin,cos,max,min,abs,exp}=Math
@@ -198,19 +197,7 @@ function fighter(role,index){
  }
  const root=new T.Group()
  root.add(body);root.scale.setScalar(scale)
- const rig={root,body,hips,chest,head,arms,legs,scale,elite,leader,jet,gtaNpc:null}
- ensureCharacterPackLoaded()
- const mountGtaFighter=()=>{
-  if(rig.gtaNpc||!isCharacterPackReady())return
-  const arch=pickNpcArchetype(index+(leader?5:elite?2:0),'gang')
-  const npc=createGtaNpcInstance(arch.id)
-  if(!npc)return
-  rig.gtaNpc=npc
-  root.add(npc.root)
-  body.visible=false
- }
- mountGtaFighter()
- onCharacterPackReady(mountGtaFighter)
+ const rig={root,body,hips,chest,head,arms,legs,scale,elite,leader,jet}
  return rig
 }
 
@@ -469,9 +456,6 @@ function animate(e,t,dt){
  }
  body.material.emissive.setHex(e.flash>0?0xffab7e:cast||draw?0xff3814:0x000000)
  body.material.emissiveIntensity=e.flash>0?e.flash*5:.066*u
- if(e.rig.gtaNpc){
-   e.rig.gtaNpc.syncFromProceduralRig(e.rig,0.93)
- }
  root.updateMatrixWorld(true)
 }
 

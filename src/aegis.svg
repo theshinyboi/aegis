@@ -1,23 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="wordmark" viewBox="0 0 388 90" fill="none" stroke="none" role="img" aria-label="JERICHO">
+<svg xmlns="http://www.w3.org/2000/svg" class="wordmark" viewBox="0 0 492 96" fill="none" stroke="none" role="img" aria-label="JERICHO">
   <title>JERICHO</title>
   <defs>
-    <linearGradient id="titanium" x1="0" x2=".065" y1="0" y2="1"><stop stop-color="#ffffff"/><stop offset=".46" stop-color="#e8f9ff"/><stop offset=".48" stop-color="#b6e4f7"/><stop offset="1" stop-color="#6caed1"/></linearGradient>
-    <linearGradient id="holo" x1="0" x2=".07" y1="0" y2="1"><stop stop-color="#d2fcff"/><stop offset=".42" stop-color="#5cf2ff"/><stop offset=".68" stop-color="#00b4ff"/><stop offset="1" stop-color="#0076e0"/></linearGradient>
+    <linearGradient id="jerichoFace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="56%" stop-color="#f4f8fc"/>
+      <stop offset="100%" stop-color="#d7e4f2"/>
+    </linearGradient>
+    <filter id="jerichoGlow" x="-8%" y="-20%" width="116%" height="145%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3.4" result="blur"/>
+      <feFlood flood-color="#ffffff" flood-opacity="0.34" result="glowColor"/>
+      <feComposite in="glowColor" in2="blur" operator="in" result="softGlow"/>
+      <feMerge>
+        <feMergeNode in="softGlow"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
   </defs>
-  <g transform="translate(14 4) skewX(-8)">
-    <!-- J (holographic cyan anchor) -->
-    <path fill="url(#holo)" d="M12 0H48V62L36 82H6L0 70V54H16V64H28V16H12Z"/>
-    <!-- E -->
-    <path fill="url(#titanium)" d="M60 0H104L101 16H78V32H99V48H78V66H103L100 82H60Z"/>
-    <!-- R -->
-    <path fill="url(#titanium)" fill-rule="evenodd" d="M114 0H150L162 12V34L151 44L163 82H143L133 48H132V82H114ZM132 16V33H143V16Z"/>
-    <!-- I -->
-    <path fill="url(#titanium)" d="M174 0H194V82H174Z"/>
-    <!-- C -->
-    <path fill="url(#titanium)" d="M218 0H252L249 16H226V66H252L249 82H218L206 70V12Z"/>
-    <!-- H -->
-    <path fill="url(#titanium)" d="M262 0H280V32H296V0H314V82H296V48H280V82H262Z"/>
-    <!-- O -->
-    <path fill="url(#titanium)" fill-rule="evenodd" d="M336 0H360L372 12V70L360 82H336L324 70V12ZM342 16V66H354V16Z"/>
+  <g transform="translate(10 10)" filter="url(#jerichoGlow)" fill="url(#jerichoFace)">
+    <!-- J: heavy faceted geometric block with chamfered heel -->
+    <path d="M18 0H58V62L44 76H14L0 62V46H22V54H36V20H18Z"/>
+    <!-- E: ultra-heavy faceted block with chamfered outer corners -->
+    <path d="M70 0H126V20H94V29H120V47H94V56H126V76H70Z"/>
+    <!-- R: heavy faceted block with crisp cutout & bevelled leg -->
+    <path fill-rule="evenodd" d="M138 0H188L200 12V34L188 45L201 76H176L165 49H161V76H138ZM161 19V31H177V19Z"/>
+    <!-- I: bold monolithic faceted vertical bar -->
+    <path d="M214 0H240V76H214Z"/>
+    <!-- C: chamfered heavy geometric C -->
+    <path d="M268 0H312V20H278V56H312V76H268L254 62V14Z"/>
+    <!-- H: heavy architectural H -->
+    <path d="M324 0H349V28H369V0H394V76H369V48H349V76H324Z"/>
+    <!-- O: chamfered heavy octagon with signature diamond inner cutout -->
+    <path fill-rule="evenodd" d="M420 0H458L472 14V62L458 76H420L406 62V14ZM439 20L452 38L439 56L426 38Z"/>
   </g>
 </svg>

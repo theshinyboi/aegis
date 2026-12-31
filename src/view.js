@@ -367,8 +367,20 @@ export async function makeView(canvas,video) {
         if(w.y<=0.||travel>floodFront+1.4*noise(w.xz*.19+t*.44))discard;
       }
       vec3 v=cameraPosition-w;float dist=length(v);v/=dist;
-      vec2 p=w.xz;float n=noise(p*vec2(.35,.86)+vec2(t*.27,0.))+noise(p*vec2(1.4,2.8)-vec2(t*.29,0.))*.55;
-      vec3 norm=normalize(vec3((noise(p*.36+t*.2)-.5)*.14,1.,(n-.775)*.26));
+      vec2 p=w.xz;
+      // 3-octave directional swell + capillary wave field for crisp realistic ocean normals
+      float w1=noise(p*vec2(.16,.38)+vec2(t*.22,-t*.14));
+      float w2=noise(p*vec2(.52,1.18)+vec2(-t*.31,t*.26));
+      float w3=noise(p*vec2(1.85,3.25)+vec2(t*.42,t*.35));
+      float n=w1*.52+w2*.32+w3*.16;
+      float nx=(noise(p*vec2(.16,.38)+vec2(t*.22+.18,-t*.14))-w1)*.52
+              +(noise(p*vec2(.52,1.18)+vec2(-t*.31+.16,t*.26))-w2)*.40
+              +(noise(p*vec2(1.85,3.25)+vec2(t*.42+.14,t*.35))-w3)*.22;
+      float nz=(noise(p*vec2(.16,.38)+vec2(t*.22,-t*.14+.18))-w1)*.52
+              +(noise(p*vec2(.52,1.18)+vec2(-t*.31,t*.26+.16))-w2)*.40
+              +(noise(p*vec2(1.85,3.25)+vec2(t*.42,t*.35+.14))-w3)*.22;
+      float detailFade=1.-smoothstep(180.,2200.,dist);
+      vec3 norm=normalize(vec3(nx*(.42+.36*detailFade),1.,nz*(.46+.38*detailFade)));
       // Low passes leave two diverging crests and a short expanding wash.
       vec2 s=w.xz-pilot.xz;
       float radius=length(s),fall=1.-smoothstep(3.,14.,pilot.y+5.);
@@ -382,19 +394,48 @@ export async function makeView(canvas,video) {
         float chop=noise(p*vec2(4.4,6.7)+t*2.35)-.5;
         norm=normalize(norm+rain*vec3(chop*.24,0.,chop*.16));
       }
+      vec3 sunN=normalize(sunDir);
       vec3 d=reflect(-v,norm);
       d.y=max(.01,d.y);
       // Seam-free fast procedural sky reflection matching the sky dome (zero atan() tear!)
-      vec3 env=waterSkyColor(normalize(d),normalize(sunDir),dusk,night,storm,rain,mist,clock,hazeColor);
+      vec3 env=waterSkyColor(normalize(d),sunN,dusk,night,storm,rain,mist,clock,hazeColor);
       vec4 clip=transform*vec4(w,1.);
       vec2 uv=.5+.5*clip.xy/clip.w;
-      uv+=norm.xz*vec2(.15,.32)*smoothstep(0.,12.,dist);
+      uv+=norm.xz*vec2(.16,.34)*smoothstep(0.,12.,dist);
       vec2 edge=smoothstep(vec2(.0),vec2(.085),min(uv,1.-uv));
       env=mix(env,texture2D(ref,uv).rgb,edge.x*edge.y*amount);
-      vec3 baseSea=mix(vec3(.014,.085,.115),vec3(.006,.024,.048),night)*(n*.4+.72);
-      vec3 c=mix(baseSea,env*mix(vec3(.72,.85,1.),vec3(.65,.78,1.),night),.11+.76*pow(1.-max(0.,dot(v,norm)),3.));
-      c+=mix(vec3(1.,.61,.28),vec3(.62,.78,1.0),night)*pow(clamp(dot(sunDir,d),0.,1.),280.)*mix(3.5,2.2,night)*(1.-storm);
-      c+=vec3(.51,.78,.85)*fall*(wedge*.79+abs(radial)*.135)*(.33+n*.81);
+
+      // Rich Atlantic cobalt deep water -> coastal cerulean-turquoise near Manhattan shoreline
+      float shoreProx=1.-smoothstep(760.,1850.,length(w.xz));
+      vec3 deepDay=vec3(.018,.115,.275);
+      vec3 shallowDay=vec3(.048,.275,.455);
+      vec3 dayWater=mix(deepDay,shallowDay,shoreProx*.72+smoothstep(.35,.78,w1)*.22);
+      vec3 duskWater=mix(vec3(.018,.075,.195),vec3(.045,.155,.295),shoreProx*.6);
+      vec3 nightWater=mix(vec3(.006,.024,.068),vec3(.012,.048,.115),shoreProx*.55);
+      vec3 baseSea=mix(mix(dayWater,duskWater,dusk),nightWater,night)*(.80+n*.38);
+
+      // Subsurface turquoise-cyan wave scatter when sunlight pierces wave crests
+      float sss=pow(clamp(dot(v,-sunN+norm*.45),0.,1.),3.5)*smoothstep(.42,.82,n)*(1.-night)*(1.-storm*.8);
+      baseSea+=vec3(.04,.34,.44)*sss*.42;
+
+      // Physically calibrated Schlick Fresnel (F0 = 0.028 for saltwater)
+      float ndv=clamp(dot(v,norm),0.,1.);
+      float fresnel=.028+.94*pow(1.-ndv,4.2);
+      vec3 reflTint=mix(mix(vec3(.78,.91,1.04),vec3(.96,.78,.72),dusk),vec3(.58,.74,1.0),night);
+      vec3 c=mix(baseSea,env*reflTint,clamp(fresnel*.88,0.,.92));
+
+      // Dual-lobe solar / lunar glint path across ripples
+      float sDot=clamp(dot(sunN,d),0.,1.);
+      vec3 glintCol=mix(mix(vec3(1.0,.94,.82),vec3(1.18,.64,.30),dusk),vec3(.64,.80,1.05),night);
+      c+=glintCol*(pow(sDot,36.)*.26+pow(sDot,260.)*2.9)*mix(1.,.58,night)*(1.-storm*.92);
+
+      // Crisp sea-foam lace along highest wave crests + jet wake wash
+      float foamNoise=noise(p*vec2(2.6,3.4)+vec2(t*.38,-t*.22));
+      float crestFoam=smoothstep(.68,.88,n)*smoothstep(.52,.78,foamNoise)*detailFade*(.24+.28*storm);
+      vec3 foamCol=mix(mix(vec3(.88,.96,1.0),vec3(.95,.82,.76),dusk),vec3(.24,.36,.52),night);
+      c=mix(c,foamCol,clamp(crestFoam,0.,.42));
+      c+=mix(vec3(.72,.92,1.0),vec3(.32,.52,.72),night)*fall*(wedge*.86+abs(radial)*.18)*(.36+n*.76);
+
       c=mix(c,hazeColor,(1.-exp(-dist*(.00014+.00135*rain+.0032*mist)))*.88);
       if(dist>1200.)c=mix(c,hazeColor,smoothstep(1200.,5200.,dist));
       gl_FragColor=vec4(c,1.);

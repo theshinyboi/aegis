@@ -1,426 +1,257 @@
 import * as T from 'three'
 
-const {PI,sin,cos}=Math
+const {PI,sin,cos,abs,min,max}=Math
 
-function makeCanvas(w,h){
+export const STARK_TOWER_DIMENSIONS={
+  width:64,
+  depth:64,
+  hangarY:146,
+  penthouseY:188,
+  topY:288
+}
+
+// Procedural diagonal-ribbed dark anthracite-titanium curtain wall matching the
+// redesigned Stark Tower reference (sharp diagonal steel mullions, cyan seam lines, interior depth).
+function makeDiagridFacadeTexture(){
   if(typeof document==='undefined')return null
   const c=document.createElement('canvas')
-  c.width=w;c.height=h
-  return c
-}
-
-function seeded(seed){
-  let s=(seed>>>0)||1
-  return ()=>{
-    s=(Math.imul(s,1664525)+1013904223)>>>0
-    return s/4294967296
-  }
-}
-
-// 1. High-detail architectural curtain-wall glass facade (albedo + emissive + roughness + bump)
-function makeCurtainWallMaps(){
-  const c=makeCanvas(512,512)
-  const e=makeCanvas(512,512)
-  const r=makeCanvas(512,512)
-  const b=makeCanvas(512,512)
-  if(!c||!e||!r||!b)return {map:null,emissiveMap:null,roughnessMap:null,bumpMap:null}
+  c.width=512;c.height=512
   const ctx=c.getContext('2d')
-  const ectx=e.getContext('2d')
-  const rctx=r.getContext('2d')
-  const bctx=b.getContext('2d')
-  const rng=seeded(201205)
 
-  // Deep reflective sapphire-steel glass base
-  const bg=ctx.createLinearGradient(0,0,0,512)
-  bg.addColorStop(0,'#17334e')
-  bg.addColorStop(.5,'#11273d')
-  bg.addColorStop(1,'#0d1f33')
+  // Deep obsidian-anthracite glazed curtain base
+  const bg=ctx.createLinearGradient(0,0,512,512)
+  bg.addColorStop(0,'#131a24')
+  bg.addColorStop(0.5,'#192330')
+  bg.addColorStop(1,'#101720')
   ctx.fillStyle=bg
   ctx.fillRect(0,0,512,512)
 
-  ectx.fillStyle='#000000'
-  ectx.fillRect(0,0,512,512)
-
-  // Glossy glass baseline roughness (~0.09)
-  rctx.fillStyle='#181818'
-  rctx.fillRect(0,0,512,512)
-
-  // Neutral recessed glass plane bump
-  bctx.fillStyle='#686868'
-  bctx.fillRect(0,0,512,512)
-
-  const cols=8,rows=8
-  const cw=512/cols,rh=512/rows
-
-  for(let row=0;row<rows;row++){
-    const y=row*rh
-    const floorLit=rng()<.68
-    const warmFloor=rng()<.58
-    for(let col=0;col<cols;col++){
-      const x=col*cw
-      // Per-pane sky reflection gradient + interior depth
-      const paneGrad=ctx.createLinearGradient(x,y+10,x+cw,y+rh-4)
-      const tint=rng()*.14
-      paneGrad.addColorStop(0,`rgba(98,162,216,${.22+tint})`)
-      paneGrad.addColorStop(.45,`rgba(26,64,98,${.26+tint*.5})`)
-      paneGrad.addColorStop(1,`rgba(12,28,46,${.35+tint*.4})`)
-      ctx.fillStyle=paneGrad
-      ctx.fillRect(x+4,y+14,cw-8,rh-18)
-
-      // Subtle architectural Venetian blind / interior ceiling depth
-      if(rng()<.52){
-        const blindH=(rh-20)*(.22+rng()*.38)
-        ctx.fillStyle='rgba(15,28,42,0.42)'
-        ctx.fillRect(x+4,y+14,cw-8,blindH)
-      }
-
-      // Warm / cool lit interior office spaces
-      if(floorLit&&rng()<.55){
-        const lum=.28+rng()*.56
-        const roomCol=warmFloor
-          ?`rgba(255,214,152,${lum.toFixed(2)})`
-          :`rgba(148,228,255,${(lum*.85).toFixed(2)})`
-        const litGrad=ectx.createLinearGradient(x,y+16,x,y+rh-4)
-        litGrad.addColorStop(0,roomCol)
-        litGrad.addColorStop(.55,warmFloor?`rgba(218,165,104,${(lum*.65).toFixed(2)})`:`rgba(72,176,228,${(lum*.6).toFixed(2)})`)
-        litGrad.addColorStop(1,'rgba(16,28,40,0.08)')
-        ectx.fillStyle=litGrad
-        ectx.fillRect(x+5,y+16,cw-10,rh-20)
-
-        // Subtle interior ceiling fixture bar
-        ectx.fillStyle=warmFloor?'rgba(255,244,218,0.85)':'rgba(210,248,255,0.82)'
-        ectx.fillRect(x+10,y+18,cw-20,3)
+  // Subtle horizontal floor slabs & warm/cool office interiors
+  for(let row=0;row<16;row++){
+    const y=row*32
+    ctx.fillStyle='rgba(7,11,17,0.86)'
+    ctx.fillRect(0,y,512,7)
+    for(let col=0;col<8;col++){
+      const h=((row*131+col*53)%97)
+      if(h<24){
+        ctx.fillStyle='rgba(104,218,248,0.16)'
+        ctx.fillRect(col*64+4,y+9,56,19)
+      }else if(h<36){
+        ctx.fillStyle='rgba(255,198,130,0.11)'
+        ctx.fillRect(col*64+4,y+9,56,19)
       }
     }
-
-    // Horizontal brushed-titanium spandrel floor-slab beam
-    const spGrad=ctx.createLinearGradient(0,y,0,y+14)
-    spGrad.addColorStop(0,'#8ea3b8')
-    spGrad.addColorStop(.35,'#4f6378')
-    spGrad.addColorStop(.82,'#263444')
-    spGrad.addColorStop(1,'#18222e')
-    ctx.fillStyle=spGrad
-    ctx.fillRect(0,y,512,14)
-
-    // Thin glowing cyan architectural seam on every 4th floor
-    if(row%4===0){
-      ectx.fillStyle='rgba(82,226,255,0.52)'
-      ectx.fillRect(0,y+6,512,2)
-    }
-
-    // Spandrels are satin metallic (higher roughness, raised bump)
-    rctx.fillStyle='#5c5c5c'
-    rctx.fillRect(0,y,512,14)
-    bctx.fillStyle='#d4d4d4'
-    bctx.fillRect(0,y,512,13)
-    bctx.fillStyle='#323232'
-    bctx.fillRect(0,y+13,512,2)
   }
 
-  // Vertical anodized structural mullions
-  for(let col=0;col<=cols;col++){
-    const x=col*cw
-    ctx.fillStyle='#304052'
-    ctx.fillRect(x-3,0,6,512)
-    ctx.fillStyle='rgba(176,204,228,0.35)'
-    ctx.fillRect(x-1,0,2,512)
-    rctx.fillStyle='#646464'
-    rctx.fillRect(x-3,0,6,512)
-    bctx.fillStyle='#c4c4c4'
-    bctx.fillRect(x-3,0,6,512)
+  // Diagonal architectural louver ribs & titanium cross-bracing
+  ctx.strokeStyle='#2c394a'
+  ctx.lineWidth=6
+  for(let i=-512;i<1024;i+=64){
+    ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i+512,512);ctx.stroke()
+    ctx.beginPath();ctx.moveTo(i+512,0);ctx.lineTo(i,512);ctx.stroke()
+  }
+  // Fine brushed-titanium edge specular on diagonals
+  ctx.strokeStyle='rgba(148,176,204,0.22)'
+  ctx.lineWidth=1.5
+  for(let i=-512;i<1024;i+=64){
+    ctx.beginPath();ctx.moveTo(i+3,0);ctx.lineTo(i+515,512);ctx.stroke()
   }
 
-  const wrap=(canvas,srgb=false)=>{
-    const tex=new T.CanvasTexture(canvas)
-    tex.wrapS=tex.wrapT=T.RepeatWrapping
-    tex.anisotropy=4
-    if(srgb)tex.colorSpace=T.SRGBColorSpace
-    return tex
-  }
-  return {
-    map:wrap(c,true),
-    emissiveMap:wrap(e,true),
-    roughnessMap:wrap(r,false),
-    bumpMap:wrap(b,false)
-  }
-}
-
-// 2. Brushed Aerospace Titanium Composite Cladding (albedo + bump)
-function makeTitaniumMaps(){
-  const c=makeCanvas(512,512)
-  const b=makeCanvas(512,512)
-  if(!c||!b)return {map:null,bumpMap:null}
-  const ctx=c.getContext('2d')
-  const bctx=b.getContext('2d')
-  const rng=seeded(88421)
-
-  const g=ctx.createLinearGradient(0,0,512,512)
-  g.addColorStop(0,'#b8c6d4')
-  g.addColorStop(.5,'#98aaba')
-  g.addColorStop(1,'#7d90a3')
-  ctx.fillStyle=g
-  ctx.fillRect(0,0,512,512)
-  bctx.fillStyle='#969696'
-  bctx.fillRect(0,0,512,512)
-
-  // Panel tone variation (4x4 composite aluminum-titanium sheets)
-  for(let r=0;r<4;r++){
-    for(let k=0;k<4;k++){
-      const v=(rng()-.5)*18
-      ctx.fillStyle=v>=0?`rgba(255,255,255,${(v/240).toFixed(3)})`:`rgba(20,32,46,${(-v/220).toFixed(3)})`
-      ctx.fillRect(k*128+2,r*128+2,124,124)
-    }
-  }
-
-  // Fine horizontal brushed grain lines
-  for(let i=0;i<420;i++){
-    const y=rng()*512
-    const a=.03+rng()*.055
-    ctx.fillStyle=rng()>.5?`rgba(255,255,255,${a})`:`rgba(32,44,58,${a})`
-    ctx.fillRect(0,y,512,1)
-    bctx.fillStyle=rng()>.5?'rgba(175,175,175,0.22)':'rgba(120,120,120,0.22)'
-    bctx.fillRect(0,y,512,1)
-  }
-
-  // Crisp architectural panel reveal seams & chamfer highlights
-  ctx.strokeStyle='rgba(28,38,52,0.72)'
-  ctx.lineWidth=2.5
-  bctx.strokeStyle='#242424'
-  bctx.lineWidth=3.5
-  for(let p=0;p<=512;p+=128){
-    ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,512);ctx.stroke()
-    ctx.beginPath();ctx.moveTo(0,p);ctx.lineTo(512,p);ctx.stroke()
-    bctx.beginPath();bctx.moveTo(p,0);bctx.lineTo(p,512);bctx.stroke()
-    bctx.beginPath();bctx.moveTo(0,p);bctx.lineTo(512,p);bctx.stroke()
-  }
-  ctx.strokeStyle='rgba(240,248,255,0.34)'
-  ctx.lineWidth=1.2
-  for(let p=0;p<512;p+=128){
-    ctx.beginPath();ctx.moveTo(p+2.5,0);ctx.lineTo(p+2.5,512);ctx.stroke()
-    ctx.beginPath();ctx.moveTo(0,p+2.5);ctx.lineTo(512,p+2.5);ctx.stroke()
-  }
-
-  const map=new T.CanvasTexture(c)
-  map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;map.colorSpace=T.SRGBColorSpace
-  const bumpMap=new T.CanvasTexture(b)
-  bumpMap.wrapS=bumpMap.wrapT=T.RepeatWrapping;bumpMap.anisotropy=4
-  return {map,bumpMap}
-}
-
-// 3. Honed Calacatta Architectural Marble (Penthouse / Lobby / Plaza Deck)
-function makeMarbleMaps(dark=false){
-  const c=makeCanvas(512,512)
-  const b=makeCanvas(512,512)
-  if(!c||!b)return {map:null,bumpMap:null}
-  const ctx=c.getContext('2d')
-  const bctx=b.getContext('2d')
-  const rng=seeded(dark?77193:55129)
-
-  ctx.fillStyle=dark?'#242c37':'#cfd8e2'
-  ctx.fillRect(0,0,512,512)
-  bctx.fillStyle='#8c8c8c'
-  bctx.fillRect(0,0,512,512)
-
-  // Large-format honed stone tiles (4x4 slabs)
-  for(let r=0;r<4;r++){
-    for(let k=0;k<4;k++){
-      const d=(rng()-.5)*18
-      ctx.fillStyle=d>=0?`rgba(255,255,255,${(d/240).toFixed(3)})`:`rgba(24,32,42,${(-d/200).toFixed(3)})`
-      ctx.fillRect(k*128+1,r*128+1,126,126)
-    }
-  }
-
-  // Natural marble veining strokes (richer architectural contrast in daylight)
-  for(let v=0;v<52;v++){
-    let x=rng()*512,y=rng()*512
-    ctx.beginPath()
-    ctx.moveTo(x,y)
-    for(let s=0;s<6;s++){
-      x+=(rng()-.35)*90
-      y+=(rng()-.45)*70
-      ctx.lineTo(x,y)
-    }
-    ctx.strokeStyle=dark
-      ?`rgba(162,184,208,${(.08+rng()*.10).toFixed(3)})`
-      :`rgba(88,102,120,${(.12+rng()*.14).toFixed(3)})`
-    ctx.lineWidth=.9+rng()*2.8
-    ctx.stroke()
-  }
-
-  // Precision mitered tile grout lines
-  ctx.strokeStyle=dark?'rgba(10,14,20,0.72)':'rgba(76,88,104,0.56)'
-  ctx.lineWidth=2.2
-  bctx.strokeStyle='#343434'
-  bctx.lineWidth=2.5
-  for(let p=0;p<=512;p+=128){
-    ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,512);ctx.stroke()
-    ctx.beginPath();ctx.moveTo(0,p);ctx.lineTo(512,p);ctx.stroke()
-    bctx.beginPath();bctx.moveTo(p,0);bctx.lineTo(p,512);bctx.stroke()
-    bctx.beginPath();bctx.moveTo(0,p);bctx.lineTo(512,p);bctx.stroke()
-  }
-
-  const map=new T.CanvasTexture(c)
-  map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(4,4);map.anisotropy=4;map.colorSpace=T.SRGBColorSpace
-  const bumpMap=new T.CanvasTexture(b)
-  bumpMap.wrapS=bumpMap.wrapT=T.RepeatWrapping;bumpMap.repeat.set(4,4);bumpMap.anisotropy=4
-  return {map,bumpMap}
-}
-
-// 4. Aviation Steel Launch Pad Grating + Stark Runway Striping
-function makeLaunchDeckMaps(){
-  const c=makeCanvas(512,512)
-  const b=makeCanvas(512,512)
-  if(!c||!b)return {map:null,bumpMap:null}
-  const ctx=c.getContext('2d')
-  const bctx=b.getContext('2d')
-
-  ctx.fillStyle='#242e3b'
-  ctx.fillRect(0,0,512,512)
-  bctx.fillStyle='#808080'
-  bctx.fillRect(0,0,512,512)
-
-  // Steel armor deck plating grid
-  ctx.strokeStyle='rgba(12,16,22,0.75)'
-  ctx.lineWidth=3
-  bctx.strokeStyle='#222222'
-  bctx.lineWidth=4
-  for(let p=0;p<=512;p+=64){
-    ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,512);ctx.stroke()
-    ctx.beginPath();ctx.moveTo(0,p);ctx.lineTo(512,p);ctx.stroke()
-    bctx.beginPath();bctx.moveTo(p,0);bctx.lineTo(p,512);bctx.stroke()
-    bctx.beginPath();bctx.moveTo(0,p);bctx.lineTo(512,p);bctx.stroke()
-  }
-
-  // Non-slip center grip ribs
-  for(let y=12;y<512;y+=16){
-    ctx.fillStyle='rgba(148,176,204,0.16)'
-    ctx.fillRect(148,y,216,4)
-    bctx.fillStyle='#b8b8b8'
-    bctx.fillRect(148,y,216,4)
-  }
-
-  // Subtle industrial amber warning edge borders
-  ctx.fillStyle='rgba(235,168,54,0.78)'
-  ctx.fillRect(24,0,10,512)
-  ctx.fillRect(478,0,10,512)
-  ctx.fillStyle='rgba(82,220,255,0.55)'
-  ctx.fillRect(48,0,4,512)
-  ctx.fillRect(460,0,4,512)
-
-  // Center launch chevrons
-  ctx.strokeStyle='rgba(236,192,98,0.68)'
-  ctx.lineWidth=8
-  for(let y=88;y<460;y+=128){
-    ctx.beginPath()
-    ctx.moveTo(206,y-22);ctx.lineTo(256,y+18);ctx.lineTo(306,y-22)
-    ctx.stroke()
-  }
-
-  const map=new T.CanvasTexture(c)
-  map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;map.colorSpace=T.SRGBColorSpace
-  const bumpMap=new T.CanvasTexture(b)
-  bumpMap.wrapS=bumpMap.wrapT=T.RepeatWrapping;bumpMap.anisotropy=4
-  return {map,bumpMap}
-}
-
-// 5. Architectural Louvered Mechanical Floor Texture
-function makeLouverMaps(){
-  const c=makeCanvas(256,256)
-  const b=makeCanvas(256,256)
-  if(!c||!b)return {map:null,bumpMap:null}
-  const ctx=c.getContext('2d')
-  const bctx=b.getContext('2d')
-  ctx.fillStyle='#1d2734'
-  ctx.fillRect(0,0,256,256)
-  bctx.fillStyle='#404040'
-  bctx.fillRect(0,0,256,256)
-  for(let y=0;y<256;y+=10){
-    ctx.fillStyle='#3b4c60'
-    ctx.fillRect(0,y,256,4)
-    ctx.fillStyle='#101822'
-    ctx.fillRect(0,y+4,256,6)
-    bctx.fillStyle='#dcdcdc'
-    bctx.fillRect(0,y,256,4)
-  }
-  const map=new T.CanvasTexture(c)
-  map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(4,1);map.anisotropy=4;map.colorSpace=T.SRGBColorSpace
-  const bumpMap=new T.CanvasTexture(b)
-  bumpMap.wrapS=bumpMap.wrapT=T.RepeatWrapping;bumpMap.repeat.set(4,1);bumpMap.anisotropy=4
-  return {map,bumpMap}
-}
-
-// 6. Warm Fluted Walnut Wood Panelling (Penthouse Bar & Lobby Wall)
-function makeWalnutMaps(){
-  const c=makeCanvas(256,256)
-  const b=makeCanvas(256,256)
-  if(!c||!b)return {map:null,bumpMap:null}
-  const ctx=c.getContext('2d')
-  const bctx=b.getContext('2d')
-  const rng=seeded(33901)
-  ctx.fillStyle='#5c3a23'
-  ctx.fillRect(0,0,256,256)
-  bctx.fillStyle='#808080'
-  bctx.fillRect(0,0,256,256)
-  for(let x=0;x<256;x+=12){
-    const tone=(rng()-.5)*16
-    ctx.fillStyle=tone>0?'rgba(155,105,68,0.35)':'rgba(42,24,12,0.35)'
-    ctx.fillRect(x,0,9,256)
-    ctx.fillStyle='rgba(22,12,6,0.72)'
-    ctx.fillRect(x+9,0,3,256)
-    bctx.fillStyle='#c8c8c8'
-    bctx.fillRect(x,0,8,256)
-    bctx.fillStyle='#242424'
-    bctx.fillRect(x+9,0,3,256)
-  }
-  const map=new T.CanvasTexture(c)
-  map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(2,1);map.anisotropy=4;map.colorSpace=T.SRGBColorSpace
-  const bumpMap=new T.CanvasTexture(b)
-  bumpMap.wrapS=bumpMap.wrapT=T.RepeatWrapping;bumpMap.repeat.set(2,1);bumpMap.anisotropy=4
-  return {map,bumpMap}
-}
-
-// 7. Crisp Illuminated "STARK" Architectural Typography Sign (alpha + emissive)
-function makeStarkSignTexture(subtitle=false){
-  const w=subtitle?1024:1024,h=subtitle?256:256
-  const c=makeCanvas(w,h)
-  if(!c)return null
-  const ctx=c.getContext('2d')
-  ctx.clearRect(0,0,w,h)
-
-  ctx.textAlign='center'
-  ctx.textBaseline='middle'
-  if(subtitle){
-    ctx.font='900 108px "Arial Black","Impact","Segoe UI",sans-serif'
-    ctx.shadowColor='rgba(76,232,255,0.95)'
-    ctx.shadowBlur=18
-    ctx.fillStyle='#eafcff'
-    ctx.fillText('S T A R K',w/2,98)
-    ctx.shadowBlur=10
-    ctx.font='700 34px "Segoe UI","Arial",sans-serif'
-    ctx.fillStyle='#8cecff'
-    ctx.fillText('I N D U S T R I E S',w/2,188)
-  }else{
-    ctx.font='900 158px "Arial Black","Impact","Segoe UI",sans-serif'
-    // Crisp architectural glow halo
-    ctx.shadowColor='rgba(64,224,255,0.95)'
-    ctx.shadowBlur=28
-    ctx.fillStyle='#f2feff'
-    ctx.fillText('S T A R K',w/2,h/2+6)
-    // Sharp metallic bevel stroke
-    ctx.shadowBlur=0
-    ctx.lineWidth=4
-    ctx.strokeStyle='#7eeeff'
-    ctx.strokeText('S T A R K',w/2,h/2+6)
-  }
   const tex=new T.CanvasTexture(c)
-  tex.anisotropy=4
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
   tex.colorSpace=T.SRGBColorSpace
   return tex
 }
 
-// Build a sculpted chamfered octagonal tower prism (vertical extrusion along Y, UV-mapped cleanly per face!)
-function makeChamferedTowerGeometry(w,h,d,chamfer=3.6,uvScaleX=1/16,uvScaleY=1/24){
-  const hw=w*.5,hd=d*.5,ch=Math.min(chamfer,hw*.35,hd*.35)
+// Brushed board-formed warm concrete for the slanted Workshop / Hangar walls
+function makeBoardConcreteTexture(){
+  if(typeof document==='undefined')return null
+  const c=document.createElement('canvas')
+  c.width=512;c.height=512
+  const ctx=c.getContext('2d')
+  ctx.fillStyle='#8b7e6d'
+  ctx.fillRect(0,0,512,512)
+  for(let y=0;y<512;y+=32){
+    const shade=(y/32)%2===0?'rgba(255,244,225,0.06)':'rgba(28,22,16,0.08)'
+    ctx.fillStyle=shade
+    ctx.fillRect(0,y,512,31)
+    ctx.fillStyle='rgba(36,30,24,0.34)'
+    ctx.fillRect(0,y,512,2)
+  }
+  for(let i=0;i<220;i++){
+    const x=(i*73)%512,y=(i*139)%512
+    ctx.fillStyle='rgba(40,34,28,0.14)'
+    ctx.fillRect(x,y,14,3)
+  }
+  const tex=new T.CanvasTexture(c)
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.colorSpace=T.SRGBColorSpace
+  return tex
+}
+
+// Dark industrial workshop epoxy / grated steel floor texture
+function makeWorkshopFloorTexture(){
+  if(typeof document==='undefined')return null
+  const c=document.createElement('canvas')
+  c.width=512;c.height=512
+  const ctx=c.getContext('2d')
+  ctx.fillStyle='#242c36'
+  ctx.fillRect(0,0,512,512)
+  ctx.strokeStyle='#181f27'
+  ctx.lineWidth=3
+  for(let i=0;i<=512;i+=64){
+    ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,512);ctx.stroke()
+    ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(512,i);ctx.stroke()
+  }
+  ctx.fillStyle='rgba(120,162,196,0.06)'
+  for(let y=8;y<512;y+=64){
+    for(let x=8;x<512;x+=64){
+      ctx.fillRect(x,y,48,48)
+    }
+  }
+  const tex=new T.CanvasTexture(c)
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.colorSpace=T.SRGBColorSpace
+  return tex
+}
+
+// Subtle honed architectural terrazzo / marble tile texture for Stark Tower penthouse floor
+function makeMarbleTileTexture(){
+  if(typeof document==='undefined')return null
+  const c=document.createElement('canvas')
+  c.width=512;c.height=512
+  const ctx=c.getContext('2d')
+  ctx.fillStyle='#dde3ea'
+  ctx.fillRect(0,0,512,512)
+  // Soft alternating stone tiles with subtle veining
+  for(let r=0;r<4;r++){
+    for(let col=0;col<4;col++){
+      const shade=(r+col)%2===0?'rgba(255,255,255,0.22)':'rgba(155,170,188,0.14)'
+      ctx.fillStyle=shade
+      ctx.fillRect(col*128+1,r*128+1,126,126)
+    }
+  }
+  ctx.strokeStyle='rgba(120,136,154,0.24)'
+  ctx.lineWidth=2
+  for(let i=0;i<=512;i+=128){
+    ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,512);ctx.stroke()
+    ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(512,i);ctx.stroke()
+  }
+  ctx.strokeStyle='rgba(165,178,192,0.18)'
+  ctx.lineWidth=1.5
+  for(let i=0;i<18;i++){
+    const sx=(i*97)%512,sy=(i*61)%512
+    ctx.beginPath()
+    ctx.moveTo(sx,sy)
+    ctx.quadraticCurveTo(sx+45,sy+18,sx+92,sy-12)
+    ctx.stroke()
+  }
+  const tex=new T.CanvasTexture(c)
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.colorSpace=T.SRGBColorSpace
+  return tex
+}
+
+// Fine charcoal woven rug texture for the penthouse lounge & arcade pads
+function makeRugTexture(){
+  if(typeof document==='undefined')return null
+  const c=document.createElement('canvas')
+  c.width=256;c.height=256
+  const ctx=c.getContext('2d')
+  ctx.fillStyle='#242d39'
+  ctx.fillRect(0,0,256,256)
+  for(let y=0;y<256;y+=4){
+    ctx.fillStyle=(y/4)%2===0?'rgba(255,255,255,0.03)':'rgba(0,0,0,0.06)'
+    ctx.fillRect(0,y,256,2)
+  }
+  for(let x=0;x<256;x+=4){
+    ctx.fillStyle=(x/4)%2===0?'rgba(255,255,255,0.025)':'rgba(0,0,0,0.04)'
+    ctx.fillRect(x,0,2,256)
+  }
+  ctx.strokeStyle='rgba(92,236,255,0.12)'
+  ctx.lineWidth=2
+  ctx.strokeRect(10,10,236,236)
+  const tex=new T.CanvasTexture(c)
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.repeat.set(3,3)
+  tex.colorSpace=T.SRGBColorSpace
+  return tex
+}
+
+function makeStarkSignTexture(){
+  if(typeof document==='undefined')return null
+  const c=document.createElement('canvas')
+  c.width=1024;c.height=220
+  const ctx=c.getContext('2d')
+  ctx.clearRect(0,0,1024,220)
+  ctx.font='900 148px "JetBrains Mono", monospace'
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  ctx.shadowColor='#38ecff'
+  ctx.shadowBlur=26
+  ctx.fillStyle='#e8fbff'
+  ctx.fillText('S T A R K',512,116)
+  ctx.shadowBlur=0
+  ctx.strokeStyle='#5cecff'
+  ctx.lineWidth=4
+  ctx.strokeText('S T A R K',512,116)
+  const tex=new T.CanvasTexture(c)
+  tex.colorSpace=T.SRGBColorSpace
+  return tex
+}
+
+function makeHoloScreenTexture(title,accent='#5cecff'){
+  if(typeof document==='undefined')return null
+  const c=document.createElement('canvas')
+  c.width=512;c.height=320
+  const ctx=c.getContext('2d')
+  ctx.fillStyle='#07131e'
+  ctx.fillRect(0,0,512,320)
+  ctx.strokeStyle=accent;ctx.lineWidth=3
+  ctx.strokeRect(8,8,496,304)
+  ctx.fillStyle=accent;ctx.font='700 22px monospace'
+  ctx.fillText(title,24,42)
+  ctx.strokeStyle='rgba(92,236,255,0.34)';ctx.lineWidth=1.5
+  for(let y=64;y<295;y+=28){ctx.beginPath();ctx.moveTo(24,y);ctx.lineTo(488,y);ctx.stroke()}
+  ctx.beginPath();ctx.arc(365,185,78,0,PI*2);ctx.stroke()
+  ctx.beginPath();ctx.arc(365,185,50,0,PI*2);ctx.stroke()
+  ctx.fillStyle='rgba(92,236,255,0.62)'
+  for(let i=0;i<6;i++){
+    const bw=55+((i*47)%145)
+    ctx.fillRect(28,84+i*32,bw,14)
+  }
+  const tex=new T.CanvasTexture(c)
+  tex.colorSpace=T.SRGBColorSpace
+  return tex
+}
+
+function makeArcadeScreenTexture(){
+  if(typeof document==='undefined')return null
+  const c=document.createElement('canvas')
+  c.width=256;c.height=320
+  const ctx=c.getContext('2d')
+  ctx.fillStyle='#050d16'
+  ctx.fillRect(0,0,256,320)
+  ctx.strokeStyle='#38ecff';ctx.lineWidth=4
+  ctx.strokeRect(8,8,240,304)
+  ctx.fillStyle='#5cecff';ctx.font='700 20px monospace'
+  ctx.fillText('STARK TETRIS',44,38)
+  const palette=['#38ecff','#ffca4a','#b478ff','#3dff9b','#ff4e50','#ff8a36']
+  for(let r=0;r<11;r++){
+    for(let col=0;col<8;col++){
+      if(r>=6||((r*7+col*13)%9===0)){
+        ctx.fillStyle=palette[(r+col)%palette.length]
+        ctx.fillRect(28+col*24,62+r*21,21,18)
+      }
+    }
+  }
+  const tex=new T.CanvasTexture(c)
+  tex.colorSpace=T.SRGBColorSpace
+  return tex
+}
+
+function makeChamferedTowerGeometry(w,h,d,chamfer=5.6,uvScaleX=1/16,uvScaleY=1/24){
+  const hw=w*.5,hd=d*.5,ch=min(chamfer,hw*.35,hd*.35)
   const pts=[
     [-hw+ch,-hd],[hw-ch,-hd],
     [hw,-hd+ch],[hw,hd-ch],
@@ -429,41 +260,31 @@ function makeChamferedTowerGeometry(w,h,d,chamfer=3.6,uvScaleX=1/16,uvScaleY=1/2
   ]
   const pos=[],norm=[],uv=[],idx=[]
   let v=0
-  // Vertical faceted side walls (each side cleanly UV-tiled in world metres!)
   for(let i=0;i<pts.length;i++){
-    const [x0,z0]=pts[i]
-    const [x1,z1]=pts[(i+1)%pts.length]
-    const dx=x1-x0,dz=z1-z0
-    const len=Math.hypot(dx,dz)
-    const nx=dz/len,nz=-dx/len // outward normal in XZ
-    const uMax=len*uvScaleX
-    const vMax=h*uvScaleY
-    pos.push(
-      x0,0,z0, x1,0,z1, x1,h,z1, x0,h,z0
-    )
+    const [x0,z0]=pts[i],[x1,z1]=pts[(i+1)%pts.length]
+    const dx=x1-x0,dz=z1-z0,len=Math.hypot(dx,dz)
+    const nx=dz/len,nz=-dx/len
+    const uMax=len*uvScaleX,vMax=h*uvScaleY
+    pos.push(x0,0,z0, x1,0,z1, x1,h,z1, x0,h,z0)
     for(let k=0;k<4;k++)norm.push(nx,0,nz)
     uv.push(0,0, uMax,0, uMax,vMax, 0,vMax)
     idx.push(v,v+2,v+1, v,v+3,v+2)
     v+=4
   }
-  // Top roof cap (normal +Y, CCW from above)
   const topCenter=v
   pos.push(0,h,0);norm.push(0,1,0);uv.push(.5,.5);v++
   for(let i=0;i<pts.length;i++){
     const [x0,z0]=pts[i]
     pos.push(x0,h,z0);norm.push(0,1,0);uv.push(x0*uvScaleX+.5,z0*uvScaleX+.5)
-    const cur=v+i,nxt=v+((i+1)%pts.length)
-    idx.push(topCenter,nxt,cur)
+    idx.push(topCenter,v+((i+1)%pts.length),v+i)
   }
   v+=pts.length
-  // Bottom soffit cap (normal -Y, CCW from below so roof overhangs & slabs are solid underneath!)
   const botCenter=v
   pos.push(0,0,0);norm.push(0,-1,0);uv.push(.5,.5);v++
   for(let i=0;i<pts.length;i++){
     const [x0,z0]=pts[i]
     pos.push(x0,0,z0);norm.push(0,-1,0);uv.push(x0*uvScaleX+.5,z0*uvScaleX+.5)
-    const cur=v+i,nxt=v+((i+1)%pts.length)
-    idx.push(botCenter,cur,nxt)
+    idx.push(botCenter,v+i,v+((i+1)%pts.length))
   }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
@@ -473,471 +294,379 @@ function makeChamferedTowerGeometry(w,h,d,chamfer=3.6,uvScaleX=1/16,uvScaleY=1/2
   return geo
 }
 
-// Sculpted cantilevered STARK architectural sign assembly (3D truss frame + backlit glowing typography)
 function buildArchitecturalStarkSign(signTex,frameMat,strutMat,glowBarMat){
   const g=new T.Group()
   g.name='STARK Architectural Sign'
-
-  // Structural horizontal steel mounting spine & diagonal truss brackets
-  const spineTop=new T.Mesh(new T.BoxGeometry(22.6,.48,.48),frameMat)
-  spineTop.position.set(0,2.2,-.55)
-  const spineBot=new T.Mesh(new T.BoxGeometry(22.6,.48,.48),frameMat)
-  spineBot.position.set(0,-2.2,-.55)
-  const backingPlate=new T.Mesh(new T.BoxGeometry(21.8,4.6,.18),frameMat)
-  backingPlate.position.set(0,0,-.32)
-  g.add(spineTop,spineBot,backingPlate)
-
-  for(let x=-9.5;x<=9.5;x+=3.8){
-    const post=new T.Mesh(new T.BoxGeometry(.34,5.0,.92),strutMat)
+  const backing=new T.Mesh(new T.BoxGeometry(28.0,5.6,.34),frameMat)
+  backing.position.set(0,0,-.34)
+  g.add(backing)
+  for(let x=-12.0;x<=12.0;x+=4.8){
+    const post=new T.Mesh(new T.BoxGeometry(.42,5.8,.95),strutMat)
     post.position.set(x,0,-.62)
     g.add(post)
   }
-
-  // Luminous upper & lower architectural accent rails
-  const railTop=new T.Mesh(new T.BoxGeometry(22.0,.14,.18),glowBarMat)
-  railTop.position.set(0,2.46,-.16)
-  const railBot=new T.Mesh(new T.BoxGeometry(22.0,.14,.18),glowBarMat)
-  railBot.position.set(0,-2.46,-.16)
-  g.add(railTop,railBot)
-
-  // Crisp backlit STARK architectural typography plane (front + subtle emissive halo)
-  const letterMat=new T.MeshStandardMaterial({
-    map:signTex||null,
-    emissiveMap:signTex||null,
-    color:0xffffff,
-    emissive:new T.Color(0x6cf2ff),
-    emissiveIntensity:2.8,
-    transparent:true,
-    alphaTest:.08,
-    roughness:.18,
-    metalness:.35
-  })
-  const face=new T.Mesh(new T.PlaneGeometry(21.6,5.4),letterMat)
+  const face=new T.Mesh(new T.PlaneGeometry(27.2,5.2),new T.MeshBasicMaterial({
+    map:signTex,transparent:true,toneMapped:false,depthWrite:false
+  }))
   face.position.set(0,0,.04)
-  g.add(face)
+  const trimTop=new T.Mesh(new T.BoxGeometry(28.4,.22,.36),glowBarMat)
+  trimTop.position.set(0,2.85,0)
+  const trimBot=new T.Mesh(new T.BoxGeometry(28.4,.22,.36),glowBarMat)
+  trimBot.position.set(0,-2.85,0)
+  g.add(face,trimTop,trimBot)
   return g
 }
 
-export function buildStarkTower({phX=52,phY=188,hangarY=146,phZ=0,statue=null}={}){
+function buildWorkshopSupercar(bodyHex,darkMat,glassMat,headlightMat){
+  const car=new T.Group()
+  car.name='Stark Workshop Supercar'
+  const bodyMat=new T.MeshStandardMaterial({color:bodyHex,metalness:.88,roughness:.18})
+  const chassis=new T.Mesh(new T.BoxGeometry(2.15,.58,4.65),bodyMat)
+  chassis.position.y=.52
+  const cabin=new T.Mesh(new T.BoxGeometry(1.75,.52,2.15),glassMat)
+  cabin.position.set(0,.98,-.22)
+  const hood=new T.Mesh(new T.BoxGeometry(1.98,.26,1.65),bodyMat)
+  hood.position.set(0,.78,1.35);hood.rotation.x=.14
+  const wing=new T.Mesh(new T.BoxGeometry(2.05,.08,.36),darkMat)
+  wing.position.set(0,1.02,-2.12)
+  const lampL=new T.Mesh(new T.BoxGeometry(.42,.10,.08),headlightMat)
+  lampL.position.set(-.72,.64,2.32)
+  const lampR=lampL.clone();lampR.position.x=.72
+  car.add(chassis,cabin,hood,wing,lampL,lampR)
+  const wheelGeo=new T.CylinderGeometry(.38,.38,.28,16)
+  wheelGeo.rotateZ(PI*.5)
+  for(const [wx,wz] of [[-1.06,1.42],[1.06,1.42],[-1.06,-1.42],[1.06,-1.42]]){
+    const w=new T.Mesh(wheelGeo,darkMat)
+    w.position.set(wx,.38,wz)
+    car.add(w)
+  }
+  return car
+}
+
+export function buildStarkTower({
+  phX=52,
+  phY=188,
+  hangarY=146,
+  phZ=0,
+  statue=null
+}={}){
   const tower=new T.Group()
-  tower.name='Stark Tower'
+  tower.name='Stark Tower Overhauled 64m Headquarters'
   tower.position.set(phX,0,phZ)
+  const structParts=[]
 
-  // Build crisp procedural PBR texture suite once
-  const curtain=makeCurtainWallMaps()
-  const titanium=makeTitaniumMaps()
-  const marbleLightMaps=makeMarbleMaps(false)
-  const marbleDarkMaps=makeMarbleMaps(true)
-  const deckMaps=makeLaunchDeckMaps()
-  const louverMaps=makeLouverMaps()
-  const walnutMaps=makeWalnutMaps()
-  const signTex=makeStarkSignTexture(false)
-  const lobbySignTex=makeStarkSignTexture(true)
+  // Materials
+  const diagridTex=makeDiagridFacadeTexture()
+  const concreteTex=makeBoardConcreteTexture()
+  const floorTex=makeWorkshopFloorTexture()
+  const signTex=makeStarkSignTexture()
 
-  // Rich PBR architectural materials
-  const glassCurtainMat=new T.MeshPhysicalMaterial({
-    map:curtain.map,
-    emissiveMap:curtain.emissiveMap,
-    emissive:new T.Color(0xffffff),
-    emissiveIntensity:.84,
-    roughnessMap:curtain.roughnessMap,
-    bumpMap:curtain.bumpMap,
-    bumpScale:.22,
-    color:0xd8ecff,
-    metalness:.46,
-    roughness:.88,
-    clearcoat:.95,
-    clearcoatRoughness:.07
+  const diagridFacadeMat=new T.MeshStandardMaterial({
+    map:diagridTex,color:0xd8e6f4,metalness:.78,roughness:.28
   })
-  const titaniumLightMat=new T.MeshStandardMaterial({
-    map:titanium.map,
-    bumpMap:titanium.bumpMap,
-    bumpScale:.08,
-    color:0xc8d6e4,
-    metalness:.86,
-    roughness:.24
+  const obsidianFacetMat=new T.MeshStandardMaterial({
+    color:0x171f2b,metalness:.88,roughness:.24
   })
   const titaniumDarkMat=new T.MeshStandardMaterial({
-    map:titanium.map,
-    bumpMap:titanium.bumpMap,
-    bumpScale:.08,
-    color:0x394758,
-    metalness:.82,
-    roughness:.32
+    color:0x202a36,metalness:.84,roughness:.30
+  })
+  const titaniumLightMat=new T.MeshStandardMaterial({
+    color:0x8295a8,metalness:.90,roughness:.22
   })
   const louverMat=new T.MeshStandardMaterial({
-    map:louverMaps.map,
-    bumpMap:louverMaps.bumpMap,
-    bumpScale:.16,
-    color:0x66788c,
-    metalness:.72,
-    roughness:.44
+    color:0x141b24,metalness:.74,roughness:.44
   })
-  const marbleLightMat=new T.MeshStandardMaterial({
-    map:marbleLightMaps.map,
-    bumpMap:marbleLightMaps.bumpMap,
-    bumpScale:.06,
-    color:0xd2dce6,
-    metalness:.12,
-    roughness:.28
+  const concreteWallMat=new T.MeshStandardMaterial({
+    map:concreteTex,color:0x9c8e7b,metalness:.08,roughness:.84
   })
-  const marbleDarkMat=new T.MeshStandardMaterial({
-    map:marbleDarkMaps.map,
-    bumpMap:marbleDarkMaps.bumpMap,
-    bumpScale:.06,
-    color:0x627080,
-    metalness:.18,
-    roughness:.28
+  const workshopFloorMat=new T.MeshStandardMaterial({
+    map:floorTex,color:0x9aa8b8,metalness:.36,roughness:.46
   })
   const launchDeckMat=new T.MeshStandardMaterial({
-    map:deckMaps.map,
-    bumpMap:deckMaps.bumpMap,
-    bumpScale:.12,
-    color:0xc4d0dc,
-    metalness:.74,
-    roughness:.36
+    color:0x1c242e,metalness:.62,roughness:.34
   })
-  const runwayRibMat=new T.MeshStandardMaterial({color:0x141d2b,metalness:.76,roughness:.36})
-  const walnutMat=new T.MeshStandardMaterial({
-    map:walnutMaps.map,
-    bumpMap:walnutMaps.bumpMap,
-    bumpScale:.10,
-    color:0xc89a74,
-    metalness:.08,
-    roughness:.46
+  const marbleTex=makeMarbleTileTexture()
+  const rugTex=makeRugTexture()
+  const marbleLightMat=new T.MeshStandardMaterial({
+    map:marbleTex,color:0xe4ebf2,metalness:.14,roughness:.30
   })
-  const glassAtriumMat=new T.MeshPhysicalMaterial({
-    color:0x78c8ee,
-    metalness:.18,
-    roughness:.06,
-    transparent:true,
-    opacity:.30,
-    clearcoat:1.0,
-    clearcoatRoughness:.04
+  const glassAtriumMat=new T.MeshStandardMaterial({
+    color:0x5fb8de,metalness:.35,roughness:.12,transparent:true,opacity:.30,depthWrite:false
   })
-  const waterPoolMat=new T.MeshPhysicalMaterial({
-    color:0x1b7ca8,
-    metalness:.12,
-    roughness:.05,
-    clearcoat:1.0,
-    clearcoatRoughness:.03
+  const redToolMat=new T.MeshStandardMaterial({
+    color:0xb82224,metalness:.54,roughness:.34
   })
-  const leatherMat=new T.MeshStandardMaterial({color:0x212730,metalness:.06,roughness:.58})
-  const foliageMat=new T.MeshStandardMaterial({color:0x2b5d3b,metalness:.04,roughness:.76})
-  const cyanGlow=new T.MeshStandardMaterial({color:0x9ef8ff,emissive:0x36dcff,emissiveIntensity:3.0})
-  const warmGlow=new T.MeshStandardMaterial({color:0xffe4b8,emissive:0xffad42,emissiveIntensity:2.3})
-  const redBeaconMat=new T.MeshStandardMaterial({color:0xff4438,emissive:0xff281c,emissiveIntensity:3.4})
+  const hazardYellowMat=new T.MeshStandardMaterial({
+    color:0xe0a224,metalness:.38,roughness:.44
+  })
+  const cyanGlow=new T.MeshBasicMaterial({color:0x38ecff,toneMapped:false})
+  const whiteCoreGlow=new T.MeshBasicMaterial({color:0xd8fcff,toneMapped:false})
+  const warmGlow=new T.MeshBasicMaterial({color:0xffca7a,toneMapped:false})
+  const amberGlow=new T.MeshBasicMaterial({color:0xff8e36,toneMapped:false})
 
-  const structParts=[]
-  const addBox=(w,h,d,x,y,z,mat,{solid=false,castShadow=false,name=''}={})=>{
+  function addBox(w,h,d,lx,ly,lz,mat,{solid=false,castShadow=false,receiveShadow=true,name}={}){
     const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat)
-    m.position.set(x,y,z)
-    if(name)m.name=name
-    m.receiveShadow=true
+    m.position.set(lx,ly,lz)
     m.castShadow=castShadow
+    m.receiveShadow=receiveShadow
+    if(name)m.name=name
     tower.add(m)
     if(solid){
       structParts.push({
-        minX:phX+x-w*.5,maxX:phX+x+w*.5,
-        minY:y-h*.5,maxY:y+h*.5,
-        minZ:phZ+z-d*.5,maxZ:phZ+z+d*.5
+        minX:phX+lx-w*.5,maxX:phX+lx+w*.5,
+        minY:ly-h*.5,maxY:ly+h*.5,
+        minZ:phZ+lz-d*.5,maxZ:phZ+lz+d*.5
       })
     }
     return m
   }
 
-  // =========================================================================
-  // 1. WATERFRONT EAST RIVER PLAZA ISLAND & SEAWALL (y = -6.5 -> 1.2)
-  // =========================================================================
-  const podiumGeo=makeChamferedTowerGeometry(84,7.6,84,6.4,1/16,1/8)
-  const podiumMesh=new T.Mesh(podiumGeo,marbleDarkMat)
-  podiumMesh.position.y=-6.45
-  podiumMesh.receiveShadow=true
-  podiumMesh.name='Stark Island Seawall'
-  tower.add(podiumMesh)
-
-  const plazaDeckGeo=makeChamferedTowerGeometry(81.6,.28,81.6,5.8,1/14,1/8)
-  const plazaDeck=new T.Mesh(plazaDeckGeo,marbleLightMat)
-  plazaDeck.position.y=1.02
-  plazaDeck.receiveShadow=true
-  plazaDeck.name='Stark Plaza Marble Deck'
-  tower.add(plazaDeck)
-
-  // Glowing waterfront perimeter coping & titanium promenade curb
-  for(const s of [-1,1]){
-    addBox(70,.36,.92,0,1.22,s*40.4,titaniumLightMat)
-    addBox(69.2,.14,.24,0,1.42,s*40.4,cyanGlow)
-    addBox(.92,.36,70,s*40.4,1.22,0,titaniumLightMat)
-    addBox(.24,.14,69.2,s*40.4,1.42,0,cyanGlow)
+  function addGlowRibbon(p0,p1,thickness,mat){
+    const a=new T.Vector3(...p0),b=new T.Vector3(...p1)
+    const len=a.distanceTo(b)
+    const m=new T.Mesh(new T.BoxGeometry(thickness,len,thickness),mat)
+    m.position.copy(a).add(b).multiplyScalar(.5)
+    m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.clone().sub(a).normalize())
+    tower.add(m)
+    return m
   }
 
-  // Twin flanking architectural reflecting pools, stone planters & sculpted hedges
-  for(const sx of [-29.5,29.5]){
-    addBox(10.6,.32,27.5,sx,1.22,16.5,marbleDarkMat)
-    addBox(9.5,.18,26.2,sx,1.34,16.5,waterPoolMat)
-    addBox(9.8,.12,.22,sx,1.42,29.8,cyanGlow)
-    addBox(9.8,.12,.22,sx,1.42,3.2,cyanGlow)
-    // Landscaped planter beds with clipped evergreen boxwood hedges
-    addBox(3.4,.82,13.5,sx+(sx>0?-7.8:7.8),1.62,24.5,marbleDarkMat)
-    addBox(2.6,.92,12.4,sx+(sx>0?-7.8:7.8),2.34,24.5,foliageMat)
-    addBox(2.9,.14,12.6,sx+(sx>0?-7.8:7.8),2.02,24.5,warmGlow)
+  // =========================================================================
+  // 1. WATERFRONT STARK PLAZA & WALK-IN LOBBY BASE (y = 0 -> 14)
+  // =========================================================================
+  addBox(86,2.4,86,0,0,0,titaniumDarkMat,{name:'Stark Plaza Foundation'})
+  addBox(84,.24,84,0,1.12,0,marbleLightMat,{name:'Stark Plaza Deck'})
+  for(const sx of [-38,38])addBox(.35,.26,80,sx,1.26,0,cyanGlow)
+  for(const sz of [-38,38])addBox(80,.26,.35,0,1.26,sz,cyanGlow)
+
+  // Lobby structural columns & glass enclosure (y = 1.2 -> 14.0)
+  addBox(64,1.2,64,0,14.0,0,titaniumDarkMat,{solid:true,name:'Lobby Ceiling Slab'})
+  for(const [cx,cz] of [[-29,-29],[29,-29],[-29,29],[29,29],[-29,0],[29,0],[0,-29]]){
+    addBox(3.4,12.8,3.4,cx,7.6,cz,obsidianFacetMat,{solid:true})
+  }
+  addBox(58,12.2,.5,0,7.5,-30.5,glassAtriumMat,{solid:true})
+  addBox(.5,12.2,58,-30.5,7.5,0,glassAtriumMat,{solid:true})
+  addBox(.5,12.2,58,30.5,7.5,0,glassAtriumMat,{solid:true})
+  // Open South lobby entrance framed by illuminated Stark reception arch
+  addBox(20,12.2,.5,-20.5,7.5,30.5,glassAtriumMat,{solid:true})
+  addBox(20,12.2,.5,20.5,7.5,30.5,glassAtriumMat,{solid:true})
+  addBox(22,.55,.9,0,12.6,31.2,cyanGlow)
+
+  // =========================================================================
+  // 2. LOWER & MID MONOLITHIC DIAGRID SHAFT (64m x 64m, y = 14 -> 144.8)
+  // =========================================================================
+  const shaftH=hangarY-15.2
+  const lowerShaft=new T.Mesh(makeChamferedTowerGeometry(64,shaftH,64,6.4,1/16,1/22),diagridFacadeMat)
+  lowerShaft.position.set(0,14.6,0)
+  lowerShaft.castShadow=true;lowerShaft.receiveShadow=true
+  lowerShaft.name='Stark Tower 64m Diagrid Shaft'
+  tower.add(lowerShaft)
+  structParts.push({minX:phX-32,maxX:phX+32,minY:14.6,maxY:hangarY-.6,minZ:phZ-32,maxZ:phZ+32})
+
+  // Sculpted East dark-titanium beveled vertical armor spine (stops cleanly below hangar floor)
+  const eastArmorPlate=new T.Mesh(new T.BoxGeometry(10.5,shaftH-1.2,48),obsidianFacetMat)
+  eastArmorPlate.position.set(29.5,14.6+(shaftH-1.2)*.5,0)
+  eastArmorPlate.castShadow=true
+  tower.add(eastArmorPlate)
+
+  // Glowing electric-cyan diagonal architectural trim slashing up the South & North facades
+  for(const zs of [1,-1]){
+    const fz=zs*32.25
+    addGlowRibbon([-28,18,fz],[26,hangarY-4,fz],.52,cyanGlow)
+    addGlowRibbon([-24,62,fz],[28,hangarY-26,fz],.34,cyanGlow)
+    // Lower diamond exhaust / intake frame accent on South face
+    addGlowRibbon([0,46,fz],[12,62,fz],.40,cyanGlow)
+    addGlowRibbon([12,62,fz],[0,78,fz],.40,cyanGlow)
+    addGlowRibbon([0,78,fz],[-12,62,fz],.40,cyanGlow)
+    addGlowRibbon([-12,62,fz],[0,46,fz],.40,cyanGlow)
   }
 
-  // Grand South Entrance Promenade Carpet & Illuminated Approach Wayfinding
-  addBox(15.2,.10,21.5,0,1.26,28.8,marbleDarkMat)
-  for(const sx of [-7.3,7.3]){
-    addBox(.28,.12,21.0,sx,1.30,28.8,cyanGlow)
-    for(let bz=21.5;bz<=37.5;bz+=4){
-      addBox(.38,1.15,.38,sx+(sx>0?.8:-.8),1.78,bz,titaniumDarkMat)
-      addBox(.40,.22,.40,sx+(sx>0?.8:-.8),2.28,bz,cyanGlow)
+  // =========================================================================
+  // 3. INTEGRATED SPACIOUS HANGAR, WORKSHOP & HALL OF ARMOR (y = 146 -> 167)
+  // =========================================================================
+  // Floor slab (full 64m x 64m footprint inside tower)
+  addBox(64,1.6,64,0,hangarY-.8,0,titaniumDarkMat,{solid:true,name:'Hangar Workshop Floor Slab'})
+  addBox(61,.14,61,0,hangarY-.05,0,workshopFloorMat,{name:'Hangar Workshop Deck'})
+
+  // Ceiling slab (y = 166.2 -> 167.8)
+  addBox(64,1.8,64,0,hangarY+20.6,0,titaniumDarkMat,{solid:true,name:'Hangar Ceiling Slab'})
+
+  // Solid perimeter walls: North, West, East, and South flanking the OPEN 18m Diamond Launch Portal!
+  // North wall (z = -31.2)
+  addBox(64,20.4,1.6,0,hangarY+10.2,-31.2,titaniumDarkMat,{solid:true,name:'Hangar North Structural Wall'})
+  // West wall (x = -31.2) + slanted board-formed concrete architectural wall (matches workshop idea_2/3/5)
+  addBox(1.6,20.4,64,-31.2,hangarY+10.2,0,titaniumDarkMat,{solid:true,name:'Hangar West Structural Wall'})
+  const westConcrete=new T.Mesh(new T.BoxGeometry(2.2,21.5,58),concreteWallMat)
+  westConcrete.position.set(-29.2,hangarY+10.2,-1.0)
+  westConcrete.rotation.z=-.12
+  tower.add(westConcrete)
+  // East wall (x = +31.2)
+  addBox(1.6,20.4,64,31.2,hangarY+10.2,0,titaniumDarkMat,{solid:true,name:'Hangar East Structural Wall'})
+  const eastConcrete=new T.Mesh(new T.BoxGeometry(1.8,21.5,58),concreteWallMat)
+  eastConcrete.position.set(29.8,hangarY+10.2,-1.0)
+  eastConcrete.rotation.z=.09
+  tower.add(eastConcrete)
+
+  // South wall (z = +31.2) split cleanly around the OPEN 18m wide Launch / Fly-In Portal (x = -9 .. +9 is 100% OPEN!)
+  addBox(23.0,20.4,1.6,-20.5,hangarY+10.2,31.2,titaniumDarkMat,{solid:true,name:'Hangar South-West Portal Wall'})
+  addBox(23.0,20.4,1.6,20.5,hangarY+10.2,31.2,titaniumDarkMat,{solid:true,name:'Hangar South-East Portal Wall'})
+  // Upper lintel above the 14.5m tall fly-in diamond bay opening (y = hangarY+14.8 -> hangarY+20.4)
+  addBox(18.4,5.6,1.8,0,hangarY+17.6,31.2,titaniumDarkMat,{solid:true,name:'Hangar South Portal Header'})
+
+  // Iconic Glowing Cyan Diamond Fly-In Portal Frame on South Facade (z = +32.1)
+  const bayTopY=hangarY+15.6,bayMidY=hangarY+7.6,bayBotY=hangarY-.2
+  addGlowRibbon([0,bayTopY,32.15],[12.5,bayMidY,32.15],.46,cyanGlow)
+  addGlowRibbon([12.5,bayMidY,32.15],[0,bayBotY,32.15],.46,cyanGlow)
+  addGlowRibbon([0,bayBotY,32.15],[-12.5,bayMidY,32.15],.46,cyanGlow)
+  addGlowRibbon([-12.5,bayMidY,32.15],[0,bayTopY,32.15],.46,cyanGlow)
+
+  // Animated Openable Diamond Blast Doors (part smoothly when player approaches or launches — zero solid collision!)
+  const doorGeo=new T.BoxGeometry(9.1,14.6,.55)
+  const doorMat=new T.MeshStandardMaterial({color:0x1b2532,metalness:.86,roughness:.28})
+  const doorLeft=new T.Mesh(doorGeo,doorMat)
+  doorLeft.position.set(-4.6,hangarY+7.4,31.35)
+  const doorLeftTrim=new T.Mesh(new T.BoxGeometry(.35,14.2,.66),cyanGlow)
+  doorLeftTrim.position.set(4.4,0,0)
+  doorLeft.add(doorLeftTrim)
+  const doorRight=new T.Mesh(doorGeo,doorMat)
+  doorRight.position.set(4.6,hangarY+7.4,31.35)
+  const doorRightTrim=new T.Mesh(new T.BoxGeometry(.35,14.2,.66),cyanGlow)
+  doorRightTrim.position.set(-4.4,0,0)
+  doorRight.add(doorRightTrim)
+  tower.add(doorLeft,doorRight)
+
+  const bayDoors={
+    left:doorLeft,
+    right:doorRight,
+    openAmount:0,
+    forceOpen:false
+  }
+
+  // Clerestory skylights & industrial tungsten pendant lamps along workshop ceiling
+  for(let lz=-22;lz<=22;lz+=11){
+    for(const lx of [-18,18]){
+      addBox(.16,3.4,.16,lx,hangarY+18.2,lz,titaniumDarkMat)
+      const shade=new T.Mesh(new T.ConeGeometry(1.15,.65,12),titaniumDarkMat)
+      shade.position.set(lx,hangarY+16.4,lz)
+      const bulb=new T.Mesh(new T.SphereGeometry(.28,10,8),warmGlow)
+      bulb.position.set(lx,hangarY+16.05,lz)
+      tower.add(shade,bulb)
     }
+    // Overhead illuminated launch gantry ribs
+    addBox(16.0,.42,.65,0,hangarY+16.8,lz,titaniumLightMat)
+    addBox(14.0,.14,.18,0,hangarY+16.52,lz,cyanGlow)
   }
 
-  // =========================================================================
-  // 2. WALK-IN DOUBLE-HEIGHT PLAZA LOBBY (y = 1.2 -> 16.2)
-  // =========================================================================
-  addBox(44,15.0,.6,0,8.7,-19.6,glassAtriumMat,{solid:true,name:'Lobby North Glass'})
-  addBox(.6,15.0,39.2,-22.0,8.7,0,glassAtriumMat,{solid:true,name:'Lobby West Glass'})
-  addBox(.6,15.0,39.2,22.0,8.7,0,glassAtriumMat,{solid:true,name:'Lobby East Glass'})
-  addBox(14.8,15.0,.6,-14.6,8.7,19.6,glassAtriumMat,{solid:true,name:'Lobby South West Glass'})
-  addBox(14.8,15.0,.6,14.6,8.7,19.6,glassAtriumMat,{solid:true,name:'Lobby South East Glass'})
-
-  for(let mx=-20;mx<=20;mx+=5){
-    addBox(.40,15.0,.76,mx,8.7,-19.6,titaniumLightMat)
-    if(Math.abs(mx)>=7.5)addBox(.40,15.0,.76,mx,8.7,19.6,titaniumLightMat)
-  }
-  for(let mz=-15;mz<=15;mz+=6){
-    addBox(.76,15.0,.40,-22.0,8.7,mz,titaniumLightMat)
-    addBox(.76,15.0,.40,22.0,8.7,mz,titaniumLightMat)
+  // --- CENTRAL PHYSICAL LAUNCH RUNWAY (z = -18 -> +31.6, straight out the South Diamond Bay!) ---
+  addBox(11.4,.18,49.6,0,hangarY+.08,6.8,launchDeckMat,{name:'Physical Launch Runway Deck'})
+  for(const sx of [-5.85,5.85]){
+    addBox(.28,.22,49.6,sx,hangarY+.18,6.8,cyanGlow)
+    addBox(.65,.10,49.6,sx+Math.sign(sx)*.55,hangarY+.06,6.8,hazardYellowMat)
   }
 
-  // Grand Cantilevered Titanium Entrance Canopy + Backlit "STARK INDUSTRIES" Frieze
-  addBox(16.6,3.1,1.25,0,14.6,19.8,titaniumDarkMat,{name:'Lobby Portal Header'})
-  addBox(18.6,.58,7.8,0,11.9,23.5,titaniumLightMat,{castShadow:true,name:'Lobby Entrance Canopy'})
-  addBox(17.8,.24,6.8,0,11.55,23.5,glassAtriumMat)
-  addBox(18.6,.16,.24,0,11.9,27.4,cyanGlow)
-  if(lobbySignTex){
-    const friezeMat=new T.MeshStandardMaterial({
-      map:lobbySignTex,emissiveMap:lobbySignTex,color:0xffffff,
-      emissive:new T.Color(0x66e8ff),emissiveIntensity:2.2,
-      transparent:true,alphaTest:.08,roughness:.2
-    })
-    const frieze=new T.Mesh(new T.PlaneGeometry(13.4,3.35),friezeMat)
-    frieze.position.set(0,14.2,20.5)
-    tower.add(frieze)
+  // Sequential Illuminated Launch Chevrons (animated wave during real physical catapult launch!)
+  const runwayChevrons=[]
+  for(let i=0;i<11;i++){
+    const cz=-12.0+i*4.2
+    const cMat=new T.MeshBasicMaterial({color:0x2ad6ff,transparent:true,opacity:0.55,toneMapped:false})
+    const leftWing=new T.Mesh(new T.BoxGeometry(2.6,.08,.34),cMat)
+    leftWing.position.set(-1.1,hangarY+.19,cz);leftWing.rotation.y=-.46
+    const rightWing=new T.Mesh(new T.BoxGeometry(2.6,.08,.34),cMat)
+    rightWing.position.set(1.1,hangarY+.19,cz);rightWing.rotation.y=.46
+    tower.add(leftWing,rightWing)
+    runwayChevrons.push({mat:cMat,z:cz,idx:i})
   }
 
-  // Coffered Lobby Ceiling + Warm & Cyan Linear Architectural Baffles
-  addBox(44.4,.95,40.0,0,16.2,0,marbleDarkMat,{solid:true,name:'Lobby Ceiling'})
-  for(let cz=-14;cz<=14;cz+=7){
-    addBox(37.5,.34,.72,0,15.5,cz,titaniumDarkMat)
-    addBox(36.0,.12,.24,0,15.32,cz,cz===0?cyanGlow:warmGlow)
+  // --- CENTRAL ILLUMINATED CIRCULAR STARK TURNTABLE DAIS & DUM-E ARM (z = -21.5) ---
+  const turntable=new T.Group()
+  turntable.name='Stark Circular Workshop Turntable'
+  turntable.position.set(0,hangarY,-21.5)
+  const ttBase=new T.Mesh(new T.CylinderGeometry(5.8,6.2,.24,36),titaniumDarkMat)
+  ttBase.position.y=.12
+  const ttRingOuter=new T.Mesh(new T.TorusGeometry(5.6,.12,10,40),cyanGlow)
+  ttRingOuter.rotation.x=PI*.5;ttRingOuter.position.y=.25
+  const ttRingInner=new T.Mesh(new T.TorusGeometry(3.4,.07,8,32),whiteCoreGlow)
+  ttRingInner.rotation.x=PI*.5;ttRingInner.position.y=.25
+  turntable.add(ttBase,ttRingOuter,ttRingInner)
+  tower.add(turntable)
+
+  // Dum-E Robotic Assistant Arm beside turntable
+  const dume=new T.Group()
+  dume.name='Dum-E Workshop Robotic Arm'
+  dume.position.set(-7.6,hangarY,-19.8)
+  const dBase=new T.Mesh(new T.CylinderGeometry(.68,.84,.48,16),titaniumDarkMat)
+  dBase.position.y=.24
+  const dMast=new T.Mesh(new T.CylinderGeometry(.16,.22,1.9,12),titaniumLightMat)
+  dMast.position.y=1.28
+  const dBoom=new T.Group()
+  dBoom.position.y=2.15
+  const dArm=new T.Mesh(new T.BoxGeometry(.22,.22,1.85),hazardYellowMat)
+  dArm.position.set(0,.28,.72);dArm.rotation.x=-.26
+  const dClaw=new T.Mesh(new T.BoxGeometry(.42,.18,.32),titaniumLightMat)
+  dClaw.position.set(0,.52,1.58)
+  dBoom.add(dArm,dClaw)
+  dume.add(dBase,dMast,dBoom)
+  tower.add(dume)
+
+  // --- WEST WORKSHOP ZONE: CURVED BRUSHED-STEEL SUIT FORGE HOLO-DESK & RED TOOL CHESTS ---
+  const forgeDesk=new T.Group()
+  forgeDesk.name='Workshop Suit Forge Holo-Desk'
+  forgeDesk.position.set(-16.8,hangarY,-4.5)
+  const deskSlab=new T.Mesh(new T.BoxGeometry(3.2,1.05,8.6),titaniumDarkMat)
+  deskSlab.position.y=.52
+  const deskTop=new T.Mesh(new T.BoxGeometry(3.4,.12,8.8),titaniumLightMat)
+  deskTop.position.y=1.08
+  const holoMat=new T.MeshBasicMaterial({
+    map:makeHoloScreenTexture('SUIT FORGE // MOTHERBOARD','#5cecff'),
+    transparent:true,opacity:.92,side:T.DoubleSide,toneMapped:false
+  })
+  const holoScreen=new T.Mesh(new T.PlaneGeometry(4.2,2.4),holoMat)
+  holoScreen.position.set(.4,2.65,0);holoScreen.rotation.y=PI*.5
+  const holoRing=new T.Mesh(new T.TorusGeometry(1.1,.05,8,28),cyanGlow)
+  holoRing.rotation.x=PI*.5;holoRing.position.set(0,1.26,0)
+  forgeDesk.add(deskSlab,deskTop,holoScreen,holoRing)
+  tower.add(forgeDesk)
+
+  // Industrial Red Stark Tool Chests & CNC Workbenches along West concrete wall
+  for(const tz of [-16.0,-11.5,6.5,12.5,18.5]){
+    addBox(1.8,1.55,3.2,-24.6,hangarY+.78,tz,redToolMat,{name:'Stark Red Tool Chest'})
+    addBox(1.9,.12,3.3,-24.6,hangarY+1.60,tz,titaniumLightMat)
+  }
+  for(const [bx,bz] of [[-14.5,10.5],[-21.0,2.2]]){
+    addBox(2.8,.12,1.3,bx,hangarY+.95,bz,titaniumLightMat)
+    addBox(2.6,.55,1.1,bx,hangarY+.42,bz,hazardYellowMat)
   }
 
-  // 8 Fluted Titanium Lobby Columns
-  for(const cx of [-16.6,-7.6,7.6,16.6]){
-    for(const cz of [-15.2,15.2]){
-      const colMesh=new T.Mesh(new T.CylinderGeometry(.68,.78,14.6,12),titaniumLightMat)
-      colMesh.position.set(cx,8.5,cz)
-      tower.add(colMesh)
-      addBox(1.8,.44,1.8,cx,1.42,cz,marbleDarkMat)
-      const cap=new T.Mesh(new T.TorusGeometry(.76,.09,8,16),cyanGlow)
-      cap.rotation.x=PI/2;cap.position.set(cx,15.1,cz)
-      tower.add(cap)
-    }
-  }
+  // --- EAST WORKSHOP ZONE: BACKLIT 7-BAY HALL OF ARMOR + 2 PARKED SUPERCARS ---
+  const hallBackX=25.8
+  addBox(3.8,6.6,34.0,hallBackX+1.4,hangarY+3.3,-1.0,titaniumDarkMat,{name:'Hall of Armor Recessed Housing'})
+  addBox(4.2,.52,34.6,hallBackX+1.2,hangarY+6.6,-1.0,titaniumLightMat)
+  addBox(4.2,.32,34.6,hallBackX+1.2,hangarY+.16,-1.0,titaniumLightMat)
 
-  // Central Arc-Reactor Lobby Floor Medallion
-  const lobbyFloorBase=new T.Mesh(new T.CylinderGeometry(4.4,4.8,.12,32),marbleDarkMat)
-  lobbyFloorBase.position.set(0,1.26,3.4)
-  const lobbyRingOuter=new T.Mesh(new T.RingGeometry(3.65,4.35,32),cyanGlow)
-  lobbyRingOuter.rotation.x=-PI/2;lobbyRingOuter.position.set(0,1.34,3.4)
-  const lobbyRingInner=new T.Mesh(new T.RingGeometry(1.70,2.12,24),warmGlow)
-  lobbyRingInner.rotation.x=-PI/2;lobbyRingInner.position.set(0,1.34,3.4)
-  tower.add(lobbyFloorBase,lobbyRingOuter,lobbyRingInner)
-
-  // Sculptural Stark Reception Desk + Fluted Walnut Feature Back Wall
-  addBox(11.6,1.18,2.5,0,1.82,-8.0,marbleLightMat)
-  addBox(11.2,.16,2.7,0,2.44,-8.0,marbleDarkMat)
-  addBox(11.0,.18,.22,0,1.35,-6.68,cyanGlow)
-  addBox(16.0,9.4,.45,0,6.2,-18.6,walnutMat)
-  addBox(16.4,.22,.52,0,10.95,-18.55,warmGlow)
-  if(lobbySignTex){
-    const wallLogo=new T.Mesh(new T.PlaneGeometry(10.8,2.7),new T.MeshStandardMaterial({
-      map:lobbySignTex,emissiveMap:lobbySignTex,color:0xffffff,
-      emissive:new T.Color(0x5eeeff),emissiveIntensity:2.0,transparent:true,alphaTest:.08
-    }))
-    wallLogo.position.set(0,6.8,-18.32)
-    tower.add(wallLogo)
-  }
-
-  // Lobby Designer Lounge Pods & Illuminated Tech Display Vitrines
-  for(const sx of [-13.4,13.4]){
-    addBox(5.4,.78,1.85,sx,1.62,6.8,leatherMat)
-    addBox(5.4,.78,1.85,sx,1.62,-1.6,leatherMat)
-    addBox(3.6,.44,1.75,sx,1.45,2.6,glassAtriumMat)
-    addBox(2.4,.62,2.4,sx,1.52,-12.4,titaniumDarkMat)
-    addBox(2.0,3.1,2.0,sx,3.38,-12.4,glassAtriumMat)
-    addBox(2.25,.28,2.25,sx,5.02,-12.4,titaniumLightMat)
-    const vitrineCore=new T.Mesh(new T.OctahedronGeometry(.54,1),cyanGlow)
-    vitrineCore.position.set(sx,3.25,-12.4)
-    tower.add(vitrineCore)
-  }
-
-  // =========================================================================
-  // 3. PANORAMIC GLASS ELEVATOR CORE (L 1.2m <-> HG 146m <-> PH 188m <-> B1 -42m)
-  // =========================================================================
-  const elevX=-15.5,elevZ=-11.5
-  const shaftH=phY+6
-  addBox(4.0,shaftH,4.0,elevX,shaftH*.5+1,elevZ,glassAtriumMat,{name:'Glass Elevator Shaft'})
-  for(const ex of [-2.0,2.0])for(const ez of [-2.0,2.0]){
-    addBox(.36,shaftH,.36,elevX+ex,shaftH*.5+1,elevZ+ez,titaniumLightMat)
-  }
-  addBox(.16,shaftH-2,.16,elevX,shaftH*.5+1,elevZ-1.85,cyanGlow)
-  const elevCab=new T.Group()
-  elevCab.position.set(elevX,phY+1.8,elevZ)
-  const cabFloor=new T.Mesh(new T.BoxGeometry(3.2,.24,3.2),titaniumDarkMat)
-  cabFloor.position.y=-1.6
-  const cabRoof=new T.Mesh(new T.BoxGeometry(3.2,.24,3.2),titaniumLightMat)
-  cabRoof.position.y=1.6
-  const cabRing=new T.Mesh(new T.BoxGeometry(3.3,.14,3.3),cyanGlow)
-  cabRing.position.y=1.42
-  elevCab.add(cabFloor,cabRoof,cabRing)
-  tower.add(elevCab)
-  // Glowing terminal portals at Lobby, Launch Hangar (146m), & Penthouse (188m)
-  addBox(4.2,.26,.32,elevX,4.9,elevZ+2.12,cyanGlow)
-  addBox(4.2,.26,.32,elevX,hangarY+3.8,elevZ+2.12,cyanGlow)
-  addBox(4.2,.26,.32,elevX,phY+3.8,elevZ+2.12,cyanGlow)
-
-  // =========================================================================
-  // 4. ENLARGED FACETED GLASS SHAFT + ENCLOSED LAUNCH HANGAR FLOOR (y = 16 -> 188)
-  // =========================================================================
-  // Tier 1 (y = 16.2 -> 86): Chamfered 50m x 46m sapphire curtain-wall shaft
-  const tier1Geo=makeChamferedTowerGeometry(50,69.8,46,5.8,1/16,1/24)
-  const tier1=new T.Mesh(tier1Geo,glassCurtainMat)
-  tier1.position.set(0,16.2,-1.0)
-  tier1.castShadow=true;tier1.receiveShadow=true
-  tier1.name='Stark Tower Shaft Tier 1'
-  tower.add(tier1)
-  structParts.push({minX:phX-25,maxX:phX+25,minY:16.2,maxY:86,minZ:phZ-24,maxZ:phZ+22})
-
-  // Recessed Mechanical Louver Floor Band at y = 86 -> 91
-  const mech1Geo=makeChamferedTowerGeometry(47,5.2,43,5.2,1/14,1/4)
-  const mech1=new T.Mesh(mech1Geo,louverMat)
-  mech1.position.set(0,86,-1.2)
-  tower.add(mech1)
-  const collar1Geo=makeChamferedTowerGeometry(50.4,.95,46.4,5.8,1/16,1/4)
-  const collar1=new T.Mesh(collar1Geo,titaniumLightMat)
-  collar1.position.set(0,85.5,-1.0)
-  tower.add(collar1)
-
-  // Tier 2 (y = 91 -> 145.4): Chamfered 46m x 42m mid-shaft leading cleanly into Launch Hangar
-  const tier2Geo=makeChamferedTowerGeometry(46,54.4,42,5.2,1/16,1/24)
-  const tier2=new T.Mesh(tier2Geo,glassCurtainMat)
-  tier2.position.set(0,91,-1.4)
-  tier2.castShadow=true;tier2.receiveShadow=true
-  tier2.name='Stark Tower Shaft Tier 2'
-  tower.add(tier2)
-  structParts.push({minX:phX-23,maxX:phX+23,minY:91,maxY:145.4,minZ:phZ-22.4,maxZ:phZ+19.6})
-
-  // =========================================================================
-  // 4B. ENCLOSED STARK TOWER LAUNCH HANGAR FLOOR (y = 146 -> 162.4)
-  // Widened to 50m x 52m housing the full B1 Garage-style Launch Pad Tunnel
-  // with ONLY the flush South Exit Portal visible externally.
-  // =========================================================================
-  const hgFloorSlab=new T.Mesh(makeChamferedTowerGeometry(50.0,1.2,52.0,5.6,1/14,1/4),titaniumDarkMat)
-  hgFloorSlab.position.set(0,hangarY-1.2,0)
-  hgFloorSlab.castShadow=true;hgFloorSlab.receiveShadow=true
-  hgFloorSlab.name='Launch Hangar Structural Deck'
-  tower.add(hgFloorSlab)
-  structParts.push({minX:phX-25.0,maxX:phX+25.0,minY:hangarY-1.2,maxY:hangarY,minZ:phZ-26.0,maxZ:phZ+26.0})
-
-  // Interior Hangar Floor Slabs flanking the Launch Pad Tunnel
-  addBox(18.0,.14,49.0,-15.5,hangarY-.05,0,marbleDarkMat)
-  addBox(18.0,.14,49.0,15.5,hangarY-.05,0,marbleDarkMat)
-  addBox(13.0,.12,8.0,0,hangarY-.04,-21.2,marbleDarkMat)
-
-  // Hangar Perimeter Curtain-Wall Enclosure & South Launch Portal Wings (open x in [-6.5, +6.5], y=146..156.5)
-  const hgH=16.0
-  const hgMidY=hangarY+hgH*.5
-  addBox(48.4,hgH,.75,0,hgMidY,-25.2,glassCurtainMat,{solid:true,name:'Hangar North Wall'})
-  addBox(.75,hgH,50.8,-24.2,hgMidY,0,glassCurtainMat,{solid:true,name:'Hangar West Wall'})
-  addBox(.75,hgH,50.8,24.2,hgMidY,0,glassCurtainMat,{solid:true,name:'Hangar East Wall'})
-  addBox(17.8,hgH,.85,-15.4,hgMidY,25.2,glassCurtainMat,{solid:true,name:'Hangar South West Wing'})
-  addBox(17.8,hgH,.85,15.4,hgMidY,25.2,glassCurtainMat,{solid:true,name:'Hangar South East Wing'})
-  // Solid South Upper Lintel above Launch Portal (leaves y=146..156.5 open!)
-  addBox(13.6,5.6,.95,0,hangarY+13.4,25.2,titaniumDarkMat,{solid:true,name:'Hangar South Portal Header'})
-
-  // Hangar Structural Ceiling Plate (y = 161.6 -> 163.0) supporting Tier 3
-  const hgCeilSlab=new T.Mesh(makeChamferedTowerGeometry(50.0,1.4,52.0,5.6,1/14,1/4),titaniumLightMat)
-  hgCeilSlab.position.set(0,hangarY+15.6,0)
-  hgCeilSlab.castShadow=true;hgCeilSlab.receiveShadow=true
-  tower.add(hgCeilSlab)
-  structParts.push({minX:phX-25.0,maxX:phX+25.0,minY:hangarY+15.6,maxY:hangarY+17.0,minZ:phZ-26.0,maxZ:phZ+26.0})
-
-  // Flush Exterior South Launch Exit Portal Mouth (beveled titanium cowl & perimeter rim lights only)
-  addBox(15.2,.85,1.8,0,hangarY+10.85,25.7,titaniumLightMat,{name:'Launch Exit Portal Top Cowl'})
-  addBox(15.0,.42,1.6,0,hangarY-.12,25.8,titaniumDarkMat,{name:'Launch Exit Portal Sill'})
-  for(const sx of [-7.1,7.1]){
-    addBox(.85,11.2,1.8,sx,hangarY+5.4,25.7,titaniumLightMat)
-    addBox(.18,10.2,.24,sx-Math.sign(sx)*.48,hangarY+5.3,26.5,sx<0?cyanGlow:warmGlow)
-  }
-  addBox(13.4,.22,.22,0,hangarY+10.35,26.55,cyanGlow)
-  addBox(12.4,.08,.35,0,hangarY+.10,26.45,warmGlow)
-
-  // GARAGE-STYLE LAUNCH PAD TUNNEL inside the Launch Hangar (z = -18.5 -> +25.5, length 44m)
-  // Full enclosed steel rib-bay tunnel with diagonal truss braces, side beacons, brushed guide rails & chevrons
-  const hgPadLen=44.0,hgPadCenterZ=3.5
-  const hgPadStartZ=hgPadCenterZ-hgPadLen*.5
-  addBox(11.6,.42,hgPadLen+.6,0,hangarY-.04,hgPadCenterZ,launchDeckMat,{name:'Hangar Launch Pad Tunnel Deck'})
-  addBox(12.4,.56,hgPadLen+.6,0,hangarY+10.95,hgPadCenterZ,runwayRibMat,{name:'Hangar Launch Pad Tunnel Roof'})
-  for(const sx of [-5.88,5.88]){
-    addBox(.45,10.6,hgPadLen+.6,sx,hangarY+5.3,hgPadCenterZ,runwayRibMat)
-  }
-  for(const sx of [-2.45,2.45]){
-    addBox(.24,.06,hgPadLen,sx,hangarY+.19,hgPadCenterZ,titaniumLightMat)
-    addBox(.18,.04,hgPadLen-.4,sx*.52,hangarY+.20,hgPadCenterZ,sx<0?cyanGlow:warmGlow)
-  }
-  // Modular structural rib bays, diagonal truss braces, vertical cyan/amber beacons, and illuminated chevrons
-  const baySpacing=4.4
-  const bayCount=Math.round(hgPadLen/baySpacing)
-  for(let i=0;i<bayCount;i++){
-    const tz=hgPadStartZ+(i+.5)*baySpacing
-    addBox(11.6,.44,.34,0,hangarY+10.55,tz,titaniumDarkMat)
-    addBox(2.8,.09,.26,0,hangarY+10.28,tz,i%2===0?cyanGlow:warmGlow)
-    for(const sx of [-1,1]){
-      addBox(.42,10.4,.34,sx*5.48,hangarY+5.2,tz,titaniumDarkMat)
-      const diag=new T.Mesh(new T.BoxGeometry(.22,5.6,.22),titaniumLightMat)
-      diag.position.set(sx*5.36,hangarY+5.4,tz+(i%2===0?.9:-.9))
-      diag.rotation.x=i%2===0?.55:-.55
-      tower.add(diag)
-      addBox(.09,1.8,.18,sx*5.22,hangarY+4.8,tz,sx<0?cyanGlow:warmGlow)
-    }
-    addBox(2.1,.035,.28,0,hangarY+.20,tz,i>=bayCount-3?warmGlow:cyanGlow)
-  }
-  // Subtle interior tunnel glow wall at entry side so players immediately spot the launch bay
-  addBox(12.2,.68,1.1,0,hangarY+10.6,hgPadStartZ,titaniumDarkMat)
-  addBox(11.6,.08,.75,0,hangarY+.18,hgPadStartZ+1.2,warmGlow)
-
-  // 4 Interior Hangar Suit Showcase Pedestals framing the wider Launch Pad Tunnel (armors face INWARD ±PI/2)
   const towerHangarPods=[]
-  const hangarBayPositions=[
-    {x:-18.2,z:-3.5,ry:PI/2,suitIdx:0},
-    {x:-18.2,z:8.5,ry:PI/2,suitIdx:27},
-    {x:18.2,z:-3.5,ry:-PI/2,suitIdx:30},
-    {x:18.2,z:8.5,ry:-PI/2,suitIdx:35}
-  ]
-  for(const hb of hangarBayPositions){
-    const plinth=new T.Mesh(new T.CylinderGeometry(1.45,1.65,.24,20),titaniumDarkMat)
-    plinth.position.set(hb.x,hangarY+.12,hb.z)
-    const ring=new T.Mesh(new T.TorusGeometry(1.38,.055,8,24),cyanGlow)
-    ring.rotation.x=PI/2;ring.position.set(hb.x,hangarY+.25,hb.z)
+  const hallSuitIds=[0,27,30,31,33,34,35]
+  for(let i=0;i<hallSuitIds.length;i++){
+    const pz=-14.4+i*4.8
+    const plinth=new T.Mesh(new T.CylinderGeometry(1.38,1.56,.22,20),titaniumDarkMat)
+    plinth.position.set(hallBackX-.2,hangarY+.24,pz)
+    const ring=new T.Mesh(new T.TorusGeometry(1.30,.06,8,24),cyanGlow)
+    ring.rotation.x=PI/2;ring.position.set(hallBackX-.2,hangarY+.36,pz)
+    addBox(.16,5.8,.18,hallBackX+1.05,hangarY+3.3,pz-2.25,whiteCoreGlow)
+    if(i===hallSuitIds.length-1)addBox(.16,5.8,.18,hallBackX+1.05,hangarY+3.3,pz+2.25,whiteCoreGlow)
     const mount=new T.Group()
-    mount.position.set(hb.x,hangarY+.24,hb.z)
-    mount.rotation.y=hb.ry
+    mount.position.set(hallBackX-.2,hangarY+.35,pz)
+    mount.rotation.y=-PI/2 // Face inward (-X) toward the workshop & turntable
     tower.add(plinth,ring,mount)
-    towerHangarPods.push({mount,suitIdx:hb.suitIdx,populated:false})
+    towerHangarPods.push({mount,suitIdx:hallSuitIds[i],populated:false})
   }
+
+  // Two sleek supercars parked in the South-East Workshop Bay
+  const carA=buildWorkshopSupercar(0x181e28,titaniumDarkMat,glassAtriumMat,cyanGlow)
+  carA.position.set(17.0,hangarY,17.5);carA.rotation.y=-PI*.22
+  const carB=buildWorkshopSupercar(0x9a1d22,titaniumDarkMat,glassAtriumMat,warmGlow)
+  carB.position.set(17.2,hangarY,24.2);carB.rotation.y=-PI*.30
+  tower.add(carA,carB)
+
   function populateHangarArmors(getStatue){
     if(typeof getStatue!=='function')return 0
     let count=0
@@ -945,7 +674,6 @@ export function buildStarkTower({phX=52,phY=188,hangarY=146,phZ=0,statue=null}={
       if(pod.populated)continue
       const st=getStatue(pod.suitIdx)
       if(!st)continue
-      // Wrap in sub-holder rotated PI because hero/statue rigs face -Z while pod mount faces inward (+Z local)
       const holder=new T.Group()
       holder.rotation.y=PI
       holder.add(st)
@@ -957,253 +685,451 @@ export function buildStarkTower({phX=52,phY=188,hangarY=146,phZ=0,statue=null}={
   }
   if(typeof statue==='function')populateHangarArmors(statue)
 
-  // Tier 3 (y = 162.8 -> 187.4): Tapered upper 40m x 35m shaft supporting the Penthouse
-  const tier3Geo=makeChamferedTowerGeometry(40,24.6,35,4.8,1/16,1/22)
-  const tier3=new T.Mesh(tier3Geo,glassCurtainMat)
-  tier3.position.set(0,162.8,-2.2)
+  // --- GLASS ELEVATOR SHAFT (North-West Corner connecting Lobby, B1, Hangar, Penthouse) ---
+  const elevX=-22.5,elevZ=-24.0
+  addBox(4.8,phY+14,.35,elevX,phY*.5+6,elevZ-2.3,glassAtriumMat)
+  addBox(.35,phY+14,4.8,elevX-2.3,phY*.5+6,elevZ,glassAtriumMat)
+  addBox(.35,phY+14,4.8,elevX+2.3,phY*.5+6,elevZ,glassAtriumMat)
+  addBox(.28,phY+14,.28,elevX+2.2,phY*.5+6,elevZ+2.2,cyanGlow)
+  const elevCar=new T.Mesh(new T.BoxGeometry(4.0,3.2,4.0),glassAtriumMat)
+  elevCar.position.set(elevX,hangarY+1.6,elevZ)
+  tower.add(elevCar)
+
+  // =========================================================================
+  // 4. UPPER TRANSITION SHAFT (y = 167 -> 187.4) WITH ANGULAR DARK FACET
+  // =========================================================================
+  const tier3=new T.Mesh(makeChamferedTowerGeometry(56,20.4,56,5.8,1/16,1/22),diagridFacadeMat)
+  tier3.position.set(0,167.0,0)
   tier3.castShadow=true;tier3.receiveShadow=true
-  tier3.name='Stark Tower Shaft Tier 3'
+  tier3.name='Stark Tower Upper Transition'
   tower.add(tier3)
-  structParts.push({minX:phX-20,maxX:phX+20,minY:162.8,maxY:187.4,minZ:phZ-19.7,maxZ:phZ+15.3})
+  structParts.push({minX:phX-28,maxX:phX+28,minY:167.0,maxY:187.4,minZ:phZ-28,maxZ:phZ+28})
 
-  // Sculpted Brushed-Titanium Exterior Exoskeleton Spine Blades & Glowing Accent Channels
-  for(const [fx,fy,fz,fw,fh,fd,rz] of [
-    [24.6,102,-6.5,3.8,170,11.0,.036],
-    [-24.2,102,-6.5,3.2,170,10.2,-.034],
-    [21.0,52,14.8,2.0,68,3.8,.018],
-    [-21.0,52,14.8,2.0,68,3.8,-.018],
-    [19.4,118,13.6,1.7,52,3.2,.016],
-    [-19.4,118,13.6,1.7,52,3.2,-.016],
-    [16.8,174,10.8,1.5,24,3.0,.015],
-    [-16.8,174,10.8,1.5,24,3.0,-.015]
-  ]){
-    const fin=new T.Mesh(new T.BoxGeometry(fw,fh,fd),titaniumLightMat)
-    fin.position.set(fx,fy,fz);fin.rotation.z=rz
-    fin.castShadow=true;fin.receiveShadow=true
-    tower.add(fin)
-  }
-  for(const sx of [-1,1]){
-    addBox(.32,68,.36,sx*20.0,52,21.8,cyanGlow)
-    addBox(.30,52,.36,sx*18.2,118,19.4,cyanGlow)
-    addBox(.30,24,.36,sx*15.2,174,14.6,cyanGlow)
-  }
+  // East dark obsidian architectural shoulder facet (stops cleanly below penthouse slab at phY - 1.6)
+  const shoulderWedge=new T.Mesh(new T.BoxGeometry(10.0,18.6,50.0),obsidianFacetMat)
+  shoulderWedge.position.set(26.5,176.2,0)
+  shoulderWedge.rotation.z=.09
+  tower.add(shoulderWedge)
 
   // =========================================================================
-  // 5. STARK PENTHOUSE ATRIUM, CANTILEVERED BALCONY & CROWN (phY=188 -> 332m)
+  // 5. STARK PENTHOUSE ATRIUM, BALCONY & MONOLITHIC CANTILEVERED CROWN
   // =========================================================================
-  const phSlabGeo=makeChamferedTowerGeometry(52.0,1.6,42.0,5.2,1/12,1/4)
-  const phSlab=new T.Mesh(phSlabGeo,titaniumDarkMat)
+  // Structural slab stops cleanly at phY - 0.16; honed marble penthouse floor occupies phY - 0.16 -> phY (ZERO overlap!)
+  const phSlab=new T.Mesh(makeChamferedTowerGeometry(60.0,1.44,50.0,5.6,1/12,1/4),titaniumDarkMat)
   phSlab.position.set(0,phY-1.6,0)
   phSlab.castShadow=true;phSlab.receiveShadow=true
   tower.add(phSlab)
-  structParts.push({minX:phX-26.0,maxX:phX+26.0,minY:phY-1.6,maxY:phY,minZ:phZ-21.0,maxZ:phZ+21.0})
+  structParts.push({minX:phX-30.0,maxX:phX+30.0,minY:phY-1.6,maxY:phY,minZ:phZ-25.0,maxZ:phZ+25.0})
 
-  const phFloorGeo=makeChamferedTowerGeometry(50.2,.12,40.2,4.8,1/10,1/4)
-  const phFloor=new T.Mesh(phFloorGeo,marbleLightMat)
-  phFloor.position.set(0,phY-.08,0)
+  const phFloor=new T.Mesh(makeChamferedTowerGeometry(58.0,.16,48.0,5.2,1/8,1/8),marbleLightMat)
+  phFloor.position.set(0,phY-.16,0)
   phFloor.receiveShadow=true
+  phFloor.name='Penthouse Honed Marble Floor'
   tower.add(phFloor)
 
-  addBox(8.4,.04,17.2,0,phY+.05,4.0,marbleDarkMat)
-  addBox(42.4,.04,.7,0,phY+.05,-15.8,marbleDarkMat)
-  addBox(.7,.04,31.0,-20.6,phY+.05,0,marbleDarkMat)
-  addBox(.7,.04,31.0,20.6,phY+.05,0,marbleDarkMat)
-  addBox(.16,.05,16.0,-4.25,phY+.055,4.2,cyanGlow)
-  addBox(.16,.05,16.0,4.25,phY+.055,4.2,cyanGlow)
+  // Cantilevered South Penthouse Launch Balcony starts cleanly outside marble edge (z = 24.0 -> 33.8)
+  addBox(18.0,1.2,9.8,0,phY-.60,28.9,launchDeckMat,{solid:true,castShadow:true,name:'Penthouse Launch Runway'})
+  structParts.push({minX:phX-9.0,maxX:phX+9.0,minY:phY-1.2,maxY:phY,minZ:phZ+12.0,maxZ:phZ+24.0})
+  // Threshold transition plate between penthouse marble and launch runway
+  addBox(18.2,.06,.75,0,phY+.03,24.0,titaniumLightMat,{name:'Penthouse Balcony Threshold'})
+  for(const sx of [-7.0,7.0]){
+    addBox(.32,.10,9.4,sx+Math.sign(sx)*1.7,phY+.06,28.9,cyanGlow)
+    addBox(.14,1.3,9.2,sx+Math.sign(sx)*1.95,phY+.68,28.9,glassAtriumMat)
+  }
 
-  // Cantilevered South Launch Pad / Balcony Runway (z = 12 -> 32)
-  addBox(17.6,1.2,20.0,0,phY-.62,22.0,launchDeckMat,{solid:true,castShadow:true,name:'Penthouse Launch Runway'})
-  for(const sx of [-6.8,6.8]){
-    const strut=new T.Mesh(new T.BoxGeometry(1.25,20.5,1.5),titaniumLightMat)
-    strut.position.set(sx,phY-8.8,18.2)
-    strut.rotation.x=.64
-    tower.add(strut)
-    addBox(.32,.12,19.4,sx+Math.sign(sx)*1.7,phY+.04,22.0,cyanGlow)
-    addBox(.14,1.3,18.4,sx+Math.sign(sx)*1.95,phY+.66,21.8,glassAtriumMat)
-    for(let pz=13.5;pz<=30.5;pz+=3.8){
-      addBox(.28,1.36,.28,sx+Math.sign(sx)*1.95,phY+.68,pz,titaniumLightMat)
+  // =========================================================================
+  // 5B. STARK PENTHOUSE INTERACTIVE FURNITURE, ARCADE, LOUNGE, BAR & DECOR
+  // =========================================================================
+  const leatherDarkMat=new T.MeshStandardMaterial({color:0x1b212a,metalness:.14,roughness:.68})
+  const fabricRugMat=new T.MeshStandardMaterial({
+    map:rugTex,color:0xffffff,metalness:.04,roughness:.92,
+    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4
+  })
+  const walnutMat=new T.MeshStandardMaterial({color:0x4a2f1d,metalness:.12,roughness:.58})
+  const brassMat=new T.MeshStandardMaterial({color:0xc9a04e,metalness:.86,roughness:.24})
+  const plantLeafMat=new T.MeshStandardMaterial({color:0x255c3c,metalness:.05,roughness:.78})
+  const smokedGlassMat=new T.MeshStandardMaterial({color:0x26394a,metalness:.45,roughness:.12,transparent:true,opacity:.50,depthWrite:false})
+  const phMoodMat=new T.MeshBasicMaterial({color:0x38ecff,toneMapped:false})
+
+  // --- 1. CENTER HOLOGRAPHIC MANHATTAN COMMAND TABLE (0, phY, -4.0) ---
+  const phHoloBase=new T.Mesh(new T.CylinderGeometry(2.35,2.75,.95,28),titaniumDarkMat)
+  phHoloBase.position.set(0,phY+.48,-4.0)
+  const phHoloRim=new T.Mesh(new T.CylinderGeometry(2.45,2.45,.12,28),titaniumLightMat)
+  phHoloRim.position.set(0,phY+.98,-4.0)
+  const phHoloRing=new T.Mesh(new T.TorusGeometry(2.25,.08,8,32),phMoodMat)
+  phHoloRing.rotation.x=PI*.5;phHoloRing.position.set(0,phY+1.08,-4.0)
+  const phHoloCity=new T.Group()
+  phHoloCity.name='Penthouse Holographic City Model'
+  phHoloCity.position.set(0,phY+1.16,-4.0)
+  const holoCityMat=new T.MeshBasicMaterial({color:0x5cecff,transparent:true,opacity:.52,wireframe:false,toneMapped:false})
+  for(const [bx,bz,bh,bw] of [[0,0,1.45,.34],[-.7,-.4,.85,.28],[.65,-.35,1.05,.26],[-.45,.6,.72,.30],[.55,.55,.92,.25],[0,-.85,.65,.32],[-1.05,.15,.55,.26],[1.05,-.05,.62,.24]]){
+    const b=new T.Mesh(new T.BoxGeometry(bw,bh,bw),holoCityMat)
+    b.position.set(bx,bh*.5,bz)
+    phHoloCity.add(b)
+  }
+  const phHoloOrbit=new T.Mesh(new T.TorusGeometry(1.45,.03,8,32),phMoodMat)
+  phHoloOrbit.rotation.x=PI*.42;phHoloOrbit.position.y=.95
+  phHoloCity.add(phHoloOrbit)
+  tower.add(phHoloBase,phHoloRim,phHoloRing,phHoloCity)
+
+  // --- 2. STARK ARCADE CABINET & HOLO-GAMING CORNER (-14.8, phY, -10.5) ---
+  const arcadeCabinet=new T.Group()
+  arcadeCabinet.name='Stark Penthouse Arcade Cabinet'
+  arcadeCabinet.position.set(-14.8,phY,-10.5)
+  arcadeCabinet.rotation.y=PI*.26
+  // Thick raised pad (top = 0.09) completely clears marble floor to prevent distant depth z-fighting
+  const arcMat=new T.Mesh(new T.BoxGeometry(2.6,.08,2.9),fabricRugMat)
+  arcMat.position.set(0,.05,.45)
+  const arcBody=new T.Mesh(new T.BoxGeometry(1.45,2.40,1.15),obsidianFacetMat)
+  arcBody.position.set(0,1.29,0)
+  const arcMarquee=new T.Mesh(new T.BoxGeometry(1.42,.36,.52),phMoodMat)
+  arcMarquee.position.set(0,2.35,.38)
+  const arcDeck=new T.Mesh(new T.BoxGeometry(1.46,.16,.78),titaniumLightMat)
+  arcDeck.position.set(0,1.12,.60);arcDeck.rotation.x=.18
+  const arcStickBase=new T.Mesh(new T.CylinderGeometry(.07,.09,.06,12),titaniumDarkMat)
+  arcStickBase.position.set(-.34,1.23,.66)
+  const arcStick=new T.Mesh(new T.CylinderGeometry(.02,.02,.16,8),titaniumLightMat)
+  arcStick.position.set(-.34,1.31,.66)
+  const arcKnob=new T.Mesh(new T.SphereGeometry(.055,10,8),amberGlow)
+  arcKnob.position.set(-.34,1.40,.66)
+  const arcBtnA=new T.Mesh(new T.CylinderGeometry(.045,.045,.04,10),cyanGlow)
+  arcBtnA.position.set(.14,1.22,.66)
+  const arcBtnB=new T.Mesh(new T.CylinderGeometry(.045,.045,.04,10),warmGlow)
+  arcBtnB.position.set(.32,1.22,.62)
+  const arcScreen=new T.Mesh(new T.PlaneGeometry(1.12,1.14),new T.MeshBasicMaterial({
+    map:makeArcadeScreenTexture(),toneMapped:false
+  }))
+  arcScreen.position.set(0,1.74,.68);arcScreen.rotation.x=-.12
+  for(const sx of [-.755,.755]){
+    const trim=new T.Mesh(new T.BoxGeometry(.05,2.32,.08),phMoodMat)
+    trim.position.set(sx,1.28,.56)
+    arcadeCabinet.add(trim)
+  }
+  const arcStoolPed=new T.Mesh(new T.CylinderGeometry(.07,.28,.64,12),titaniumLightMat)
+  arcStoolPed.position.set(0,.41,1.48)
+  const arcStoolSeat=new T.Mesh(new T.CylinderGeometry(.34,.32,.11,16),leatherDarkMat)
+  arcStoolSeat.position.set(0,.77,1.48)
+  arcadeCabinet.add(arcMat,arcBody,arcMarquee,arcDeck,arcStickBase,arcStick,arcKnob,arcBtnA,arcBtnB,arcScreen,arcStoolPed,arcStoolSeat)
+  tower.add(arcadeCabinet)
+
+  // --- 3. LUXURY SECTIONAL LOUNGE SOFA, RUG & EMBER COFFEE TABLE (-14.0, phY, 2.0) ---
+  const loungeGroup=new T.Group()
+  loungeGroup.name='Stark Penthouse Luxury Lounge Sofa'
+  loungeGroup.position.set(-14.0,phY,2.0)
+  // Raised architectural carpet plinth (0.01 -> 0.11m) eliminates all 24-bit depth z-fighting at 193m altitude
+  const loungeRug=new T.Mesh(new T.BoxGeometry(9.6,.10,8.2),fabricRugMat)
+  loungeRug.position.set(1.2,.06,0)
+  const rugTrim=new T.Mesh(new T.BoxGeometry(9.8,.07,.10),phMoodMat)
+  rugTrim.position.set(1.2,.045,4.16)
+  const rugTrimN=rugTrim.clone();rugTrimN.position.z=-4.16
+  // Main L-Sectional Sofa with non-overlapping L-junction resting cleanly atop rug (y = 0.11)
+  const sofaBaseW=new T.Mesh(new T.BoxGeometry(1.55,.46,6.4),leatherDarkMat)
+  sofaBaseW.position.set(-2.3,.34,0)
+  const sofaBackW=new T.Mesh(new T.BoxGeometry(.42,.92,6.46),leatherDarkMat)
+  sofaBackW.position.set(-2.88,.84,0)
+  const sofaBaseN=new T.Mesh(new T.BoxGeometry(3.25,.46,1.55),leatherDarkMat)
+  sofaBaseN.position.set(.10,.34,-2.42)
+  const sofaBackN=new T.Mesh(new T.BoxGeometry(3.29,.92,.42),leatherDarkMat)
+  sofaBackN.position.set(.10,.84,-3.0)
+  const sofaArmS=new T.Mesh(new T.BoxGeometry(1.55,.68,.38),leatherDarkMat)
+  sofaArmS.position.set(-2.3,.54,3.42)
+  const sofaArmE=new T.Mesh(new T.BoxGeometry(.38,.68,1.55),leatherDarkMat)
+  sofaArmE.position.set(1.94,.54,-2.42)
+  for(const pz of [-1.6,0,1.6]){
+    const pillow=new T.Mesh(new T.BoxGeometry(.26,.42,.58),pz===0?brassMat:titaniumLightMat)
+    pillow.position.set(-2.50,.80,pz);pillow.rotation.z=-.24
+    loungeGroup.add(pillow)
+  }
+  // Low Glass & Titanium Ember Hearth Coffee Table (zero overlap between base, ember bar, and smoked glass)
+  const cTableBase=new T.Mesh(new T.BoxGeometry(2.6,.34,3.6),titaniumDarkMat)
+  cTableBase.position.set(1.1,.28,.55)
+  const cTableEmber=new T.Mesh(new T.BoxGeometry(.28,.04,2.4),amberGlow)
+  cTableEmber.position.set(1.1,.475,.55)
+  const cTableGlass=new T.Mesh(new T.BoxGeometry(2.9,.06,3.9),smokedGlassMat)
+  cTableGlass.position.set(1.1,.54,.55)
+  loungeGroup.add(loungeRug,rugTrim,rugTrimN,sofaBaseW,sofaBackW,sofaBaseN,sofaBackN,sofaArmS,sofaArmE,cTableBase,cTableEmber,cTableGlass)
+  tower.add(loungeGroup)
+
+  // --- 4. UPGRADED ILLUMINATED STARK WET BAR, BOTTLE WALL & BARSTOOLS (13.5, phY, -5.5) ---
+  const barGroup=new T.Group()
+  barGroup.name='Stark Penthouse Illuminated Wet Bar'
+  barGroup.position.set(13.5,phY,-5.5)
+  const barCounter=new T.Mesh(new T.BoxGeometry(2.0,1.12,7.6),titaniumDarkMat)
+  barCounter.position.set(0,.56,0)
+  const barTop=new T.Mesh(new T.BoxGeometry(2.28,.12,7.85),marbleLightMat)
+  barTop.position.set(0,1.18,0)
+  const barGlow=new T.Mesh(new T.BoxGeometry(.08,.10,7.5),phMoodMat)
+  barGlow.position.set(-1.06,1.04,0)
+  const barReturn=new T.Mesh(new T.BoxGeometry(2.4,1.12,1.65),titaniumDarkMat)
+  barReturn.position.set(2.22,.56,-3.0)
+  const barReturnTop=new T.Mesh(new T.BoxGeometry(2.46,.12,1.85),marbleLightMat)
+  barReturnTop.position.set(2.38,1.18,-3.0)
+  barGroup.add(barCounter,barTop,barGlow,barReturn,barReturnTop)
+  // 4 Swivel Chrome Barstools on West side of bar
+  for(const sz of [-2.4,-.8,.8,2.4]){
+    const stem=new T.Mesh(new T.CylinderGeometry(.06,.26,.76,12),titaniumLightMat)
+    stem.position.set(-1.68,.38,sz)
+    const seat=new T.Mesh(new T.CylinderGeometry(.34,.32,.12,16),leatherDarkMat)
+    seat.position.set(-1.68,.80,sz)
+    const back=new T.Mesh(new T.BoxGeometry(.08,.26,.46),titaniumLightMat)
+    back.position.set(-1.98,.96,sz)
+    barGroup.add(stem,seat,back)
+  }
+  // Backlit Bottle Wall & Espresso Machine behind bar (East, crisp separation)
+  const bottleWall=new T.Mesh(new T.BoxGeometry(.9,3.8,6.8),walnutMat)
+  bottleWall.position.set(3.45,1.9,0)
+  const bottleBacklight=new T.Mesh(new T.BoxGeometry(.04,2.6,6.1),warmGlow)
+  bottleBacklight.position.set(2.94,2.1,0)
+  barGroup.add(bottleWall,bottleBacklight)
+  for(const sy of [1.45,2.2,2.95]){
+    const shelf=new T.Mesh(new T.BoxGeometry(.56,.06,6.0),titaniumLightMat)
+    shelf.position.set(2.60,sy,0)
+    barGroup.add(shelf)
+    for(let b=-2.4;b<=2.4;b+=.68){
+      const bottle=new T.Mesh(new T.CylinderGeometry(.08,.10,.42,8),b%1.36===0?amberGlow:smokedGlassMat)
+      bottle.position.set(2.58,sy+.24,b)
+      barGroup.add(bottle)
     }
-    const gBase=new T.Mesh(new T.BoxGeometry(1.2,.5,2.4),titaniumDarkMat)
-    gBase.position.set(sx+Math.sign(sx)*.4,phY+.25,18.4)
-    const gArm=new T.Mesh(new T.BoxGeometry(.38,3.0,.44),titaniumLightMat)
-    gArm.position.set(sx+Math.sign(sx)*.2,phY+1.7,18.4)
-    gArm.rotation.z=sx>0?.22:-.22
-    const gLight=new T.Mesh(new T.BoxGeometry(.44,.18,.50),cyanGlow)
-    gLight.position.set(sx-Math.sign(sx)*.15,phY+3.05,18.4)
-    tower.add(gBase,gArm,gLight)
+  }
+  // Cocktail Glasses & Espresso Maker on bar top
+  const espresso=new T.Mesh(new T.BoxGeometry(.55,.58,.65),titaniumLightMat)
+  espresso.position.set(.2,1.53,-2.6)
+  barGroup.add(espresso)
+  for(const gz of [-1.0,.6,1.9]){
+    const glass=new T.Mesh(new T.CylinderGeometry(.08,.06,.22,10),cyanGlow)
+    glass.position.set(-.35,1.35,gz)
+    barGroup.add(glass)
+  }
+  tower.add(barGroup)
+
+  // --- 5. HI-FI VINYL JUKEBOX & TWIN SPEAKER TOWERS (14.5, phY, 7.5) ---
+  const jukeboxGroup=new T.Group()
+  jukeboxGroup.name='Stark Penthouse Vinyl Jukebox & Hi-Fi'
+  jukeboxGroup.position.set(14.5,phY,7.5)
+  jukeboxGroup.rotation.y=-PI*.24
+  const jbConsole=new T.Mesh(new T.BoxGeometry(3.2,1.05,1.25),walnutMat)
+  jbConsole.position.set(0,.525,0)
+  const jbTop=new T.Mesh(new T.BoxGeometry(3.3,.08,1.32),titaniumLightMat)
+  jbTop.position.set(0,1.09,0)
+  const penthouseVinyl=new T.Group()
+  penthouseVinyl.position.set(-.45,1.15,0)
+  const vinylDisc=new T.Mesh(new T.CylinderGeometry(.42,.42,.03,24),obsidianFacetMat)
+  const vinylLabel=new T.Mesh(new T.CylinderGeometry(.15,.15,.025,16),phMoodMat)
+  vinylLabel.position.y=.028
+  const vinylStripe=new T.Mesh(new T.BoxGeometry(.34,.016,.04),whiteCoreGlow)
+  vinylStripe.position.set(.16,.044,0)
+  penthouseVinyl.add(vinylDisc,vinylLabel,vinylStripe)
+  const jbEqBar=new T.Mesh(new T.BoxGeometry(1.1,.28,.08),phMoodMat)
+  jbEqBar.position.set(.85,1.28,-.22)
+  jukeboxGroup.add(jbConsole,jbTop,penthouseVinyl,jbEqBar)
+  for(const sx of [-2.25,2.25]){
+    const spk=new T.Mesh(new T.BoxGeometry(.78,2.35,.82),obsidianFacetMat)
+    spk.position.set(sx,1.18,0)
+    const woof1=new T.Mesh(new T.TorusGeometry(.24,.04,8,20),phMoodMat)
+    woof1.position.set(sx,.82,.45)
+    const woof2=new T.Mesh(new T.TorusGeometry(.18,.035,8,20),phMoodMat)
+    woof2.position.set(sx,1.58,.45)
+    jukeboxGroup.add(spk,woof1,woof2)
+  }
+  tower.add(jukeboxGroup)
+
+  // --- 6. PANORAMIC SKYLINE OBSERVATORY TELESCOPE (-16.5, phY, 13.5) ---
+  const scopeGroup=new T.Group()
+  scopeGroup.name='Stark Penthouse Skyline Telescope'
+  scopeGroup.position.set(-16.5,phY,13.5)
+  scopeGroup.rotation.y=-PI*.18
+  for(let i=0;i<3;i++){
+    const ang=(i/3)*PI*2
+    const leg=new T.Mesh(new T.CylinderGeometry(.045,.055,1.52,8),titaniumLightMat)
+    leg.position.set(cos(ang)*.34,.70,sin(ang)*.34)
+    leg.rotation.z=cos(ang)*.30
+    leg.rotation.x=-sin(ang)*.30
+    scopeGroup.add(leg)
+  }
+  const scopeMount=new T.Mesh(new T.CylinderGeometry(.16,.20,.26,12),titaniumDarkMat)
+  scopeMount.position.set(0,1.42,0)
+  const scopeBarrel=new T.Mesh(new T.CylinderGeometry(.14,.10,1.95,16),brassMat)
+  scopeBarrel.position.set(0,1.68,.18)
+  scopeBarrel.rotation.x=PI*.44
+  const scopeLens=new T.Mesh(new T.CylinderGeometry(.13,.13,.06,16),cyanGlow)
+  scopeLens.position.set(0,1.88,1.12)
+  scopeLens.rotation.x=PI*.44
+  scopeGroup.add(scopeMount,scopeBarrel,scopeLens)
+  tower.add(scopeGroup)
+
+  // --- 7. NORTH GLASS WEATHER & SKY COMMAND CONSOLE (0, phY, -17.5) ---
+  const skyWallGroup=new T.Group()
+  skyWallGroup.name='Stark Penthouse Sky & Weather Console'
+  skyWallGroup.position.set(0,phY,-17.5)
+  const skyDesk=new T.Mesh(new T.BoxGeometry(6.8,1.02,1.25),titaniumDarkMat)
+  skyDesk.position.set(0,.51,0)
+  const skyDeskTop=new T.Mesh(new T.BoxGeometry(7.0,.09,1.35),titaniumLightMat)
+  skyDeskTop.position.set(0,1.05,0)
+  const skyHoloTex=makeHoloScreenTexture('MANHATTAN SKYLINE // WEATHER & TIME','#5cecff')
+  const skyHoloMat=new T.MeshBasicMaterial({map:skyHoloTex,transparent:true,opacity:.88,side:T.DoubleSide,toneMapped:false})
+  const skyScrC=new T.Mesh(new T.PlaneGeometry(3.2,1.75),skyHoloMat)
+  skyScrC.position.set(0,2.25,-.12)
+  const skyScrL=new T.Mesh(new T.PlaneGeometry(1.9,1.45),skyHoloMat)
+  skyScrL.position.set(-2.55,2.15,.22);skyScrL.rotation.y=.32
+  const skyScrR=new T.Mesh(new T.PlaneGeometry(1.9,1.45),skyHoloMat)
+  skyScrR.position.set(2.55,2.15,.22);skyScrR.rotation.y=-.32
+  skyWallGroup.add(skyDesk,skyDeskTop,skyScrC,skyScrL,skyScrR)
+  tower.add(skyWallGroup)
+
+  // --- 8. EXECUTIVE COMMAND DESK (-9.6, phY, 9.8) & ARCHITECTURAL PENDANTS / PLANTERS ---
+  const cmdDesk=new T.Group()
+  cmdDesk.name='Stark Penthouse Command Desk'
+  cmdDesk.position.set(-9.6,phY,9.8)
+  const cmdSlab=new T.Mesh(new T.BoxGeometry(4.2,1.0,1.55),titaniumDarkMat)
+  cmdSlab.position.y=.50
+  const cmdTop=new T.Mesh(new T.BoxGeometry(4.4,.10,1.7),titaniumLightMat)
+  cmdTop.position.y=1.04
+  const cmdHolo=new T.Mesh(new T.PlaneGeometry(2.4,1.2),holoMat)
+  cmdHolo.position.set(0,1.88,.1)
+  cmdDesk.add(cmdSlab,cmdTop,cmdHolo)
+  tower.add(cmdDesk)
+
+  // Sculptural Architectural Planters & Warm Penthouse Pendant Lights
+  for(const [px,pz] of [[-22.5,-17.5],[22.5,-17.5],[22.5,14.5],[-22.5,14.5]]){
+    const pot=new T.Mesh(new T.BoxGeometry(1.6,1.05,1.6),titaniumDarkMat)
+    pot.position.set(px,phY+.52,pz)
+    const bush=new T.Mesh(new T.DodecahedronGeometry(1.05,1),plantLeafMat)
+    bush.position.set(px,phY+1.62,pz)
+    tower.add(pot,bush)
+  }
+  for(const [lx,lz] of [[-12,-6],[0,-4],[12,-6],[-10,6],[10,6],[0,10]]){
+    const rod=new T.Mesh(new T.CylinderGeometry(.04,.04,2.8,6),titaniumDarkMat)
+    rod.position.set(lx,phY+10.8,lz)
+    const ring=new T.Mesh(new T.TorusGeometry(.95,.07,8,20),warmGlow)
+    ring.rotation.x=PI*.5;ring.position.set(lx,phY+9.35,lz)
+    tower.add(rod,ring)
   }
 
-  // Panoramic Floor-to-Ceiling Penthouse Glass Curtain Walls
-  addBox(44.2,12.2,.48,0,phY+6.1,-17.2,glassAtriumMat,{solid:true,name:'Penthouse North Glass'})
-  addBox(.48,12.2,34.0,-22.0,phY+6.1,0,glassAtriumMat,{solid:true,name:'Penthouse West Glass'})
-  addBox(.48,12.2,34.0,22.0,phY+6.1,0,glassAtriumMat,{solid:true,name:'Penthouse East Glass'})
-  for(let mx=-18;mx<=18;mx+=6)addBox(.36,12.2,.60,mx,phY+6.1,-17.2,titaniumLightMat)
-  for(let mz=-12;mz<=12;mz+=6){
-    addBox(.60,12.2,.36,-22.0,phY+6.1,mz,titaniumLightMat)
-    addBox(.60,12.2,.36,22.0,phY+6.1,mz,titaniumLightMat)
+  const PENTHOUSE_MOODS=[
+    {id:'cyan',label:'STARK CYAN',hex:0x38ecff},
+    {id:'amber',label:'MALIBU SUNSET AMBER',hex:0xffa63d},
+    {id:'violet',label:'MIDNIGHT SYNTH VIOLET',hex:0xb875ff},
+    {id:'emerald',label:'CHRONO EMERALD',hex:0x3cff9d}
+  ]
+  let penthouseMoodIdx=0
+  function setPenthouseMood(idx){
+    penthouseMoodIdx=((idx%PENTHOUSE_MOODS.length)+PENTHOUSE_MOODS.length)%PENTHOUSE_MOODS.length
+    const m=PENTHOUSE_MOODS[penthouseMoodIdx]
+    phMoodMat.color.setHex(m.hex)
+    return m
   }
 
-  for(const sx of [-1,1]){
-    addBox(1.3,13.8,7.2,sx*22.9,phY+6.4,-4.0,titaniumLightMat)
-    addBox(.28,12.8,.30,sx*23.6,phY+6.4,-.4,cyanGlow)
-  }
+  // Panoramic Penthouse Glass Curtain Walls (non-overlapping corner seams)
+  addBox(51.4,12.2,.48,0,phY+6.1,-21.2,glassAtriumMat,{solid:true,name:'Penthouse North Glass'})
+  addBox(.48,12.2,42.0,-26.0,phY+6.1,0,glassAtriumMat,{solid:true,name:'Penthouse West Glass'})
+  addBox(.48,12.2,42.0,26.0,phY+6.1,0,glassAtriumMat,{solid:true,name:'Penthouse East Glass'})
 
-  // Sweeping Cantilevered Penthouse Roof Overhang & Coffered Architectural Ceiling
-  const phRoofGeo=makeChamferedTowerGeometry(47.4,1.8,38.4,5.0,1/12,1/4)
-  const phRoof=new T.Mesh(phRoofGeo,titaniumLightMat)
-  phRoof.position.set(0,phY+12.2,.8)
+  // Penthouse Roof Overhang + Notched Glowing Collar
+  const phRoof=new T.Mesh(makeChamferedTowerGeometry(56.0,2.0,46.0,5.4,1/12,1/4),titaniumDarkMat)
+  phRoof.position.set(0,phY+12.2,0)
   phRoof.castShadow=true;phRoof.receiveShadow=true
   tower.add(phRoof)
-  structParts.push({minX:phX-23.7,maxX:phX+23.7,minY:phY+12.2,maxY:phY+14.0,minZ:phZ-18.4,maxZ:phZ+20.0})
-  addBox(43.2,.30,33.6,0,phY+11.96,0,titaniumDarkMat)
-  for(const cz of [-10,0,10]){
-    addBox(38.0,.26,1.25,0,phY+11.68,cz,walnutMat)
-    addBox(36.0,.10,.24,0,phY+11.50,cz,warmGlow)
-  }
-  addBox(41.8,.22,.32,0,phY+12.65,19.95,cyanGlow)
+  structParts.push({minX:phX-28.0,maxX:phX+28.0,minY:phY+12.2,maxY:phY+14.2,minZ:phZ-23.0,maxZ:phZ+23.0})
+  for(const zs of [1,-1])addBox(50.0,.36,.42,0,phY+13.8,zs*23.1,cyanGlow)
 
-  // Signature Asymmetric Sloped Upper Glass Crown & Mechanical Spire Array (y = 202 -> 332m)
-  const crownGeo=makeChamferedTowerGeometry(32.0,68.0,25.0,4.2,1/14,1/22)
-  const crownMesh=new T.Mesh(crownGeo,glassCurtainMat)
-  crownMesh.position.set(0,phY+14.0,-5.4)
+  // Recessed Neck Collar (y = 202 -> 212)
+  const neckMesh=new T.Mesh(makeChamferedTowerGeometry(48.0,10.0,42.0,4.8,1/14,1/6),louverMat)
+  neckMesh.position.set(0,phY+14.2,-2.0)
+  tower.add(neckMesh)
+  structParts.push({minX:phX-24,maxX:phX+24,minY:phY+14.2,maxY:phY+24.2,minZ:phZ-23,maxZ:phZ+19})
+
+  // Signature Cantilevered Angular Monolith Crown Head (y = 212 -> 286)
+  const crownGeo=makeChamferedTowerGeometry(56.0,74.0,46.0,5.8,1/14,1/20)
+  const crownMesh=new T.Mesh(crownGeo,diagridFacadeMat)
+  crownMesh.position.set(0,phY+24.0,-2.0)
   crownMesh.castShadow=true;crownMesh.receiveShadow=true
-  crownMesh.name='Stark Upper Crown'
+  crownMesh.name='Stark Cantilevered Crown'
   tower.add(crownMesh)
-  structParts.push({minX:phX-16,maxX:phX+16,minY:phY+14,maxY:phY+82,minZ:phZ-17.9,maxZ:phZ+7.1})
+  structParts.push({minX:phX-28,maxX:phX+28,minY:phY+24,maxY:phY+98,minZ:phZ-25,maxZ:phZ+21})
 
-  // Giant Backlit "S T A R K" Architectural Signs (visible across Manhattan)
-  const southSign=buildArchitecturalStarkSign(signTex,titaniumDarkMat,titaniumLightMat,cyanGlow)
-  southSign.scale.setScalar(1.26)
-  southSign.position.set(0,phY+46.5,8.2)
-  tower.add(southSign)
-  const northSign=buildArchitecturalStarkSign(signTex,titaniumDarkMat,titaniumLightMat,cyanGlow)
-  northSign.scale.setScalar(1.26)
-  northSign.position.set(0,phY+46.5,-19.0)
-  northSign.rotation.y=PI
-  tower.add(northSign)
+  // Sculptural Dark Obsidian Diagonal Fin Slice on East Crown Face + Glowing Cyan Slanted Slash
+  const crownDarkFin=new T.Mesh(new T.BoxGeometry(20.0,78.0,47.0),obsidianFacetMat)
+  crownDarkFin.position.set(22.0,phY+60.0,-2.0)
+  crownDarkFin.rotation.z=-.18
+  crownDarkFin.castShadow=true
+  tower.add(crownDarkFin)
 
-  // Sculptural titanium roof-wing crest rising cleanly to y ~ 294m
-  const wingCrest=new T.Mesh(new T.BoxGeometry(6.4,78,25.4),titaniumLightMat)
-  wingCrest.position.set(15.2,phY+64.0,-5.4)
-  wingCrest.rotation.z=.105
-  wingCrest.castShadow=true
-  tower.add(wingCrest)
-  const wingEdgeGlow=new T.Mesh(new T.BoxGeometry(.42,75,.42),cyanGlow)
-  wingEdgeGlow.position.set(18.6,phY+64.0,7.4)
-  wingEdgeGlow.rotation.z=.105
-  tower.add(wingEdgeGlow)
+  for(const zs of [1,-1]){
+    const cz=zs*21.35-2.0
+    addGlowRibbon([-24,phY+24.5,cz],[26,phY+97.5,cz],.62,cyanGlow)
+    addGlowRibbon([-26,phY+52.0,cz],[18,phY+97.5,cz],.34,cyanGlow)
+  }
 
-  // Crown Mechanical Louver Collar, Roof Deck & Twin Tapered Spires (to ~332m)
-  const crownTopY=phY+82.0
-  const crownMech=new T.Mesh(makeChamferedTowerGeometry(29.2,4.0,22.6,3.8,1/12,1/3),louverMat)
-  crownMech.position.set(0,crownTopY,-5.4)
-  const crownDeck=new T.Mesh(makeChamferedTowerGeometry(30.8,.95,24.0,4.0,1/12,1/3),titaniumLightMat)
-  crownDeck.position.set(0,crownTopY+4.0,-5.4)
-  crownDeck.receiveShadow=true
-  tower.add(crownMech,crownDeck)
-  addBox(27.8,.24,.32,0,crownTopY+5.05,6.4,cyanGlow)
-  addBox(27.8,.24,.32,0,crownTopY+5.05,-17.2,cyanGlow)
+  // Twin Glowing STARK Architectural Crown Signs (South & North Faces)
+  const signSouth=buildArchitecturalStarkSign(signTex,titaniumDarkMat,titaniumLightMat,cyanGlow)
+  signSouth.position.set(-2.0,phY+78.0,21.55)
+  const signNorth=buildArchitecturalStarkSign(signTex,titaniumDarkMat,titaniumLightMat,cyanGlow)
+  signNorth.position.set(2.0,phY+78.0,-25.55)
+  signNorth.rotation.y=PI
+  tower.add(signSouth,signNorth)
 
-  const spireMain=new T.Mesh(new T.CylinderGeometry(.24,1.35,54,12),titaniumLightMat)
-  spireMain.position.set(-7.6,crownTopY+31,-5.4)
-  const spireSec=new T.Mesh(new T.CylinderGeometry(.18,.95,38,10),titaniumLightMat)
-  spireSec.position.set(7.2,crownTopY+23,-5.4)
-  const spireRing=new T.Mesh(new T.TorusGeometry(1.95,.16,8,20),cyanGlow)
-  spireRing.rotation.x=PI/2;spireRing.position.set(-7.6,crownTopY+18,-5.4)
-  const beaconMain=new T.Mesh(new T.SphereGeometry(.72,12,10),redBeaconMat)
-  beaconMain.position.set(-7.6,crownTopY+58.4,-5.4)
-  const beaconSec=new T.Mesh(new T.SphereGeometry(.56,10,8),redBeaconMat)
-  beaconSec.position.set(7.2,crownTopY+42.3,-5.4)
-  tower.add(spireMain,spireSec,spireRing,beaconMain,beaconSec)
+  // Crown Roof Spire & Aviation Beacons
+  const spire=new T.Mesh(new T.CylinderGeometry(.24,1.25,28,12),titaniumLightMat)
+  spire.position.set(16,phY+112,-2.0)
+  const beacon=new T.Mesh(new T.SphereGeometry(.72,10,8),amberGlow)
+  beacon.position.set(16,phY+126.4,-2.0)
+  tower.add(spire,beacon)
 
   // =========================================================================
-  // 6. HIGH-DETAIL INTERACTIVE PENTHOUSE INTERIOR FURNISHINGS (phY = 188)
+  // 6. DYNAMIC ANIMATION LOOP (BAY DOORS, LAUNCH CHEVRONS, HOLO, DUM-E)
   // =========================================================================
-  const holoBase=new T.Mesh(new T.CylinderGeometry(2.9,3.35,1.06,28),titaniumDarkMat)
-  holoBase.position.set(0,phY+.53,-4.0)
-  const holoGlassTop=new T.Mesh(new T.CylinderGeometry(3.05,3.05,.10,28),glassAtriumMat)
-  holoGlassTop.position.set(0,phY+1.10,-4.0)
-  const holoRing=new T.Mesh(new T.TorusGeometry(2.75,.09,8,32),cyanGlow)
-  holoRing.rotation.x=PI/2;holoRing.position.set(0,phY+1.16,-4.0)
-  const holoCore=new T.Group()
-  holoCore.position.set(0,phY+2.36,-4.0)
-  const holoOrb=new T.Mesh(new T.OctahedronGeometry(.84,1),cyanGlow)
-  const holoOrbitA=new T.Mesh(new T.TorusGeometry(1.45,.045,8,28),cyanGlow)
-  const holoOrbitB=new T.Mesh(new T.TorusGeometry(1.12,.04,8,24),warmGlow)
-  holoOrbitB.rotation.x=PI*.38;holoOrbitB.rotation.y=PI*.25
-  holoCore.add(holoOrb,holoOrbitA,holoOrbitB)
-  tower.add(holoBase,holoGlassTop,holoRing,holoCore)
+  let launchWavePhase=-1
 
-  // Sculpted Stark Bar (world x=phX+11.5, z=-5.5)
-  addBox(5.2,1.12,8.4,13.0,phY+.56,-5.5,walnutMat)
-  addBox(5.6,.18,8.8,13.0,phY+1.20,-5.5,marbleLightMat)
-  addBox(.18,.18,8.2,10.38,phY+1.05,-5.5,warmGlow)
-  addBox(.68,6.2,8.6,18.8,phY+3.1,-5.5,walnutMat)
-  for(const sy of [1.8,3.0,4.2]){
-    addBox(.58,.10,7.6,18.2,phY+sy,-5.5,glassAtriumMat)
-    addBox(.12,.08,7.4,18.36,phY+sy+.06,-5.5,warmGlow)
-  }
-  for(const bz of [-8.2,-6.4,-4.6,-2.8]){
-    const stem=new T.Mesh(new T.CylinderGeometry(.08,.36,.78,12),titaniumLightMat)
-    stem.position.set(9.2,phY+.39,bz)
-    const seat=new T.Mesh(new T.CylinderGeometry(.42,.38,.14,14),leatherMat)
-    seat.position.set(9.2,phY+.82,bz)
-    tower.add(stem,seat)
+  function setLaunchWave(activeOrProgress){
+    if(activeOrProgress===false||activeOrProgress<0){
+      launchWavePhase=-1
+      bayDoors.forceOpen=false
+      return
+    }
+    launchWavePhase=typeof activeOrProgress==='number'?activeOrProgress:0
+    bayDoors.forceOpen=true
   }
 
-  // Executive Glass Command Desk
-  addBox(5.2,.96,2.2,-9.6,phY+.48,5.0,titaniumDarkMat)
-  addBox(5.5,.12,2.45,-9.6,phY+1.02,5.0,glassAtriumMat)
-  for(const [ox,ry] of [[-1.6,.24],[0,0],[1.6,-.24]]){
-    const mon=new T.Mesh(new T.BoxGeometry(1.42,.92,.06),glassAtriumMat)
-    mon.position.set(-9.6+ox,phY+1.66,4.25+Math.abs(ox)*.18)
-    mon.rotation.y=ry
-    const monEdge=new T.Mesh(new T.BoxGeometry(1.44,.07,.08),cyanGlow)
-    monEdge.position.set(-9.6+ox,phY+2.14,4.25+Math.abs(ox)*.18)
-    monEdge.rotation.y=ry
-    tower.add(mon,monEdge)
-  }
+  function update(time=0,playerPos=null,forceDoorsOpen=false){
+    // Subtle workshop animations
+    dBoom.rotation.y=sin(time*.7)*.45
+    dArm.rotation.x=-.26+sin(time*1.3)*.12
+    holoRing.rotation.z=time*.9
+    phHoloRing.rotation.z=-time*.7
+    phHoloCity.rotation.y=time*.32
+    phHoloOrbit.rotation.z=time*1.15
+    penthouseVinyl.rotation.y=time*2.6
+    beacon.scale.setScalar(.85+.35*Math.abs(sin(time*2.6)))
+    elevCar.position.y=hangarY+1.6+sin(time*.25)*14.0
 
-  // Articulated Dum-E Robotic Assistant
-  const dumE=new T.Group()
-  dumE.position.set(-7.6,phY,11.0)
-  const dumBase=new T.Mesh(new T.CylinderGeometry(.75,.92,.48,16),titaniumDarkMat)
-  dumBase.position.y=.24
-  const dumTurret=new T.Mesh(new T.CylinderGeometry(.48,.58,.42,14),titaniumLightMat)
-  dumTurret.position.y=.64
-  const dumArmA=new T.Mesh(new T.BoxGeometry(.26,1.65,.26),titaniumLightMat)
-  dumArmA.position.set(-.14,1.35,0);dumArmA.rotation.z=.22
-  const dumJoint=new T.Mesh(new T.SphereGeometry(.22,12,10),warmGlow)
-  dumJoint.position.set(-.34,2.10,0)
-  const dumArmB=new T.Mesh(new T.BoxGeometry(.20,1.32,.20),titaniumLightMat)
-  dumArmB.position.set(-.45,2.55,.32);dumArmB.rotation.x=.55
-  dumE.add(dumBase,dumTurret,dumArmA,dumJoint,dumArmB)
-  tower.add(dumE)
+    // Automatic openable diamond fly-in bay doors when player is inside Hangar OR approaching portal!
+    let wantOpen=Boolean(forceDoorsOpen||bayDoors.forceOpen)
+    if(!wantOpen&&playerPos){
+      const dx=playerPos.x-phX
+      const dy=playerPos.y-(hangarY+6)
+      const dz=playerPos.z-phZ
+      const nearPortal=abs(dx)<30&&abs(dy)<28&&dz>-24&&dz<85
+      if(nearPortal)wantOpen=true
+    }
+    const target=wantOpen?1:0
+    bayDoors.openAmount+=(target-bayDoors.openAmount)*0.22
+    if(abs(target-bayDoors.openAmount)<0.004)bayDoors.openAmount=target
+    const slide=bayDoors.openAmount*9.4
+    doorLeft.position.x=-4.6-slide
+    doorRight.position.x=4.6+slide
 
-  // Designer Penthouse Sectional Lounge & Potted Olive Trees
-  addBox(8.0,.82,2.2,11.2,phY+.41,7.4,leatherMat)
-  addBox(8.0,.68,.42,11.2,phY+1.06,8.3,leatherMat)
-  addBox(2.2,.82,6.8,14.5,phY+.41,3.2,leatherMat)
-  addBox(.42,.68,6.8,15.4,phY+1.06,3.2,leatherMat)
-  addBox(4.0,.38,2.2,10.2,phY+.20,3.4,glassAtriumMat)
-  addBox(3.8,.08,2.0,10.2,phY+.05,3.4,titaniumDarkMat)
-
-  for(const [tx,tz] of [[-18.0,13.2],[18.2,13.2],[-18.0,-13.2],[18.2,-13.2]]){
-    const pot=new T.Mesh(new T.CylinderGeometry(.78,.62,1.2,12),marbleDarkMat)
-    pot.position.set(tx,phY+.60,tz)
-    const canopy=new T.Mesh(new T.DodecahedronGeometry(1.26,1),foliageMat)
-    canopy.position.set(tx,phY+2.15,tz)
-    tower.add(pot,canopy)
-  }
-
-  function update(time){
-    holoCore.rotation.y=time*.85
-    holoOrbitA.rotation.x=time*.65
-    holoOrbitB.rotation.z=-time*.55
-    holoCore.position.y=phY+2.36+sin(time*2.1)*.12
-    dumE.rotation.y=sin(time*.7)*.38
-    // Smooth panoramic glass elevator cab animation across Lobby (1.2), Hangar (146), Penthouse (188)
-    elevCab.position.y=96+sin(time*.20)*88
+    // Sequential glowing runway chevrons (idle pulse vs rapid catapult wave!)
+    for(const ch of runwayChevrons){
+      if(launchWavePhase>=0){
+        const wave=sin((time*18.0)-ch.idx*0.85)*0.5+0.5
+        ch.mat.color.setHex(wave>0.55?0xffffff:0x42f6ff)
+        ch.mat.opacity=0.45+wave*0.55
+      }else{
+        const idle=sin(time*3.2-ch.idx*0.55)*0.5+0.5
+        ch.mat.color.setHex(0x2ad6ff)
+        ch.mat.opacity=0.28+idle*0.42
+      }
+    }
   }
 
   return {
@@ -1211,9 +1137,14 @@ export function buildStarkTower({phX=52,phY=188,hangarY=146,phZ=0,statue=null}={
     structParts,
     elevX,
     elevZ,
-    hangarY,
-    populateHangarArmors,
     towerHangarPods,
+    bayDoors,
+    runwayChevrons,
+    populateHangarArmors,
+    setLaunchWave,
+    setPenthouseMood,
+    get penthouseMoodIndex(){return penthouseMoodIdx},
+    penthouseProps:{arcadeCabinet,loungeGroup,barGroup,jukeboxGroup,scopeGroup,skyWallGroup,phHoloCity},
     update
   }
 }

@@ -325,6 +325,57 @@ export function planWallBillboards(towers = [], opts = {}) {
   return placements
 }
 
+/**
+ * Pure structural support check deciding whether a wall-mounted billboard
+ * has lost the building wall behind it (full collapse or >= 35% of backing cells gone).
+ */
+export function isBillboardUnsupported(billboard, tower) {
+  if (!billboard || !tower || !tower.grid) return false
+  const grid = tower.grid
+  if (tower.blocks && tower.blocks.length === 0) return true
+  const { nx, nz, stepX, stepZ, base, back, floors } = tower
+  if (!nx || !nz || !stepX || !stepZ || !floors) return false
+
+  const hw = (billboard.width || 10) * 0.5
+  const hh = (billboard.height || 6) * 0.5
+  const f0 = Math.max(0, Math.floor((billboard.y - hh) / 4))
+  const f1 = Math.min(floors - 1, Math.floor((billboard.y + hh) / 4))
+  if (f1 < f0) return true
+
+  let i0, i1, k0, k1
+  if (billboard.face === 0) {
+    i0 = i1 = nx - 1
+    k0 = Math.max(0, Math.floor((billboard.z - hw - back) / stepZ))
+    k1 = Math.min(nz - 1, Math.floor((billboard.z + hw - back) / stepZ))
+  } else if (billboard.face === 1) {
+    i0 = i1 = 0
+    k0 = Math.max(0, Math.floor((billboard.z - hw - back) / stepZ))
+    k1 = Math.min(nz - 1, Math.floor((billboard.z + hw - back) / stepZ))
+  } else if (billboard.face === 2) {
+    k0 = k1 = nz - 1
+    i0 = Math.max(0, Math.floor((billboard.x - hw - base) / stepX))
+    i1 = Math.min(nx - 1, Math.floor((billboard.x + hw - base) / stepX))
+  } else {
+    k0 = k1 = 0
+    i0 = Math.max(0, Math.floor((billboard.x - hw - base) / stepX))
+    i1 = Math.min(nx - 1, Math.floor((billboard.x + hw - base) / stepX))
+  }
+
+  let total = 0
+  let missing = 0
+  const plane = nx * nz
+  for (let f = f0; f <= f1; f++) {
+    for (let k = k0; k <= k1; k++) {
+      for (let i = i0; i <= i1; i++) {
+        total++
+        if (!grid[f * plane + k * nx + i]) missing++
+      }
+    }
+  }
+  if (total === 0) return true
+  return missing / total >= 0.35
+}
+
 function addPlaneQuad(arrays, cx, cy, cz, yaw, w, h, u0, v0, u1, v1) {
   const hw = w * 0.5, hh = h * 0.5
   const c = Math.cos(yaw), s = Math.sin(yaw)
@@ -368,10 +419,17 @@ export function createTimesSquare(scene, { lots = [], towers = [], group: parent
     layers: [{ b: [l.x - l.w * 0.5, 0, l.z - l.d * 0.5, l.x + l.w * 0.5, (l.floors >= 16 ? Math.floor(l.floors * 0.18) : l.floors) * 4, l.z + l.d * 0.5] }]
   }))
   const wallBills = planWallBillboards(sourceTowers)
+  let billMesh = null, billGeo = null, origPositions = null
+  let frameMesh = null, frameGeo = null, frameMat = null, origFrameMatrices = null
+  let hoodMesh = null, hoodGeo = null, hoodMat = null, origHoodMatrices = null
+  const brokenFlags = new Uint8Array(wallBills.length)
+  const fallingPanels = []
+  let brokenCount = 0
+
   if (wallBills.length) {
     const faceArrays = { pos: [], norm: [], uv: [], idx: [] }
-    const frameGeo = new THREE.BoxGeometry(1, 1, 1)
-    const frameMat = new THREE.MeshStandardMaterial({
+    frameGeo = new THREE.BoxGeometry(1, 1, 1)
+    frameMat = new THREE.MeshStandardMaterial({
       color: 0x1a212b,
       metalness: 0.72,
       roughness: 0.34,
@@ -380,11 +438,11 @@ export function createTimesSquare(scene, { lots = [], towers = [], group: parent
       polygonOffsetUnits: 2
     })
     // 4 hollow perimeter bezel bars + 1 recessed rear backplate per billboard so ZERO frame geometry overlaps the ad plane
-    const frameMesh = new THREE.InstancedMesh(frameGeo, frameMat, wallBills.length * 5)
+    frameMesh = new THREE.InstancedMesh(frameGeo, frameMat, wallBills.length * 5)
     frameMesh.name = 'NYC Wall Ad Billboard Frames'
-    const hoodGeo = new THREE.BoxGeometry(1, 1, 1)
-    const hoodMat = new THREE.MeshBasicMaterial({ color: 0xffe9be })
-    const hoodMesh = new THREE.InstancedMesh(hoodGeo, hoodMat, wallBills.length)
+    hoodGeo = new THREE.BoxGeometry(1, 1, 1)
+    hoodMat = new THREE.MeshBasicMaterial({ color: 0xffe9be })
+    hoodMesh = new THREE.InstancedMesh(hoodGeo, hoodMat, wallBills.length)
 
     const mat4 = new THREE.Matrix4()
     const quat = new THREE.Quaternion()
@@ -447,17 +505,175 @@ export function createTimesSquare(scene, { lots = [], towers = [], group: parent
     })
     frameMesh.instanceMatrix.needsUpdate = true
     hoodMesh.instanceMatrix.needsUpdate = true
+    origFrameMatrices = new Float32Array(frameMesh.instanceMatrix.array)
+    origHoodMatrices = new Float32Array(hoodMesh.instanceMatrix.array)
 
-    const billGeo = new THREE.BufferGeometry()
+    billGeo = new THREE.BufferGeometry()
     billGeo.setAttribute('position', new THREE.Float32BufferAttribute(faceArrays.pos, 3))
     billGeo.setAttribute('normal', new THREE.Float32BufferAttribute(faceArrays.norm, 3))
     billGeo.setAttribute('uv', new THREE.Float32BufferAttribute(faceArrays.uv, 2))
     billGeo.setIndex(faceArrays.idx)
-    const billMesh = new THREE.Mesh(billGeo, billboardMat)
+    origPositions = new Float32Array(billGeo.attributes.position.array)
+    billMesh = new THREE.Mesh(billGeo, billboardMat)
     billMesh.name = 'NYC Wall Ad Billboards'
     billMesh.castShadow = false
     billMesh.receiveShadow = true
     group.add(billMesh, frameMesh, hoodMesh)
+  }
+
+  const zeroMat = new THREE.Matrix4().makeScale(0, 0, 0)
+  const impactVec = new THREE.Vector3()
+  const normalTmp = new THREE.Vector3()
+
+  function removeFallingPanel(idx) {
+    const p = fallingPanels[idx]
+    if (!p) return
+    group.remove(p.mesh)
+    p.adGeo?.dispose()
+    p.backGeo?.dispose()
+    fallingPanels.splice(idx, 1)
+  }
+
+  function spawnFallingPanel(b, dir = null) {
+    if (!frameMat || !billboardMat) return
+    if (fallingPanels.length >= 16) removeFallingPanel(0)
+    const panelGroup = new THREE.Group()
+    panelGroup.position.set(b.x, b.y, b.z)
+    panelGroup.rotation.set(0, b.yaw, 0)
+
+    const col = b.panel % 4, row = Math.floor(b.panel / 4)
+    const u0 = col * 0.25 + 0.004, u1 = (col + 1) * 0.25 - 0.004
+    const v1 = 1 - row * 0.5 - 0.006, v0 = 1 - (row + 1) * 0.5 + 0.006
+    const adArrays = { pos: [], norm: [], uv: [], idx: [] }
+    addPlaneQuad(adArrays, 0, 0, 0.12, 0, b.width, b.height, u0, v0, u1, v1)
+    const adGeo = new THREE.BufferGeometry()
+    adGeo.setAttribute('position', new THREE.Float32BufferAttribute(adArrays.pos, 3))
+    adGeo.setAttribute('normal', new THREE.Float32BufferAttribute(adArrays.norm, 3))
+    adGeo.setAttribute('uv', new THREE.Float32BufferAttribute(adArrays.uv, 2))
+    adGeo.setIndex(adArrays.idx)
+    const adFace = new THREE.Mesh(adGeo, billboardMat)
+
+    const backGeo = new THREE.BoxGeometry(b.width + 0.5, b.height + 0.5, 0.22)
+    const backSlab = new THREE.Mesh(backGeo, frameMat)
+    panelGroup.add(backSlab, adFace)
+    group.add(panelGroup)
+
+    const push = 4.5 + (b.panel % 3) * 1.4
+    const vx = b.nx * push + (dir?.x || 0) * 3.5
+    const vz = b.nz * push + (dir?.z || 0) * 3.5
+    const vy = 2.0 + Math.min(3.5, Math.abs(dir?.y || 0) * 2.5)
+    fallingPanels.push({
+      mesh: panelGroup,
+      adGeo,
+      backGeo,
+      vx, vy, vz,
+      wx: (b.panel % 2 ? 1 : -1) * 1.15,
+      wy: (b.face % 2 ? -1 : 1) * 0.55,
+      wz: ((b.buildingId % 2) ? 1 : -1) * 0.85,
+      age: 0
+    })
+  }
+
+  function breakBillboardIndex(i, { fx = null, sound = null, dir = null } = {}) {
+    if (i < 0 || i >= wallBills.length || brokenFlags[i]) return false
+    brokenFlags[i] = 1
+    brokenCount++
+    const b = wallBills[i]
+
+    if (billGeo) {
+      const posAttr = billGeo.attributes.position
+      const arr = posAttr.array
+      for (let v = i * 4; v < i * 4 + 4; v++) {
+        arr[v * 3] = 0
+        arr[v * 3 + 1] = -9999
+        arr[v * 3 + 2] = 0
+      }
+      posAttr.needsUpdate = true
+    }
+    if (frameMesh) {
+      for (let k = 0; k < 5; k++) frameMesh.setMatrixAt(i * 5 + k, zeroMat)
+      frameMesh.instanceMatrix.needsUpdate = true
+    }
+    if (hoodMesh) {
+      hoodMesh.setMatrixAt(i, zeroMat)
+      hoodMesh.instanceMatrix.needsUpdate = true
+    }
+    spawnFallingPanel(b, dir)
+
+    impactVec.set(b.x, b.y, b.z)
+    normalTmp.set(b.nx, 0.25, b.nz).normalize()
+    fx?.flash?.(impactVec, 0xffe4a0, 2.2, 0.16)
+    fx?.hit?.(impactVec, normalTmp, 1.35)
+    sound?.impact?.(false)
+    return true
+  }
+
+  function breakForBuilding(buildingId, opts = {}) {
+    if (buildingId == null) return 0
+    let count = 0
+    for (let i = 0; i < wallBills.length; i++) {
+      if (!brokenFlags[i] && wallBills[i].buildingId === buildingId) {
+        if (breakBillboardIndex(i, opts)) count++
+      }
+    }
+    return count
+  }
+
+  function breakAt(point, radius = 0, opts = {}) {
+    if (!point || !(radius > 0)) return 0
+    let count = 0
+    const pad = radius + 1.5
+    for (let i = 0; i < wallBills.length; i++) {
+      if (brokenFlags[i]) continue
+      const b = wallBills[i]
+      const dx = point.x - b.x
+      const dy = point.y - b.y
+      const dz = point.z - b.z
+      const reach = Math.hypot(b.width * 0.5, b.height * 0.5) + pad
+      if (dx * dx + dy * dy + dz * dz <= reach * reach) {
+        // Project onto billboard local plane to avoid clipping adjacent buildings
+        const tx = Math.cos(b.yaw), tz = -Math.sin(b.yaw)
+        const along = Math.abs(dx * tx + dz * tz)
+        const out = Math.abs(dx * b.nx + dz * b.nz)
+        if (along <= b.width * 0.5 + pad && Math.abs(dy) <= b.height * 0.5 + pad && out <= pad + 1.2) {
+          if (breakBillboardIndex(i, opts)) count++
+        }
+      }
+    }
+    return count
+  }
+
+  function syncWithBuildings(targetTowers, opts = {}) {
+    if (!targetTowers?.length) return 0
+    const map = new Map()
+    for (const t of targetTowers) if (t && t.id != null) map.set(t.id, t)
+    let count = 0
+    for (let i = 0; i < wallBills.length; i++) {
+      if (brokenFlags[i]) continue
+      const t = map.get(wallBills[i].buildingId)
+      if (t && isBillboardUnsupported(wallBills[i], t)) {
+        if (breakBillboardIndex(i, opts)) count++
+      }
+    }
+    return count
+  }
+
+  function reset() {
+    while (fallingPanels.length) removeFallingPanel(fallingPanels.length - 1)
+    brokenFlags.fill(0)
+    brokenCount = 0
+    if (billGeo && origPositions) {
+      billGeo.attributes.position.array.set(origPositions)
+      billGeo.attributes.position.needsUpdate = true
+    }
+    if (frameMesh && origFrameMatrices) {
+      frameMesh.instanceMatrix.array.set(origFrameMatrices)
+      frameMesh.instanceMatrix.needsUpdate = true
+    }
+    if (hoodMesh && origHoodMatrices) {
+      hoodMesh.instanceMatrix.array.set(origHoodMatrices)
+      hoodMesh.instanceMatrix.needsUpdate = true
+    }
   }
 
   // 2. Times Square Plaza at (-260, 0, 248) replacing former park
@@ -695,6 +911,20 @@ export function createTimesSquare(scene, { lots = [], towers = [], group: parent
     billboardMat.emissiveIntensity = pulse
     const h = (0.11 + 0.04 * Math.sin(phase * 1.4) + 1) % 1
     tickerMat.color.setHSL(h, 0.88, 0.62)
+    for (let i = fallingPanels.length - 1; i >= 0; i--) {
+      const p = fallingPanels[i]
+      p.age += dt
+      p.vy -= 24 * dt
+      p.mesh.position.x += p.vx * dt
+      p.mesh.position.y += p.vy * dt
+      p.mesh.position.z += p.vz * dt
+      p.mesh.rotation.x += p.wx * dt
+      p.mesh.rotation.y += p.wy * dt
+      p.mesh.rotation.z += p.wz * dt
+      if (p.age > 3.2 || p.mesh.position.y < -2) {
+        removeFallingPanel(i)
+      }
+    }
   }
 
   function groundAt(x, z, y = 0) {
@@ -739,12 +969,22 @@ export function createTimesSquare(scene, { lots = [], towers = [], group: parent
   return {
     group,
     billboardCount: wallBills.length,
+    get brokenCount() { return brokenCount },
+    get activeBillboardCount() { return wallBills.length - brokenCount },
     center: TIMES_SQUARE_CENTER,
     update,
     groundAt,
     ray,
+    breakForBuilding,
+    breakAt,
+    syncWithBuildings,
+    reset,
     setVisible(v) { group.visible = !!v },
     dispose() {
+      reset()
+      billGeo?.dispose()
+      frameGeo?.dispose(); frameMat?.dispose()
+      hoodGeo?.dispose(); hoodMat?.dispose()
       adMap.dispose(); adEmissiveMap.dispose(); billboardMat.dispose()
       if (plazaTex) plazaTex.dispose()
       scene.remove(group)
