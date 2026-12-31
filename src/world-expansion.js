@@ -593,7 +593,7 @@ export function createWorldExpansion(scene,{
   })
 
   const skipStatic=new Set([arcticTerrain])
-  const arcticBatch=batchStaticGroup(arcticMapGroup,{skipObjects:skipStatic,quantize:true,bakeLighting:false,label:'ArcticBatched'})
+  const arcticBatch=batchStaticGroup(arcticMapGroup,{skipObjects:skipStatic,quantize:true,quantizePosition:false,bakeLighting:false,label:'ArcticBatched'})
   const batchStats={
     savedDraws:arcticBatch.savedDraws,
     batchedMeshes:arcticBatch.batchedMeshes,

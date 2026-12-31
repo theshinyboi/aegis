@@ -35,14 +35,14 @@ export function optics(renderer){
  const texel=new T.Vector2(),copy=new T.Vector2()
  const vert='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}'
 
- const maskMatCache=new Map()
+ const maskMatCache=new WeakMap()
  const blackClear=new T.Color(0x000000)
  const defaultMatteMask=new T.MeshBasicMaterial({color:new T.Color(0,0.96,0),fog:false,toneMapped:false})
  const skipMask=new T.MeshBasicMaterial({color:new T.Color(0,1,1),fog:false,toneMapped:false,depthWrite:false})
  function getMaskMaterial(mat){
    if(!mat)return defaultMatteMask
    if(mat.userData?.reflectMaskMaterial)return mat.userData.reflectMaskMaterial
-   let cached=maskMatCache.get(mat.uuid)
+   let cached=maskMatCache.get(mat)
    if(cached)return cached
    const cls=classifyMaterialReflectivity(mat)
    if(cls.skip){
@@ -61,23 +61,29 @@ export function optics(renderer){
        cached.color.setRGB(0,0.98,0)
      }
    }
-   maskMatCache.set(mat.uuid,cached)
+   maskMatCache.set(mat,cached)
    return cached
  }
- const maskMeshes=[]
+ const maskMeshes=[],maskNonMeshes=[]
  const savedObjs=[],savedMats=[],savedVis=[]
- let maskScanFrame=0,maskChildCount=-1
+ const _maskSphereCenter=new T.Vector3()
+ let maskScanFrame=0,maskChildCount=-1,lastMaskScene=null
  function collectMaskMeshes(scene){
    maskMeshes.length=0
-   scene.traverseVisible(obj=>{
-     if(!obj.isMesh||!obj.material)return
-     maskMeshes.push(obj)
+   maskNonMeshes.length=0
+   scene.traverse(obj=>{
+     if(obj.isMesh){
+       if(obj.material)maskMeshes.push(obj)
+     }else if(obj.isSprite||obj.isPoints||obj.isLine){
+       maskNonMeshes.push(obj)
+     }
    })
+   lastMaskScene=scene
    maskChildCount=scene.children.length
    scene.userData.maskDirty=false
  }
  function renderReflectMask(scene,camera){
-   if(scene.children.length!==maskChildCount||scene.userData.maskDirty||++maskScanFrame>=180){
+   if(scene!==lastMaskScene||scene.children.length!==maskChildCount||scene.userData.maskDirty||++maskScanFrame>=180){
      maskScanFrame=0
      collectMaskMeshes(scene)
    }
@@ -88,17 +94,28 @@ export function optics(renderer){
    const prevTarget=renderer.getRenderTarget()
    const prevAutoClear=renderer.autoClear
    const camPos=camera.position
-   const maxDistSq=760*760
    try{
+     for(let i=0;i<maskNonMeshes.length;i++){
+       const obj=maskNonMeshes[i]
+       if(!obj.visible||!obj.parent)continue
+       savedObjs[savedCount]=obj;savedMats[savedCount]=null;savedVis[savedCount]=true;savedCount++
+       obj.visible=false
+     }
      for(let i=0;i<maskMeshes.length;i++){
        const obj=maskMeshes[i]
        if(!obj.visible||!obj.material||!obj.parent)continue
-       // Skip distant single-mesh objects well past SSR cutoff (680m)
+       // Hide distant single-mesh objects well past SSR cutoff (680m) so raw PBR never renders into mask
        if(!obj.isInstancedMesh&&obj.frustumCulled!==false){
-         const m=obj.matrixWorld.elements
-         const dx=m[12]-camPos.x,dy=m[13]-camPos.y,dz=m[14]-camPos.z
-         const r=obj.geometry?.boundingSphere?.radius
-         if(r!==undefined&&r<120&&dx*dx+dy*dy+dz*dz>maxDistSq+r*r)continue
+         const bs=obj.geometry?.boundingSphere
+         if(bs&&bs.radius<120){
+           _maskSphereCenter.copy(bs.center).applyMatrix4(obj.matrixWorld)
+           const cutoff=720+bs.radius
+           if(_maskSphereCenter.distanceToSquared(camPos)>cutoff*cutoff){
+             savedObjs[savedCount]=obj;savedMats[savedCount]=null;savedVis[savedCount]=true;savedCount++
+             obj.visible=false
+             continue
+           }
+         }
        }
        const origMat=obj.material
        if(Array.isArray(origMat)){
@@ -123,12 +140,11 @@ export function optics(renderer){
      renderer.shadowMap.enabled=false
      renderer.autoClear=true
      renderer.setRenderTarget(reflectMask)
-     renderer.clear(true,true,false)
      renderer.render(scene,camera)
    }finally{
      for(let i=0;i<savedCount;i++){
        const o=savedObjs[i]
-       o.material=savedMats[i]
+       if(savedMats[i]!==null)o.material=savedMats[i]
        if(savedVis[i])o.visible=true
        savedObjs[i]=null;savedMats[i]=null
      }
@@ -228,10 +244,15 @@ export function optics(renderer){
  }
 
  void main(){
-   vec3 c=texture2D(src,v).rgb;
+   vec3 rawC=texture2D(src,v).rgb;
+   vec3 c=rawC;
    float z=zAt(v);
-   float noiseJit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-   float angle=6.2831853*noiseJit;
+   float noiseJit=0.;
+   float angle=0.;
+   if(rtEnabled||contactOn){
+     noiseJit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+     angle=6.2831853*noiseJit;
+   }
 
    // Material-gated Hybrid Screen-Space Ray Tracing:
    // reflectMask.r = physical reflectivity (0 for concrete/brick/stone/dry asphalt/foliage)
@@ -391,17 +412,17 @@ export function optics(renderer){
      c*=mix(vec3(1.),vec3(1.041,.991,.948),weather*(1.-night)*(1.-atmos.x));
      c+=shade*mix(vec3(.002,.003,.004),vec3(.003,.006,.014),night);
    }
-   // Contrast Adaptive Sharpening (CAS) in linear space prior to tone mapping
+   // Contrast Adaptive Sharpening (CAS) computed on raw pre-FX neighborhood to prevent halos
    if(sharpenAmt>0.01){
      vec3 nL=texture2D(src,v+vec2(-pixel.x,0.)).rgb;
      vec3 nR=texture2D(src,v+vec2(pixel.x,0.)).rgb;
      vec3 nU=texture2D(src,v+vec2(0.,pixel.y)).rgb;
      vec3 nD=texture2D(src,v+vec2(0.,-pixel.y)).rgb;
-     vec3 minN=min(min(nL,nR),min(nU,nD));
-     vec3 maxN=max(max(nL,nR),max(nU,nD));
+     vec3 minN=min(rawC,min(min(nL,nR),min(nU,nD)));
+     vec3 maxN=max(rawC,max(max(nL,nR),max(nU,nD)));
      vec3 amp=clamp(min(minN,2.-maxN)/max(maxN,vec3(.001)),0.,1.);
      vec3 avg=(nL+nR+nU+nD)*0.25;
-     c=max(vec3(0.),c+(c-avg)*amp*sharpenAmt*0.58);
+     c=max(vec3(0.),c+(rawC-avg)*amp*sharpenAmt*0.58);
    }
    gl_FragColor=vec4(max(c,.0),1.);
    #include <tonemapping_fragment>
@@ -428,7 +449,9 @@ export function optics(renderer){
   u.bloomOn.value=!!v.bloom
   u.contactOn.value=!!v.occlusion
   clouds=v.clouds??2;u.cloudsOn.value=clouds>0
-  maskDiv=isDesktop?2:2.5
+  const nextMaskDiv=isDesktop?2:2.5
+  let needRealloc=false
+  if(nextMaskDiv!==maskDiv){maskDiv=nextMaskDiv;needRealloc=true}
   const rt=computeRayTraceParams(v.rayTracing??0,{isSoftwareGl,isDesktop})
   u.rtEnabled.value=rt.enabled
   u.rtSsrSteps.value=rt.ssrSteps
@@ -443,8 +466,9 @@ export function optics(renderer){
   if(main.samples!==samples){
    main.dispose()
    main.samples=samples
+   needRealloc=true
   }
-  w=0;h=0
+  if(needRealloc){w=0;h=0}
  }
  function pass(mat,target){
   quad.material=mat;renderer.setRenderTarget(target);renderer.render(full,eye)
@@ -469,10 +493,10 @@ export function optics(renderer){
   const ri=renderer.info.render
   frameInfo.calls=ri.calls;frameInfo.triangles=ri.triangles;frameInfo.points=ri.points;frameInfo.lines=ri.lines;frameInfo.frame=ri.frame
   const inGarage=!!scene.userData.inGarage
-  if(u.rtEnabled.value&&!isSoftwareGl&&!inGarage){
+  if(u.rtEnabled.value&&!isSoftwareGl&&!inGarage&&weather>=0){
     maskFrame++
-    const movedMask=camera.position.distanceToSquared(lastMaskPos)>2.25||Math.abs(camera.quaternion.dot(lastMaskQuat))<0.9994
-    const maskDue=lastMaskPos.x>1e5||(movedMask&&(maskFrame%3===0))||(maskFrame%6===0)
+    const movedMask=camera.position.distanceToSquared(lastMaskPos)>0.04||Math.abs(camera.quaternion.dot(lastMaskQuat))<0.9999
+    const maskDue=scene!==lastMaskScene||lastMaskPos.x>1e5||movedMask||(maskFrame%24===0)
     if(maskDue){
       lastMaskPos.copy(camera.position)
       lastMaskQuat.copy(camera.quaternion)

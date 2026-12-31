@@ -487,7 +487,11 @@ function interfaceLayer(){
  @media(max-width:850px){#incidentDisplay .callout{right:1.6vw;top:2.2vh}}
  </style><div class="callout" hidden><span></span><b></b><div></div></div>`
  hud.appendChild(container)
- const panel=container.querySelector('.callout'),reserved=[]
+ const panel=container.querySelector('.callout'),reserved=[],reservedPool=[]
+ let vw=typeof innerWidth==='number'?innerWidth:1280,vh=typeof innerHeight==='number'?innerHeight:720
+ if(typeof addEventListener==='function'){
+  addEventListener('resize',()=>{vw=innerWidth||1280;vh=innerHeight||720},{passive:true})
+ }
  function write(el,text){if(el.textContent!==text)el.textContent=text}
  function status(wave,kills,title,detail,complete){
   panel.hidden=false;panel.classList.toggle('secure',complete)
@@ -500,29 +504,28 @@ function interfaceLayer(){
   el.innerHTML='<span></span><i><b></b></i><u></u>'
   container.append(el);el.hidden=true
   const label=el.firstChild,bar=el.querySelector('b'),triangle=el.lastChild
+  const tagPos=new V()
   function move(e,cam,dist){
    const {p,state,age,duration}=e
    el.hidden=e.hp<=0
    if(el.hidden)return
-   const c=offset(p,rig.scale*2.02).applyMatrix4(cam.matrixWorldInverse)
-   const behind=c.z>-.01
-   c.z=-max(.01,abs(c.z));c.applyMatrix4(cam.projectionMatrix)
-   if(behind&&Math.abs(c.x)<.001)c.x=.1
-   const tracker=behind||abs(c.x)>.905||c.y>.8||c.y<-.78
+   tagPos.set(p.x,p.y+rig.scale*2.02,p.z).applyMatrix4(cam.matrixWorldInverse)
+   const behind=tagPos.z>-.01
+   tagPos.z=-max(.01,abs(tagPos.z));tagPos.applyMatrix4(cam.projectionMatrix)
+   if(behind&&Math.abs(tagPos.x)<.001)tagPos.x=.1
+   const tracker=behind||abs(tagPos.x)>.905||tagPos.y>.8||tagPos.y<-.78
    const danger=(state==='draw'||state==='charge')&&e.againstHero
    el.classList.toggle('tracker',tracker);el.classList.toggle('danger',danger)
-   let x=c.x,y=c.y
+   let x=tagPos.x,y=tagPos.y
    if(tracker){
     if(behind)y=-.48
     const f=max(abs(x)/.91,abs(y)/.73)
     x/=f;y/=f
     triangle.style.transform='rotate('+Math.atan2(-x*cam.aspect,-y)+'rad)'
    }else triangle.style.transform=''
-   const tx=(1+x)*.5*innerWidth
-   let ty=(1-y)*.5*innerHeight
-   // Put distant tags above nearer ones. Keep close-range wind-ups visible
-   // when enemies approach along the same sight line or go off screen.
-   const maxY=innerHeight*.86, minY=tx>innerWidth*.91-180?136:53
+   const tx=(1+x)*.5*vw
+   let ty=(1-y)*.5*vh
+   const maxY=vh*.86, minY=tx>vw*.91-180?136:53
    ty=clip(ty,minY,maxY)
    const sign=ty>minY+112?-1:1
    for(let i=0;i<5;i++){
@@ -530,7 +533,9 @@ function interfaceLayer(){
     if(!at)break
     ty=at.y+sign*40
    }
-   reserved.push({x:tx,y:ty})
+   let slot=reservedPool[reserved.length]
+   if(!slot){slot={x:0,y:0};reservedPool.push(slot)}
+   slot.x=tx;slot.y=ty;reserved.push(slot)
    el.style.transform='translate3d('+tx.toFixed(1)+'px,'+ty.toFixed(1)+'px,0) translate(-50%,-100%)'
    const warning=state==='charge'?'Pulse':e.kind==='smash'?'Slam':'Strike'
    write(label,tracker?Math.round(dist)+' m':danger?warning:state==='stun'&&duration>.65?'Stunned':rig.leader?'Warden':rig.jet?'Wing':rig.elite?'Enforcer':'')
@@ -773,21 +778,27 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
   if(eye.distanceToSquared(lock.point)>22*22||!sight(eye,lock.point,.32))return null
   return lock
  }
+ const ELITE_SPHERES=[[1.63,.24],[1.281,.458],[.856,.32],[.44,.293],[.195,.221]]
+ const RAIDER_SPHERES=[[1.63,.24],[1.281,.4],[.856,.32],[.44,.293],[.195,.221]]
+ const _c=new V(),_d=new V(),_rDir=new V(),_flatDir=new V(),_impactAt=new V()
  function ray(origin,dir,maxDistance,r=0){
   if(!active||countdown>0)return null
   let hit=null
   for(const e of enemies){
    if(e.hp<=0)continue
    const scale=e.rig.scale
-   for(const [h,rad] of [[1.63,.24],[1.281,e.rig.elite?.458:.4],[.856,.32],[.44,.293],[.195,.221]]){
-    const c=offset(e.p,h*scale),d=c.clone().sub(origin)
-    const radius=rad*scale+r
-    const a=dir.dot(d),disc=a*a-d.lengthSq()+radius*radius
+   const spheres=e.rig.elite?ELITE_SPHERES:RAIDER_SPHERES
+   for(let si=0;si<5;si++){
+    const sp=spheres[si]
+    _c.set(e.p.x,e.p.y+sp[0]*scale,e.p.z)
+    _d.subVectors(_c,origin)
+    const radius=sp[1]*scale+r
+    const a=dir.dot(_d),disc=a*a-_d.lengthSq()+radius*radius
     if(disc<0||a<0)continue
     const distance=max(0,a-Math.sqrt(disc))
     if(distance>maxDistance)continue
     const point=origin.clone().addScaledVector(dir,distance)
-    const normal=point.clone().sub(c).normalize()
+    const normal=point.clone().sub(_c).normalize()
     if(normal.lengthSq()<.8)normal.copy(dir).negate()
     maxDistance=distance;hit={enemy:e,point,distance,normal}
    }
@@ -849,10 +860,10 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
   let best=null,bestDist=maxDist
   for(const e of enemies){
    if(e.hp<=0||!e.used||e.grabbed)continue
-   const d=offset(e.p,e.h).sub(origin),len=d.length()
+   const d=_d.set(e.p.x,e.p.y+e.h,e.p.z).sub(origin),len=d.length()
    if(len>bestDist)continue
    const minDot=len<=3.6?-.35:.05
-   if(len>1.2&&heading&&d.clone().divideScalar(len).dot(heading)<minDot)continue
+   if(len>1.2&&heading&&d.divideScalar(len).dot(heading)<minDot)continue
    best=e;bestDist=len
   }
   if(!best)return null
@@ -894,17 +905,19 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
   e.grabbed=false;e.thrown=false;e.throwGrace=0
   if(e.hp>0)set(e,'stun',0.5)
  }
- function area(center,r,amount,dir,type='shock'){
+ function area(center,r,amount,dir,type='shock',exclude=null,outSet=null){
   if(!active||countdown>0||r<=0)return 0
   let count=0
-  for(const e of enemies)if(e.hp>0){
-   const delta=offset(e.p,e.h).sub(center),dist=delta.length()
+  for(const e of enemies)if(e.hp>0&&e!==exclude){
+   _d.set(e.p.x-center.x,e.p.y+e.h-center.y,e.p.z-center.z)
+   const dist=_d.length()
    if(dist>r+.46)continue
    if(['punch','cross','kick','uppercut','flame'].includes(type)&&dir&&dist>1.21){
     const limit=type==='flame'?.82:.019
-    if(delta.dot(dir)/dist<limit)continue
+    if(_d.dot(dir)/dist<limit)continue
    }
-   damage(e,amount,delta.lengthSq()<.15?dir:delta,type,center)
+   damage(e,amount,_d.lengthSq()<.15?dir:_d,type,center)
+   if(outSet)outSet.add(e)
    count++
   }
   return count
@@ -967,30 +980,35 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
   const dead=e.state==='fall',retreat=e.state==='escape'
   if(e.grabbed){animate(e,clock,dt);return}
   if(e.ragdoll){
+   if(dead&&e.age>e.duration){recycle(e);return}
    const r=e.ragdoll
    if(e.throwGrace>0)e.throwGrace=max(0,e.throwGrace-dt)
    const res=stepRagdollPhysics(r,dt,e.floor+.04)
    const rSpeed=Math.hypot(r.vx,r.vy,r.vz)
-   const rDir=rSpeed>.05?new V(r.vx,r.vy,r.vz).divideScalar(rSpeed):UP
-   const wall=e.thrown&&e.throwGrace<=0?trace(offset(e.p,.9),rDir,max(.6,Math.hypot(r.vx,r.vz)*dt*1.5),.4):null
+   if(rSpeed>.05)_rDir.set(r.vx,r.vy,r.vz).divideScalar(rSpeed)
+   else _rDir.copy(UP)
+   _c.set(e.p.x,e.p.y+.9,e.p.z)
+   const wall=e.thrown&&e.throwGrace<=0?trace(_c,_rDir,max(.6,Math.hypot(r.vx,r.vz)*dt*1.5),.4):null
    e.p.set(r.x,r.y,r.z)
    e.floor=floor(e.p)
    if(r.y<e.floor+.04){r.y=e.floor+.04;e.p.y=r.y}
    let bowled=null
    if(e.thrown&&e.throwGrace<=0){
+    _c.set(e.p.x,e.p.y+e.h,e.p.z)
     for(const other of enemies){
      if(other===e||!other.used||other.hp<=0||other.grabbed)continue
-     if(offset(other.p,other.h).distanceToSquared(offset(e.p,e.h))<2.56){bowled=other;break}
+     _d.set(other.p.x,other.p.y+other.h,other.p.z)
+     if(_d.distanceToSquared(_c)<2.56){bowled=other;break}
     }
    }
    if(e.thrown&&e.throwGrace<=0&&(res.bounced||wall||bowled)){
-    const impactAt=wall?.point||offset(e.p,.5)
+    const impactAt=wall?.point||_impactAt.set(e.p.x,e.p.y+.5,e.p.z)
     e.thrown=false
     fx.wave(impactAt,4.0);fx.hit(impactAt,wall?.normal||UP,.78);sound.impact?.()
-    const flatDir=new V(r.vx,0,r.vz)
-    if(flatDir.lengthSq()>1e-4)flatDir.normalize()
-    area(impactAt,4.6,52,flatDir,'shock')
-    damage(e,64,flatDir,'throw',impactAt)
+    _flatDir.set(r.vx,0,r.vz)
+    if(_flatDir.lengthSq()>1e-4)_flatDir.normalize()
+    area(impactAt,4.6,52,_flatDir,'shock',e)
+    damage(e,64,_flatDir,'throw',impactAt)
     r.vx*=.42;r.vz*=.42
    }else if(res.bounced&&res.impactSpeed>5){
     fx.flash(e.p,0xd8e0ea,.55,.1)
@@ -1000,7 +1018,7 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
    }
    animate(e,clock,dt)
    const hgt=e.p.y-e.floor
-   e.shade.visible=hgt<6;e.shade.position.set(e.p.x,e.floor+.042,e.p.z)
+   e.shade.visible=hgt<6;e.shade.position.set(p.x,e.floor+.042,p.z)
    return
   }
   const p=e.p,desired=new V()
@@ -1173,10 +1191,27 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
    hud.status(wave,kills,title,status+'   /   '+Math.round(distance)+' m',false)
   }
  }
+ function pull(center,r,strength=6.5){
+  if(!active||countdown>0||r<=0||!center)return 0
+  let moved=0
+  for(const e of enemies){
+   if(!e.used||e.hp<=0||e.grabbed)continue
+   const dx=center.x-e.p.x,dy=center.y-(e.p.y+e.h*.5),dz=center.z-e.p.z
+   const d=Math.hypot(dx,dy,dz)
+   if(d>1.2&&d<r){
+    const k=min(2.2,strength/max(2,d))
+    e.p.x+=dx/d*k;e.p.z+=dz/d*k
+    if(e.air)e.p.y+=dy/d*k*.4
+    if(e.ragdoll){e.ragdoll.x=e.p.x;e.ragdoll.y=e.p.y;e.ragdoll.z=e.p.z}
+    moved++
+   }
+  }
+  return moved
+ }
  function stats(){
   const live=living()
   return {active,wave,kills,clears,alive:live.length,title,countdown,event,relayHP,
    enemies:live.map(e=>({type:e.role,pos:e.p.toArray(),hp:e.hp,state:e.state}))}
  }
- return {get active(){return active},start,clear,update,ray,target,intercept,damage,area,grabEnemy,holdEnemy,throwEnemy,releaseEnemy,stats}
+ return {get active(){return active},start,clear,update,ray,target,intercept,damage,area,pull,grabEnemy,holdEnemy,throwEnemy,releaseEnemy,stats}
 }

@@ -1,8 +1,57 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { getModel51Skin, getModel51Mode, getModel51SkinForMode } from './model51-data.js'
 
 const PI = Math.PI
 const TAU = PI * 2
+
+function mergeGroupMeshes(group, skip = null) {
+  const buckets = new Map()
+  for (const ch of group.children) {
+    if (!ch.isMesh || Array.isArray(ch.material) || (skip && skip.has(ch))) continue
+    const key = ch.material.uuid + '|' + (ch.castShadow ? 1 : 0) + '|' + (ch.receiveShadow ? 1 : 0)
+    if (!buckets.has(key)) buckets.set(key, { mat: ch.material, cast: ch.castShadow, recv: ch.receiveShadow, items: [] })
+    buckets.get(key).items.push(ch)
+  }
+  for (const b of buckets.values()) {
+    if (b.items.length < 2) continue
+    const geos = []
+    for (const m of b.items) {
+      m.updateMatrix()
+      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
+      if (!g.attributes.normal) g.computeVertexNormals()
+      g.applyMatrix4(m.matrix)
+      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k)
+      if (m.matrix.determinant() < 0) {
+        const pos = g.attributes.position, norm = g.attributes.normal
+        for (let i = 0; i < pos.count; i += 3) {
+          for (let c = 0; c < 3; c++) {
+            const p1 = pos.array[(i + 1) * 3 + c]
+            pos.array[(i + 1) * 3 + c] = pos.array[(i + 2) * 3 + c]
+            pos.array[(i + 2) * 3 + c] = p1
+            if (norm) {
+              const n1 = norm.array[(i + 1) * 3 + c]
+              norm.array[(i + 1) * 3 + c] = norm.array[(i + 2) * 3 + c]
+              norm.array[(i + 2) * 3 + c] = n1
+            }
+          }
+        }
+        pos.needsUpdate = true
+        if (norm) norm.needsUpdate = true
+      }
+      geos.push(g)
+    }
+    const merged = mergeGeometries(geos, false)
+    for (const g of geos) g.dispose()
+    if (!merged) continue
+    merged.computeBoundingSphere()
+    const mesh = new T.Mesh(merged, b.mat)
+    mesh.castShadow = b.cast
+    mesh.receiveShadow = b.recv
+    for (const m of b.items) group.remove(m)
+    group.add(mesh)
+  }
+}
 const clamp01 = x => Math.max(0, Math.min(1, x))
 const smooth = (x, a, b) => {
   const t = clamp01((x - a) / Math.max(1e-5, b - a))
@@ -485,6 +534,7 @@ export function attachModel51PowerMods({ hip, spine, limbs }, modules) {
   let lastFuseBlend = 1
   let lastPaletteKey = ''
   let lastTime = -1
+  let lastDt = 0
 
   function syncPalette(state, k) {
     const modeId = state.model51Mode || 'assault'
@@ -513,8 +563,10 @@ export function attachModel51PowerMods({ hip, spine, limbs }, modules) {
 
   function stepMorphs(state, k) {
     const t = k?.t || 0
-    const dt = lastTime >= 0 ? Math.min(0.09, Math.max(0.008, t - lastTime)) : 1 / 60
+    const dt = lastTime >= 0 ? Math.min(0.09, Math.max(0, t - lastTime)) : 0
+    lastDt = dt
     lastTime = t
+    if (dt <= 0 && lastPaletteKey !== '') return
     const { thrusterTarget, weaponTarget } = resolveModel51PowerModTargets(state.powerMode || 'balanced', {
       showcase: !!state.showcase,
       statue: !!state.statue,
@@ -543,69 +595,91 @@ export function attachModel51PowerMods({ hip, spine, limbs }, modules) {
   const localBootOffset = new T.Vector3(0, -0.075, -0.010)
 
   const mega = buildUnifiedMegaBooster(mats, plumeMat)
+  // Merge static sub-meshes on the mega-booster (~38 -> ~5 draws)
+  for (const ch of mega.group.children) {
+    if (ch.isGroup && ch !== mega.plumeGroup) mergeGroupMeshes(ch)
+  }
+  // Flatten static rotated petal groups into mega.group before merging
+  const petalGroups = mega.group.children.filter(c => c.isGroup && c !== mega.plumeGroup)
+  for (const pg of petalGroups) {
+    pg.updateMatrix()
+    while (pg.children.length) {
+      const m = pg.children[0]
+      m.updateMatrix()
+      m.matrix.premultiply(pg.matrix)
+      m.matrix.decompose(m.position, m.quaternion, m.scale)
+      mega.group.add(m)
+    }
+    mega.group.remove(pg)
+  }
+  mergeGroupMeshes(mega.group, new Set([mega.plumeGroup, mega.triCore]))
+
   const boosterParent = hip || spine
+  function alignMega(state, tNow = lastTime) {
+    const mesh = mega.group
+    const gain = ease(thrusterMorph)
+    if (gain <= 0.015 || limbs.length < 2) {
+      mesh.visible = false
+      lastFuseBlend = 0
+      return
+    }
+    const [l0, l1] = limbs
+    l0.thigh.updateMatrix(); l0.knee.updateMatrix(); l0.boot.updateMatrix()
+    l1.thigh.updateMatrix(); l1.knee.updateMatrix(); l1.boot.updateMatrix()
+
+    mThigh.multiplyMatrices(l0.thigh.matrix, l0.knee.matrix)
+    mLeg.multiplyMatrices(mThigh, l0.boot.matrix)
+    posL.copy(localBootOffset).applyMatrix4(mLeg)
+    axisL.set(0, 1, 0).transformDirection(mThigh)
+
+    mThigh.multiplyMatrices(l1.thigh.matrix, l1.knee.matrix)
+    mLeg.multiplyMatrices(mThigh, l1.boot.matrix)
+    posR.copy(localBootOffset).applyMatrix4(mLeg)
+    axisR.set(0, 1, 0).transformDirection(mThigh)
+
+    const bootDist = posL.distanceTo(posR)
+    const flying = (state.fly || 0) > 0.12
+    const fuseBlend = flying ? 1 : (1 - smooth(bootDist, 0.36, 0.54))
+    lastFuseBlend = fuseBlend
+    const effectiveGain = gain * fuseBlend
+
+    mesh.visible = effectiveGain > 0.02
+    if (!mesh.visible) return
+
+    midBoot.addVectors(posL, posR).multiplyScalar(0.5)
+    avgUp.addVectors(axisL, axisR)
+    if (avgUp.lengthSq() < 1e-5) avgUp.set(0, 1, 0)
+    else avgUp.normalize()
+
+    mesh.position.copy(midBoot)
+    alignQuat.setFromUnitVectors(upRef, avgUp)
+    mesh.quaternion.copy(alignQuat)
+    mesh.scale.set(0.32 + 0.68 * effectiveGain, 0.28 + 0.72 * effectiveGain, 0.32 + 0.68 * effectiveGain)
+
+    const speedNorm = clamp01((state.speed || 0) / 80)
+    const boostAmt = clamp01(state.boost || 0)
+    const thrustLevel = flying ? (0.58 + 0.48 * speedNorm + 0.72 * boostAmt) : 0.16
+    plumeMat.uniforms.clock.value = tNow || 0
+    plumeMat.uniforms.power.value = flying ? clamp01(0.62 + 0.38 * thrustLevel) : 0.0
+    mega.plumeGroup.visible = flying && effectiveGain > 0.22
+    if (mega.plumeGroup.visible) {
+      const flicker = 0.92 + 0.15 * Math.sin((tNow || 0) * 38)
+      mega.plumeGroup.scale.set(
+        (0.90 + 0.26 * boostAmt) * flicker,
+        (0.72 + 1.25 * thrustLevel) * flicker,
+        (0.90 + 0.26 * boostAmt) * flicker
+      )
+    }
+  }
+
   modules.push({
     mesh: mega.group,
     parent: boosterParent,
     s: 1,
-    driver(mesh, _s, k, state) {
+    driver(_mesh, _s, k, state) {
       stepMorphs(state, k)
       syncPalette(state, k)
-
-      const gain = ease(thrusterMorph)
-      if (gain <= 0.015 || limbs.length < 2) {
-        mesh.visible = false
-        lastFuseBlend = 0
-        return
-      }
-
-      const [l0, l1] = limbs
-      l0.thigh.updateMatrix(); l0.knee.updateMatrix(); l0.boot.updateMatrix()
-      l1.thigh.updateMatrix(); l1.knee.updateMatrix(); l1.boot.updateMatrix()
-
-      mThigh.multiplyMatrices(l0.thigh.matrix, l0.knee.matrix)
-      mLeg.multiplyMatrices(mThigh, l0.boot.matrix)
-      posL.copy(localBootOffset).applyMatrix4(mLeg)
-      axisL.set(0, 1, 0).transformDirection(mThigh)
-
-      mThigh.multiplyMatrices(l1.thigh.matrix, l1.knee.matrix)
-      mLeg.multiplyMatrices(mThigh, l1.boot.matrix)
-      posR.copy(localBootOffset).applyMatrix4(mLeg)
-      axisR.set(0, 1, 0).transformDirection(mThigh)
-
-      const bootDist = posL.distanceTo(posR)
-      const flying = (state.fly || 0) > 0.12
-      const fuseBlend = flying ? 1 : (1 - smooth(bootDist, 0.36, 0.54))
-      lastFuseBlend = fuseBlend
-      const effectiveGain = gain * fuseBlend
-
-      mesh.visible = effectiveGain > 0.02
-      if (!mesh.visible) return
-
-      midBoot.addVectors(posL, posR).multiplyScalar(0.5)
-      avgUp.addVectors(axisL, axisR)
-      if (avgUp.lengthSq() < 1e-5) avgUp.set(0, 1, 0)
-      else avgUp.normalize()
-
-      mesh.position.copy(midBoot)
-      alignQuat.setFromUnitVectors(upRef, avgUp)
-      mesh.quaternion.copy(alignQuat)
-      mesh.scale.set(0.32 + 0.68 * effectiveGain, 0.28 + 0.72 * effectiveGain, 0.32 + 0.68 * effectiveGain)
-
-      const speedNorm = clamp01((state.speed || 0) / 80)
-      const boostAmt = clamp01(state.boost || 0)
-      const thrustLevel = flying ? (0.58 + 0.48 * speedNorm + 0.72 * boostAmt) : 0.16
-      plumeMat.uniforms.clock.value = k?.t || 0
-      plumeMat.uniforms.power.value = flying ? clamp01(0.62 + 0.38 * thrustLevel) : 0.0
-      mega.plumeGroup.visible = flying && effectiveGain > 0.22
-      if (mega.plumeGroup.visible) {
-        const flicker = 0.92 + 0.15 * Math.sin((k?.t || 0) * 38)
-        mega.plumeGroup.scale.set(
-          (0.90 + 0.26 * boostAmt) * flicker,
-          (0.72 + 1.25 * thrustLevel) * flicker,
-          (0.90 + 0.26 * boostAmt) * flicker
-        )
-      }
+      alignMega(state, k?.t || 0)
     }
   })
 
@@ -613,6 +687,8 @@ export function attachModel51PowerMods({ hip, spine, limbs }, modules) {
     const side = limb.s
 
     const calfPod = buildLegCalfBoosterPod(side, mats)
+    mergeGroupMeshes(calfPod.group, new Set([calfPod.ankleGroup]))
+    mergeGroupMeshes(calfPod.ankleGroup)
     modules.push({
       mesh: calfPod.group,
       parent: limb.knee,
@@ -627,6 +703,10 @@ export function attachModel51PowerMods({ hip, spine, limbs }, modules) {
     })
 
     const cannon = buildForearmNanoCannon(side, mats, muzzleMat)
+    mergeGroupMeshes(cannon.upperJaw)
+    mergeGroupMeshes(cannon.lowerJaw)
+    mergeGroupMeshes(cannon.group, new Set([cannon.upperJaw, cannon.lowerJaw, cannon.coreLens, cannon.chargeRing, cannon.muzzleFlare]))
+    let ringAngle = 0
     modules.push({
       mesh: cannon.group,
       parent: limb.elbow,
@@ -644,7 +724,8 @@ export function attachModel51PowerMods({ hip, spine, limbs }, modules) {
         cannon.lowerJaw.rotation.x = -jawSpread
         const corePulse = 1 + 0.16 * combatFlare + 0.07 * Math.sin((k?.t || 0) * 18)
         cannon.coreLens.scale.set(corePulse, 0.78 * corePulse, corePulse)
-        cannon.chargeRing.rotation.z = (k?.t || 0) * (5 + 10 * combatFlare)
+        ringAngle = (ringAngle + lastDt * (5 + 10 * combatFlare)) % TAU
+        cannon.chargeRing.rotation.z = ringAngle
 
         muzzleMat.uniforms.clock.value = k?.t || 0
         muzzleMat.uniforms.power.value = 0.42 + 0.58 * combatFlare
@@ -654,5 +735,5 @@ export function attachModel51PowerMods({ hip, spine, limbs }, modules) {
     })
   }
 
-  return { mats }
+  return { mats, alignMega }
 }

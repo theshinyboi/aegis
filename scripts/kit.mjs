@@ -28,7 +28,8 @@ function starterFiles() {
   }
   for (const name of ['hero', 'assets19', 'assembly', 'suits', 'motion', 'motion32', 'aero',
                       'thrust32', 'gear30', 'wardrobe20', 'titan19-map', 'titan19', 'armor25',
-                      'nano-weapons', 'nanotech-suitup', 'rivals-endgame-model', 'rivals-endgame-rig', 'model51-data']) {
+                      'nano-weapons', 'nanotech-suitup', 'rivals-endgame-model', 'rivals-endgame-rig', 'model51-data',
+                      'combat-physics', 'armor-hardpoints', 'nano-particles', 'motive-motion', 'model51-power-mods']) {
     const file = 'src/' + name + '.js'
     files.set(file, read(file))
   }

@@ -63,11 +63,9 @@ function moduleFor(joint,geometry,mat,parent){
   mesh.userData.armorFitting=joint
   mesh.castShadow=true
   const head=joint==='head',panels=[]
+  const shell=!head?parent.children.find(n=>n.material?.name!==mat.name&&n.geometry?.attributes.plateIndex):null
   function driver(_mesh,_side,_pose,state){
-    if(!head){
-      const shell=parent.children.find(n=>n.material?.name!==mat.name&&n.geometry?.attributes.plateIndex)
-      if(shell)mesh.scale.copy(shell.scale)
-    }
+    if(shell)mesh.scale.copy(shell.scale)
     const t=state?.assembly
     if(!(t>0&&t<(head?2.065:1.465))){
       if(mesh.geometry!==geometry.geo){

@@ -43,26 +43,38 @@ function shelters(){
     for(const [index,revision] of roofs)if(index.version!==revision)return true
     return false
   }
-  let stamp=-1e4,area=-1,frames=0
+  let stamp=-1e4,area=-1,frames=0,lastChildCount=-1,lastMap='',lastScanX=1e9,lastScanZ=1e9
   function redraw(renderer,scene,camera,city,blocks,time,dirty){
     const p=camera.position
-    if(!dirty&&area===blocks?.stats.area&&time>=stamp&&time-stamp<.34&&
-      (p.x-origin.x)**2+(p.z-origin.y)**2<6*6&&!roofChanged())return
-    area=blocks?.stats.area;stamp=time;frames++
+    const curArea=blocks?.stats?.area??-1
+    const curMap=scene.userData.activeMap??''
+    const roofsDirty=roofChanged()
+    if(!dirty&&area===curArea&&curMap===lastMap&&time>=stamp&&time-stamp<.34&&
+      (p.x-origin.x)**2+(p.z-origin.y)**2<6*6&&!roofsDirty)return
+    const needScan=dirty||roofsDirty||area!==curArea||scene.children.length!==lastChildCount||
+      curMap!==lastMap||(p.x-lastScanX)**2+(p.z-lastScanZ)**2>=36*36||roofs.size===0
+    area=curArea;lastMap=curMap;stamp=time;frames++
     origin.set(p.x,p.z)
     eye.position.set(p.x,h,p.z);eye.lookAt(p.x,0,p.z)
     // Keep sprites, aerial effects and the hero's own body out of the map.
     // The extra layer is reserved for this orthographic camera only.
-    roofs.clear()
-    scene.traverseVisible(o=>{
-      if(!o.isMesh||o.material?.transparent||o.material?.visible===false)return
-      if(o.castShadow||o.material===city?.pavement||o.material===city?.divot||
-        (o.receiveShadow&&o.isInstancedMesh)){
-        o.layers.enable(layer)
-        const g=o.geometry
-        if(g.attributes.skinUVW&&g.index)roofs.set(g.index,g.index.version)
-      }
-    })
+    if(needScan){
+      lastChildCount=scene.children.length
+      lastScanX=p.x;lastScanZ=p.z
+      roofs.clear()
+      scene.traverseVisible(o=>{
+        if(!o.isMesh)return
+        const m=o.material
+        const isTrans=Array.isArray(m)?m.some(x=>x?.transparent||x?.visible===false):(m?.transparent||m?.visible===false)
+        if(isTrans){o.layers.disable(layer);return}
+        if(o.castShadow||m===city?.pavement||m===city?.divot||
+          (o.receiveShadow&&o.isInstancedMesh)){
+          o.layers.enable(layer)
+          const g=o.geometry
+          if(g.attributes.skinUVW&&g.index)roofs.set(g.index,g.index.version)
+        }
+      })
+    }
     const old=scene.overrideMaterial,prev=renderer.getRenderTarget()
     const pending=renderer.shadowMap.needsUpdate
     try{
@@ -217,6 +229,7 @@ export function seasonalLight(scene,sun,rim,hemi,sunDir,dusk,night={value:0}){
   const atmosphere=new T.Color(),sky=new T.Color(),ground=new T.Color()
   const direction=new T.Vector3(),key=new T.Color(),fill=new T.Color()
   function apply(){
+    if(scene.userData.inArctic)return false
     const cloud=storm.value,water=rain.value,fog=mist.value
     const isNight=night.value===1
     const late=!isNight&&dusk.value===1
@@ -259,6 +272,7 @@ export function seasonalLight(scene,sun,rim,hemi,sunDir,dusk,night={value:0}){
       scene.fog.density=(late?.00054:.00044)+.00020*cloud+.00056*water+.00142*fog
       direction.set(-.44,late?.22:.885,late?-.8:.62).normalize()
     }
+    if(scene.userData.sunAngleOverride)direction.copy(scene.userData.sunAngleOverride)
     wind.value.set(-2.9,-1.14)
     if(sunDir.distanceToSquared(direction)>1.e-9){sunDir.copy(direction);return true}
     return false

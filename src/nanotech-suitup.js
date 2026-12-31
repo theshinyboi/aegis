@@ -5,6 +5,7 @@ import * as T from 'three'
 // instead of the classic mechanical hinged-plate assembly.
 export const NANOTECH_SUIT_TITLES = Object.freeze([
   'Mark 50',
+  'Bleeding Edge',
   'Mark 85',
   'Model 51',
   'Mark 51',
@@ -85,10 +86,10 @@ export const NANO_SWEEP_VERTEX_BODY = `
 #include <worldpos_vertex>
 vNanoWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
 `
-export const NANO_SWEEP_FRAG_DECL = `uniform vec4 nanoSweep; uniform vec3 nanoTint; varying vec3 vNanoWorldPos;\n`
+export const NANO_SWEEP_FRAG_DECL = `uniform vec4 nanoSweep; uniform vec3 nanoTint; uniform vec3 nanoOrigin; uniform vec3 nanoAxis; varying vec3 vNanoWorldPos;\n`
 export const NANO_SWEEP_FRAG_BODY = `
 if (nanoSweep.x > 0.5) {
-  float _ny = vNanoWorldPos.y;
+  float _ny = dot(vNanoWorldPos - nanoOrigin, nanoAxis);
   float _hi = nanoSweep.y;
   float _lo = nanoSweep.z;
   // Subtle hexagonal lattice wave along the advancing liquid-nanotech frontier
@@ -109,8 +110,8 @@ if (nanoSweep.x > 0.5) {
 
 const hookedMats = new WeakSet()
 
-export function hookMaterialNanotechSweep(mat, sweepUniform, tintUniform, skipMat = null) {
-  if (!mat || mat === skipMat || hookedMats.has(mat)) return false
+export function hookMaterialNanotechSweep(mat, sweepUniform, tintUniform, skipMat = null, originUniform = null, axisUniform = null) {
+  if (!mat || mat === skipMat || hookedMats.has(mat) || mat.userData?.noHeroHook) return false
   if (!(mat.isMeshStandardMaterial || mat.isMeshPhysicalMaterial || mat.isMeshLambertMaterial || mat.isMeshBasicMaterial)) {
     return false
   }
@@ -122,6 +123,8 @@ export function hookMaterialNanotechSweep(mat, sweepUniform, tintUniform, skipMa
     if (prevCompile) prevCompile.call(mat, shader, renderer)
     shader.uniforms.nanoSweep = sweepUniform
     shader.uniforms.nanoTint = tintUniform
+    shader.uniforms.nanoOrigin = originUniform || { value: new T.Vector3() }
+    shader.uniforms.nanoAxis = axisUniform || { value: new T.Vector3(0, 1, 0) }
     if (!shader.vertexShader.includes('vNanoWorldPos')) {
       shader.vertexShader = NANO_SWEEP_VERTEX_DECL + shader.vertexShader.replace(
         '#include <worldpos_vertex>',
@@ -179,9 +182,12 @@ export function createNanotechSuitUp(rig, armor) {
   group.visible = false
   group.userData.noWarmReveal = true
 
-  // Shared uniforms driving the shader materialization wipe
+  // Shared uniforms driving the shader materialization wipe along the suit's local up axis
   const sweepUniform = {value: new T.Vector4(0, 10, -10, 0)}
   const tintUniform = {value: new T.Color(0x64f0ff)}
+  const originUniform = {value: new T.Vector3()}
+  const axisUniform = {value: new T.Vector3(0, 1, 0)}
+  const hookedRoots = new WeakSet()
 
   // Chest Arc-Reactor housing flare
   const chestCoreMat = new T.MeshBasicMaterial({
@@ -250,7 +256,8 @@ export function createNanotechSuitUp(rig, armor) {
   let active = false
   let lastPaletteKey = ''
 
-  if (rig?.root) rig.root.add(group)
+  const hostNode = rig?.pivot || rig?.root
+  if (hostNode) hostNode.add(group)
 
   function syncPalette(palette) {
     const key = Array.isArray(palette) ? `${palette[2]}:${palette[3]}:${palette[7]}` : 'default'
@@ -272,11 +279,12 @@ export function createNanotechSuitUp(rig, armor) {
   }
 
   function hookExternalRoot(rootObj) {
-    if (!rootObj) return
+    if (!rootObj || hookedRoots.has(rootObj)) return
+    hookedRoots.add(rootObj)
     rootObj.traverse(obj => {
       if (!obj.isMesh) return
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
-      for (const m of mats) hookMaterialNanotechSweep(m, sweepUniform, tintUniform, armor?.material)
+      for (const m of mats) hookMaterialNanotechSweep(m, sweepUniform, tintUniform, armor?.material, originUniform, axisUniform)
     })
   }
 
@@ -289,6 +297,10 @@ export function createNanotechSuitUp(rig, armor) {
   }
 
   function update(t, _suitMeta, palette, worldTime = 0, externalRoot = null) {
+    if (!(t >= 0 && t < NANOTECH_DURATION)) {
+      close()
+      return false
+    }
     const st = computeNanotechWaveState(t)
     if (!st.active) {
       close()
@@ -299,8 +311,15 @@ export function createNanotechSuitUp(rig, armor) {
     syncPalette(palette)
     if (externalRoot) hookExternalRoot(externalRoot)
 
-    const baseY = rig?.root ? rig.root.position.y : 0
-    sweepUniform.value.set(1, baseY + st.upperY, baseY + st.lowerY, st.helmetSnap + st.chestPulse * 0.6)
+    if (hostNode) {
+      hostNode.getWorldPosition(originUniform.value)
+      hostNode.getWorldQuaternion(_quat)
+      axisUniform.value.set(0, 1, 0).applyQuaternion(_quat).normalize()
+    } else {
+      originUniform.value.set(0, 0, 0)
+      axisUniform.value.set(0, 1, 0)
+    }
+    sweepUniform.value.set(1, st.upperY, st.lowerY, st.helmetSnap + st.chestPulse * 0.6)
     armor?.energy?.(st.glowIntensity)
 
     // Chest reactor housing bloom & hex aperture expansion
@@ -371,6 +390,8 @@ export function createNanotechSuitUp(rig, armor) {
     group,
     sweepUniform,
     tintUniform,
+    originUniform,
+    axisUniform,
     update,
     close,
     hookExternalRoot,

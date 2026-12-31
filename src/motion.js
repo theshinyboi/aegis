@@ -193,7 +193,7 @@ function solveLeg(leg,body,st,loc,air){
 function moments(state,guard,landing,hand){
   const p=clamp(state.phase||0,0,1), a=state.action||'idle'
   const gate=(name,start,full,hold,end)=>a===name?bell(p,start,full,hold,end):0
-  const isStrike=a==='punch'||a==='cross'||a==='uppercut'||a==='kick'||a==='spinKick'||a==='repulsorPalm'||a==='jetRam'||a==='helmSmash'
+  const isStrike=a==='punch'||a==='cross'||a==='uppercut'||a==='kick'||a==='spinKick'||a==='repulsorPalm'||a==='jetRam'||a==='helmSmash'||a==='nanoblade'
   const strikingSide=a==='cross'?-1:1
   const melee=isStrike?bell(p,0,.19,.64,.97):0
   const coil=isStrike?bell(p,0,.17,.22,.435):0
@@ -784,7 +784,7 @@ export function makeMotion(rig){
     // Enable full world-space crosshair palm aiming on ground, hover, AND flight while RMB is held!
     palmAim=max(lock,aimTrack,state.sightPitch!==undefined&&clip.ranged?clip.weight:0)
     if(hasAimPoint){
-      root.updateMatrixWorld(true)
+      head.updateWorldMatrix(true,false)
       head.getWorldPosition(aimShoulderPos)
       aimDirVec.subVectors(state.aimWorldPoint,aimShoulderPos).normalize()
       spine.getWorldQuaternion(aimParentInv).invert()
@@ -905,7 +905,7 @@ export function makeMotion(rig){
       if(hasAimPoint&&leg.shot>.04&&!pull&&aimSideOk){
         // Exact 3D world-space crosshair arm tracking on ground, hover, and flight:
         // points the extended arm directly from the shoulder to the crosshair's 3D target!
-        leg.arm.parent.updateMatrixWorld(true)
+        leg.arm.parent.updateWorldMatrix(true,false)
         leg.arm.getWorldPosition(aimShoulderPos)
         aimDirVec.subVectors(state.aimWorldPoint,aimShoulderPos)
         if(aimDirVec.lengthSq()>1e-4){
@@ -1056,7 +1056,7 @@ export function makeMotion(rig){
       // that twist. All vectors are expressed in the forearm's local axes.
       if(sweeping||palmAim>.001&&l.shot>.35&&(!((state.aim||0)>.01)||l===limbs[1])){
         if(!sweeping&&state.aimWorldPoint){
-          l.wrist.parent.updateMatrixWorld(true)
+          l.wrist.parent.updateWorldMatrix(true,false)
           l.wrist.getWorldPosition(aimShoulderPos)
           line.subVectors(state.aimWorldPoint,aimShoulderPos)
           if(line.lengthSq()>1e-4){

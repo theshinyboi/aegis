@@ -313,12 +313,13 @@ export function helicopter(kind,glassMaterial){
       body.solid(pipe,0x09111a,s*.58,1.074,-2.403,.436,.027,.411,PI/2)
       for(let j=0;j<7;j++)body.box(matte,s*.885,.977,-1.436+j*.127,.037,.24,.062,.27)
       body.oval(band,s*.784,-.814,-1.45,.574,.344,1.488)
+      const wheelCyl=new T.CylinderGeometry(.5,.5,1,18)
       for(const z of [-1.46,1.6]){
         const side=s*(z>0?.49:1.103)
         body.bar(matte,[s*.613,-.573,z*.875],[side,-1.415,z],.117,.117,true)
         body.bar(silver,[s*.547,-.722,z*.663],[side,-1.317,z],.071,.071,true)
         const r=z>0?.365:.501
-        body.solid(new T.CylinderGeometry(.5,.5,1,18),rubber,side,-1.676+r/2,z,r,.165,r,0,0,PI/2)
+        body.solid(wheelCyl,rubber,side,-1.676+r/2,z,r,.165,r,0,0,PI/2)
         body.solid(pipe,silver,side+s*.085,-1.676+r/2,z,r*.55,.017,r*.55,0,0,PI/2)
       }
     }else{

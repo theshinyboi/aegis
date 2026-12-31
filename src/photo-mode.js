@@ -170,17 +170,18 @@ export function createPhotoMode({camera,canvas,notify,sound,onSunAngle,onPose}={
 
   function toggle(){if(active)close();else open()}
 
+  const _pmQ=new T.Quaternion(),_pmE=new T.Euler(0,0,0,'YXZ'),_pmFwd=new T.Vector3(),_pmRight=new T.Vector3()
   function update(dt){
     if(!active||!camera)return
     const spd=22*dt
-    const q=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,0,'YXZ'))
-    camera.quaternion.copy(q)
-    const fwd=new T.Vector3(0,0,-1).applyQuaternion(q)
-    const right=new T.Vector3(1,0,0).applyQuaternion(q)
-    if(held.has('KeyW'))camera.position.addScaledVector(fwd,spd)
-    if(held.has('KeyS'))camera.position.addScaledVector(fwd,-spd)
-    if(held.has('KeyD'))camera.position.addScaledVector(right,spd)
-    if(held.has('KeyA'))camera.position.addScaledVector(right,-spd)
+    _pmQ.setFromEuler(_pmE.set(pitch,yaw,0,'YXZ'))
+    camera.quaternion.copy(_pmQ)
+    _pmFwd.set(0,0,-1).applyQuaternion(_pmQ)
+    _pmRight.set(1,0,0).applyQuaternion(_pmQ)
+    if(held.has('KeyW'))camera.position.addScaledVector(_pmFwd,spd)
+    if(held.has('KeyS'))camera.position.addScaledVector(_pmFwd,-spd)
+    if(held.has('KeyD'))camera.position.addScaledVector(_pmRight,spd)
+    if(held.has('KeyA'))camera.position.addScaledVector(_pmRight,-spd)
     if(held.has('Space'))camera.position.y+=spd
     if(held.has('KeyC'))camera.position.y-=spd
   }

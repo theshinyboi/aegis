@@ -10,7 +10,7 @@ export const POWER_MODES={
   thrusters:{
     id:'thrusters',label:'THRUSTERS',short:'THR',color:'#38e5ff',
     flightMult:1.29,rechargeMult:1.38,damageMult:.84,shieldMult:.92,hpRegen:0,
-    desc:'+29% Mach thrust (up to 700 km/h ceiling) & +38% thruster recharge'
+    desc:'+29% Mach thrust (up to 500 km/h ceiling) & +38% thruster recharge'
   },
   weapons:{
     id:'weapons',label:'WEAPONS',short:'WPN',color:'#ff9c3b',

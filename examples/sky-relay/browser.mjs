@@ -15,14 +15,17 @@ async function playCourse(out) {
     '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(p => p && existsSync(p))
-  const browser = await chromium.launch({ executablePath, headless: true, args: ['--enable-webgl'] })
+  const launchArgs = process.platform === 'linux'
+    ? ['--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding']
+    : ['--enable-webgl']
+  const browser = await chromium.launch({ executablePath, headless: true, args: launchArgs })
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 810 }, offline: true })
     const errors = []
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)) })
     page.on('pageerror', e => errors.push(e.message))
     page.on('request', req => { if (/^https?:/.test(req.url())) errors.push(req.url()) })
-    const state = name => page.waitForFunction(value => document.body.dataset.state === value, name, { timeout: 30000 + 3 * flightMs })
+    const state = name => page.waitForFunction(value => document.body.dataset.state === value, name, { timeout: 60000 + 8 * flightMs })
     const capture = name => page.screenshot({path:join(out, name + '.jpg'), quality:94})
     const count = async id => Number(await page.locator('#' + id).textContent())
     try {

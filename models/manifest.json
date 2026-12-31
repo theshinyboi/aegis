@@ -1,4 +1,52 @@
 {
+  "models/aegis_gta_bomber_jacket.glb": {
+    "bytes": 325060,
+    "sha256": "299a1d24454a5393fb66cfa918460f1d8301a67cb10606f23fac61165d8489e0"
+  },
+  "models/aegis_gta_brown_coat.glb": {
+    "bytes": 162756,
+    "sha256": "7dd14914424d6c0fcbab599206b0429fde7d76737adb49fe927cde611c412cae"
+  },
+  "models/aegis_gta_charcoal_suit.glb": {
+    "bytes": 150392,
+    "sha256": "55a4aaef3ac326d77fb6c68e594189930765d8cf0ebe5a5d12255e99527fefa7"
+  },
+  "models/aegis_gta_dark_blazer.glb": {
+    "bytes": 152320,
+    "sha256": "9175b00a8841db14239dddb2d8f3c1b01efc07762813b14a85f8822c9db13fed"
+  },
+  "models/aegis_gta_dark_jacket.glb": {
+    "bytes": 170980,
+    "sha256": "3934e2f521b06cf54a7f06f73aeb9b76a3eef841063ad2a30b1bc7dc8fd9764b"
+  },
+  "models/aegis_gta_lc_red.glb": {
+    "bytes": 151808,
+    "sha256": "346982778de536704d95b46d6ccd3e5514820917e599595f459998c5f9150fdf"
+  },
+  "models/aegis_gta_lib_worker.glb": {
+    "bytes": 160336,
+    "sha256": "228cb17a0f2aaed587201aceee13eff4ebe254a13b716f8eb769a0aba61f9dc7"
+  },
+  "models/aegis_gta_navy_suit.glb": {
+    "bytes": 159632,
+    "sha256": "ee10588f95bb9cdf3898aadd6dc2385af2ed9ecbd7c9aba3af90f13fcfdabcc3"
+  },
+  "models/aegis_gta_olive_suit.glb": {
+    "bytes": 158688,
+    "sha256": "9c24d5ed7556274988f3289cf98c4eaec0d4ce33f89efdb7dc2c496242cf9b1b"
+  },
+  "models/aegis_gta_purple_coat.glb": {
+    "bytes": 179544,
+    "sha256": "03e1c148da00dd33a0e952b23d4f84600902661eead2d86e3974c05da01c9eee"
+  },
+  "models/aegis_gta_tan_suit.glb": {
+    "bytes": 180000,
+    "sha256": "db53f9c904c59c3b18053a5ab4ddc9abd928b8c72c72499c9fe3762bb6b05ada"
+  },
+  "models/aegis_tony_claude.glb": {
+    "bytes": 1513844,
+    "sha256": "5ac467670e1e7cce30e370d99dd072229ecf83f91b659caf71cbd0aac6c09faa"
+  },
   "models/blender/v19/Astoria Street.blend": {
     "sha256": "9b91f71085ea84c5cb75fe4f3bb3be26cc1a7ddd793ffc676ade5d3b6a8b32dc",
     "bytes": 965843,
@@ -354,5 +402,13 @@
   "models/glb/wardrobe.glb": {
     "sha256": "4f152d678bbc282d8325b83d1159a412d28c16605a93a7e6a6716f4839526336",
     "bytes": 2096348
+  },
+  "models/gta_3iii_peds_pack.glb": {
+    "bytes": 832960,
+    "sha256": "47aefb638afb862f3408a4d2b2e9a4904752f13d7ed7293251a40a4dbef1c103"
+  },
+  "models/gta_iii_-_claude.glb": {
+    "bytes": 370668,
+    "sha256": "f139bbdaad99c1b4357a68fcee336036f2dd0dad2bb261a370fa13aa929028e6"
   }
 }

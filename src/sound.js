@@ -924,10 +924,26 @@ export function audio(){
       strike(t,'sine',160,[.28,48],.28,.004,.46,0,.7)
     }
   }
+  function playSynthTone(freq,dur=1.4,vol=0.025,type='sine',bus='ambience',delay=0){
+    if(!ctx||!enabled||muted||mix.master<=0||!(freq>0))return false
+    if(ctx.state==='suspended')ctx.resume?.()?.catch?.(()=>{})
+    try{
+      const start=ctx.currentTime+Math.max(0,Number(delay)||0)
+      const osc=ctx.createOscillator(),g=gain(0.0001)
+      osc.type=type;osc.frequency.value=freq
+      g.gain.setValueAtTime(0.0001,start)
+      g.gain.linearRampToValueAtTime(Math.max(0.0002,vol),start+Math.min(0.12,dur*0.25))
+      g.gain.exponentialRampToValueAtTime(0.0004,start+dur)
+      const dest=(bus&&buses[bus])||buses.ambience||buses.master||ctx.destination
+      osc.connect(g).connect(dest)
+      osc.start(start);osc.stop(start+dur+0.05)
+      return true
+    }catch{return false}
+  }
   function toggle(){
     setMuted(!muted)
     return !muted
   }
-  return {init,prepare,suit,update,impact,prime,shot,click,latch,toggle,trick,collapse,combat,thunderclap,lightning,sonicBoom,lockChime,model51,
+  return {init,prepare,suit,update,impact,prime,shot,click,latch,toggle,trick,collapse,combat,thunderclap,lightning,sonicBoom,lockChime,model51,playSynthTone,
     getMix:()=>({...mix}),setMix,setMuted,get muted(){return muted}}
 }

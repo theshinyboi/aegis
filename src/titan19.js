@@ -110,6 +110,7 @@ function bindShell(rig,shutters,sections,armor,parts) {
         far=new BufferGeometry()
         for(const [key,a] of Object.entries(geo.attributes))far.setAttribute(key,a)
         far.setIndex(new BufferAttribute(geo.index.array.subarray(0,limits[0]),1))
+        far.computeBoundingSphere()
       }
     }
     if(base)timeline[timeline.indexOf(base)]={mesh,stages}

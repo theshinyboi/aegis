@@ -15,7 +15,7 @@ export function createAtmosphereAndUnibeam(scene,{
 
   // Subtle, whisper-thin transonic compression shimmer (kept light so it never blocks or clutters the pilot).
   const machGeo=new T.CylinderGeometry(.32,1.15,1.45,32,8,true)
-  machGeo.rotateX(Math.PI/2)
+  machGeo.rotateX(-Math.PI/2)
   machGeo.translate(0,0,.68)
   const machUniforms={clock:{value:0},strength:{value:0}}
   const machMat=new T.ShaderMaterial({
@@ -61,7 +61,21 @@ export function createAtmosphereAndUnibeam(scene,{
 
   let iceLevel=0,iceStalled=false,warnedIce=false,wasSupersonic=false
   let holdTime=0,overdriveActive=false,beamTick=0
-  const chestOrigin=new V(),velDir=new V(),lookTarget=new V(),endPt=new V()
+  let frostEl=null,lastFrostStr=''
+  const chestOrigin=new V(),velDir=new V(),lookTarget=new V(),endPt=new V(),wavePos=new V(),upVec=new V(0,1,0)
+
+  function syncFrostHud(){
+    if(typeof document==='undefined')return
+    if(!frostEl||!frostEl.isConnected)frostEl=document.getElementById('frostHud')
+    if(!frostEl)return
+    const hidden=iceLevel<=.01
+    const str=hidden?'0':iceLevel.toFixed(3)
+    if(str!==lastFrostStr){
+      lastFrostStr=str
+      frostEl.style.opacity=str
+      frostEl.hidden=hidden
+    }
+  }
 
   function isIceResistant(kit,suitIdx){
     return !!(kit?.highAltitude||kit?.nano||kit?.rivals||kit?.hulkbuster||kit?.rescueDrones||suitIdx===27||suitIdx===30)
@@ -77,10 +91,7 @@ export function createAtmosphereAndUnibeam(scene,{
     holdTime=0;overdriveActive=false;beamTick=0
     aeroFx.visible=false
     hideUnibeam()
-    if(typeof document!=='undefined'){
-      const frost=document.getElementById('frostHud')
-      if(frost)frost.style.opacity='0'
-    }
+    syncFrostHud()
   }
 
   function deIce(amount=.45){
@@ -124,17 +135,15 @@ export function createAtmosphereAndUnibeam(scene,{
       if(iceLevel<.25){iceStalled=false;if(iceLevel<.05)warnedIce=false}
     }
 
-    if(typeof document!=='undefined'){
-      const frost=document.getElementById('frostHud')
-      if(frost)frost.style.opacity=iceLevel>.01?iceLevel.toFixed(3):'0'
-    }
+    syncFrostHud()
 
     // --- B. Supersonic Prandtl-Glauert Vapor Sheath & Re-Entry Bow Plasma ---
     const speed=vel.length()
     const supersonic=flying&&speed>52
     if(supersonic&&!wasSupersonic){
       wasSupersonic=true
-      fx?.wave?.(pos.clone().setY(pos.y+1),5.8)
+      wavePos.copy(pos).setY(pos.y+1)
+      fx?.wave?.(wavePos,5.8)
       sound?.impact?.(false)
       onShake?.(.065,.09)
     }else if(speed<45){
@@ -203,7 +212,7 @@ export function createAtmosphereAndUnibeam(scene,{
           const dmg=18*(kit?.damage||1)
           damageArea?.(endPt,4.2,dmg,heading,'beam',true)
           if(hit){
-            fx?.hit?.(endPt,hit.normal??new V(0,1,0),.55,true)
+            fx?.hit?.(endPt,hit.normal??upVec,.55,true)
             fx?.flash?.(endPt,beamColor,1.5,.07)
           }
           onShake?.(.048,.09)

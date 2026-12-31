@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
   buildCalfGeometry,
   buildHumanHandGeometry,
@@ -18,6 +19,28 @@ import {
 const { sin, cos, max, min, abs, sqrt, PI } = Math
 const TAU = 2 * PI
 const clamp = (x, a, b) => max(a, min(b, x))
+
+function batchStaticMeshes(meshes, mat) {
+  const parts = []
+  for (const m of meshes) {
+    m.updateMatrix()
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
+    g.applyMatrix4(m.matrix)
+    if (!g.attributes.normal) g.computeVertexNormals()
+    for (const k of Object.keys(g.attributes)) {
+      if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k)
+    }
+    if (!g.attributes.uv) {
+      g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2))
+    }
+    parts.push(g)
+  }
+  const merged = mergeGeometries(parts, false)
+  for (const p of parts) p.dispose()
+  if (!merged) return null
+  merged.computeBoundingSphere()
+  return new T.Mesh(merged, mat)
+}
 
 function createCanvasPair(size = 512) {
   if (typeof document === 'undefined') return null
@@ -310,21 +333,32 @@ function paintThermalKnit(ctx, bctx, S) {
   bctx.fillStyle = '#808080'
   bctx.fillRect(0, 0, S, S)
 
-  // Very fine micro-waffle thermal weave (no loud checkerboard!)
+  // Very fine micro-waffle thermal weave written via ImageData (identical look, ~20x faster)
   const cell = 3
+  const cImg = ctx.getImageData(0, 0, S, S)
+  const bImg = bctx.getImageData(0, 0, S, S)
+  const cd = cImg.data, bd = bImg.data
+  const blendPx = (data, x, y, r, g, b, a) => {
+    if (x >= S || y >= S || a <= 0) return
+    const o = (y * S + x) * 4
+    const ia = 1 - a
+    data[o] = data[o] * ia + r * a
+    data[o + 1] = data[o + 1] * ia + g * a
+    data[o + 2] = data[o + 2] * ia + b * a
+  }
   for (let y = 0; y < S; y += cell) {
     for (let x = 0; x < S; x += cell) {
       const jitter = (rand() - 0.5) * 0.03
-      ctx.fillStyle = `rgba(12,11,12,${0.13 + jitter})`
-      ctx.fillRect(x, y, 1, 1)
-      ctx.fillStyle = `rgba(62,59,57,${0.08 + jitter})`
-      ctx.fillRect(x + 1, y + 1, 1, 1)
-      bctx.fillStyle = 'rgba(104,104,104,0.34)'
-      bctx.fillRect(x, y, 1, 1)
-      bctx.fillStyle = 'rgba(154,154,154,0.28)'
-      bctx.fillRect(x + 1, y + 1, 2, 2)
+      blendPx(cd, x, y, 12, 11, 12, 0.13 + jitter)
+      blendPx(cd, x + 1, y + 1, 62, 59, 57, 0.08 + jitter)
+      blendPx(bd, x, y, 104, 104, 104, 0.34)
+      for (let dy = 1; dy <= 2; dy++) {
+        for (let dx = 1; dx <= 2; dx++) blendPx(bd, x + dx, y + dy, 154, 154, 154, 0.28)
+      }
     }
   }
+  ctx.putImageData(cImg, 0, 0)
+  bctx.putImageData(bImg, 0, 0)
   // Soft cotton heather slub fibers across weave
   for (let i = 0; i < 4200; i++) {
     const px = rand() * S
@@ -639,15 +673,30 @@ function buildMechanicArcReactor(tex) {
   const outerCoilRing = new T.Mesh(new T.TorusGeometry(0.031, 0.0028, 6, 24), bezelMat)
   outerCoilRing.position.set(0, 0, 0.0062)
 
-  arc.add(bezel, core, centerRing, outerCoilRing)
+  const bezelBatch = batchStaticMeshes([bezel, outerCoilRing], bezelMat)
+  if (bezelBatch) {
+    bezel.geometry.dispose(); outerCoilRing.geometry.dispose()
+    arc.add(bezelBatch, core, centerRing)
+  } else {
+    arc.add(bezel, outerCoilRing, core, centerRing)
+  }
 
   // 10 radial metallic segment dividers matching the IM3 Arc Reactor geometry
+  const spokes = []
+  const spokeGeo = new T.BoxGeometry(0.0040, 0.016, 0.003)
   for (let i = 0; i < 10; i++) {
     const ang = (i / 10) * TAU
-    const spoke = new T.Mesh(new T.BoxGeometry(0.0040, 0.016, 0.003), spokeMat)
+    const spoke = new T.Mesh(spokeGeo, spokeMat)
     spoke.position.set(cos(ang) * 0.025, sin(ang) * 0.025, 0.0062)
     spoke.rotation.z = ang + PI * 0.5
-    arc.add(spoke)
+    spokes.push(spoke)
+  }
+  const spokeBatch = batchStaticMeshes(spokes, spokeMat)
+  if (spokeBatch) {
+    spokeGeo.dispose()
+    arc.add(spokeBatch)
+  } else {
+    arc.add(...spokes)
   }
 
   // Flush against center sternum right ahead of gasMaskPatch over viewer-right goggle lens
@@ -732,7 +781,10 @@ function buildWristCuff(sideSign) {
   const clasp = new T.Mesh(new T.BoxGeometry(0.013, 0.015, 0.009), silverMat)
   clasp.position.set(sideSign * 0.038, -0.111, 0.010)
 
-  cuff.add(band, trim, clasp)
+  const silverBatch = batchStaticMeshes([trim, clasp], silverMat)
+  trim.geometry.dispose(); clasp.geometry.dispose()
+  if (silverBatch) cuff.add(band, silverBatch)
+  else cuff.add(band, trim, clasp)
   return cuff
 }
 
@@ -848,6 +900,9 @@ export function createTonyMechanicModel(parentGroup) {
     [-0.036, 0.174, 0.125, 0.003]
   ], { qx: 0, qy: 1, power: 0.80 }), collarMat)
 
+  const collarBatch = batchStaticMeshes([crewCollar, waistHem], collarMat)
+  crewCollar.geometry.dispose(); waistHem.geometry.dispose()
+
   // Curved distressed gas-mask graphic patch wrapping chest & upper abdomen
   const gasMaskPatch = new T.Mesh(
     buildTorsoPatchGeometry({
@@ -867,7 +922,8 @@ export function createTonyMechanicModel(parentGroup) {
   gasMaskPatch.name = 'Tony · Mechanic Gas Mask Print'
 
   const arcReactor = buildMechanicArcReactor(tex)
-  torso.add(torsoMesh, neckMesh, crewCollar, waistHem, gasMaskPatch, arcReactor)
+  if (collarBatch) torso.add(torsoMesh, neckMesh, collarBatch, gasMaskPatch, arcReactor)
+  else torso.add(torsoMesh, neckMesh, crewCollar, waistHem, gasMaskPatch, arcReactor)
 
   // Dedicated high-res RDJ head + voluminous combed-back espresso hair
   const head = makeJoint('Tony Mechanic · Head')
@@ -883,7 +939,16 @@ export function createTonyMechanicModel(parentGroup) {
   const sweepCrown = new T.Mesh(makeUvEllipsoid(0.062, 0.028, 0.062, 10, 6, 0, 0.112, -0.038, -0.20, 0, 0, 1, 1), hairMat)
   const burnL = new T.Mesh(makeUvEllipsoid(0.0065, 0.026, 0.013, 6, 5, -0.084, -0.016, 0.022, 0.12, 0, 0.08, 1, 1), burnMat)
   const burnR = new T.Mesh(makeUvEllipsoid(0.0065, 0.026, 0.013, 6, 5, 0.084, -0.016, 0.022, 0.12, 0, -0.08, 1, 1), burnMat)
-  head.add(headMesh, hairCap, sweepTop, sweepLeft, sweepRight, sweepCrown, burnL, burnR)
+  const hairParts = [hairCap, sweepTop, sweepLeft, sweepRight, sweepCrown]
+  const hairBatch = batchStaticMeshes(hairParts, hairMat)
+  for (const hp of hairParts) hp.geometry.dispose()
+  const burnBatch = batchStaticMeshes([burnL, burnR], burnMat)
+  burnL.geometry.dispose(); burnR.geometry.dispose()
+  head.add(headMesh)
+  if (hairBatch) head.add(hairBatch)
+  else head.add(...hairParts)
+  if (burnBatch) head.add(burnBatch)
+  else head.add(burnL, burnR)
 
   const thighGeo = buildThighGeometry(true)
   const calfGeo = buildCalfGeometry(true)

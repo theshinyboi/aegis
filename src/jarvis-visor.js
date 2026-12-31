@@ -2,11 +2,11 @@ import * as T from 'three'
 
 const cardinals=['N','NE','E','SE','S','SW','W','NW']
 
-export function visorPersona(kit,mode='fpv'){
+export function visorPersona(kit,mode='fpv',hulkbuster=false){
   const suffix=mode==='third'?'TACTICAL HUD':'HELMET HUD'
   if(kit?.model51)return `F.R.I.D.A.Y. // ${mode==='third'?'MODEL-PRIME HUD':'MODEL-PRIME OS'}`
   if(kit?.rivals)return `F.R.I.D.A.Y. // ${mode==='third'?'CHRONOVIUM HUD':'CHRONOVIUM OS'}`
-  if(kit?.hulkbuster)return mode==='third'?'VERONICA // EXO-HUD':'VERONICA // EXO-LINK'
+  if(hulkbuster||kit?.hulkbuster)return mode==='third'?'VERONICA // EXO-HUD':'VERONICA // EXO-LINK'
   if(kit?.nano||kit?.rescueDrones||kit?.title==='Mark 47')return `F.R.I.D.A.Y. // ${mode==='third'?'TACTICAL HUD':'TACTICAL OS'}`
   return `J.A.R.V.I.S. // ${suffix}`
 }
@@ -21,11 +21,11 @@ export function compassHeading(yaw){
 export function createJarvisVisor({camera,sound,notify}={}){
   // viewMode is 'off' | 'fpv' | 'third'
   let viewMode='off'
-  const proj=new T.Vector3(),camDir=new T.Vector3(),camRight=new T.Vector3(),delta=new T.Vector3()
+  const proj=new T.Vector3(),camDir=new T.Vector3(),camRight=new T.Vector3(),delta=new T.Vector3(),tintColor=new T.Color()
   let root=null,personaEl=null,headingEl=null,telemetryEl=null,ladderEl=null,systemEl=null
   let leftWingEl=null,rightWingEl=null,haloEl=null,haloTagEl=null,scanEl=null,glitchEl=null
   const boxes=[],threatArcs=[]
-  let bootTimer=0,glitchTimer=0
+  let bootTimer=0,glitchTimer=0,lastLadderTransform=''
 
   // Item 91: Sculpted 3D Curved Helmet Interior Bezel attached to camera in F2 FPV mode
   let bezelGroup=null
@@ -181,16 +181,16 @@ export function createJarvisVisor({camera,sound,notify}={}){
     return true
   }
 
-  function update({kit,pos,yaw,pitch,roll=0,speed=0,accel=0,hp=100,power=1,flying=false,camo=false,drones=false,turret=false,targets=[]}){
+  function update({kit,pos,yaw,pitch,roll=0,speed=0,accel=0,hp=100,power=1,flying=false,camo=false,drones=false,turret=false,hulkbuster=false,dt=1/60,targets=[]}){
     if(viewMode==='off')return
     mount()
     if(!root)return
-    const hex='#'+new T.Color(kit?.color??0x7ae2ff).getHexString()
+    const hex='#'+tintColor.set(kit?.color??0x7ae2ff).getHexString()
     if(root.dataset.tint!==hex){
       root.dataset.tint=hex
       root.style.setProperty('--visor-tint',hex)
     }
-    const ai=visorPersona(kit,viewMode)
+    const ai=visorPersona(kit,viewMode,hulkbuster)
     if(personaEl.textContent!==ai)personaEl.textContent=ai
     const hdg=compassHeading(yaw).label
     if(headingEl.textContent!==hdg)headingEl.textContent=hdg
@@ -227,7 +227,8 @@ export function createJarvisVisor({camera,sound,notify}={}){
 
     const shiftY=T.MathUtils.clamp(pitch*110,-68,68)
     const rotDeg=(-roll*180/Math.PI).toFixed(1)
-    ladderEl.style.transform=`translate(-50%,calc(-50% + ${shiftY.toFixed(1)}px)) rotate(${rotDeg}deg)`
+    const nextLadder=`translate(-50%,calc(-50% + ${shiftY.toFixed(1)}px)) rotate(${rotDeg}deg)`
+    if(nextLadder!==lastLadderTransform){lastLadderTransform=nextLadder;ladderEl.style.transform=nextLadder}
 
     if(!camera)return
     camera.getWorldDirection(camDir)
@@ -249,12 +250,13 @@ export function createJarvisVisor({camera,sound,notify}={}){
       }
     }
 
+    const stepDt=Number.isFinite(dt)&&dt>0?Math.min(.1,dt):1/60
     if(bootTimer>0){
-      bootTimer=Math.max(0,bootTimer-1/60)
+      bootTimer=Math.max(0,bootTimer-stepDt)
       if(bootTimer===0&&scanEl)scanEl.hidden=true
     }
     if(glitchTimer>0){
-      glitchTimer=Math.max(0,glitchTimer-1/60)
+      glitchTimer=Math.max(0,glitchTimer-stepDt)
       if(glitchTimer===0&&glitchEl)glitchEl.hidden=true
     }
     if(bezelGroup)bezelGroup.visible=viewMode==='fpv'

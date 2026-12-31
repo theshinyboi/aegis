@@ -131,6 +131,7 @@ export function createSkillWheel({sound,onTrigger,onSelect,getSkills,getCooldown
     return `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"/>`
   }
 
+  let badgeDot=null,badgeName=null,badgeCd=null,lastBadgeState=''
   function ensureBadge(){
     if(badge||typeof document==='undefined')return
     badge=document.createElement('div')
@@ -145,6 +146,9 @@ export function createSkillWheel({sound,onTrigger,onSelect,getSkills,getCooldown
       </span>
       <kbd style="min-width:26px;height:26px;display:grid;place-items:center;border-radius:6px;background:rgba(92,236,255,.2);border:1px solid rgba(130,242,255,.65);color:#e5feff;font-size:12px;font-weight:900;box-shadow:0 0 10px rgba(92,236,255,.3);">F</kbd>
     `
+    badgeDot=badge.querySelector('[data-dot]')
+    badgeName=badge.querySelector('[data-name]')
+    badgeCd=badge.querySelector('[data-cd]')
     document.body.appendChild(badge)
   }
 
@@ -190,20 +194,24 @@ export function createSkillWheel({sound,onTrigger,onSelect,getSkills,getCooldown
     const list=currentList()
     const item=list[selectedIdx]
     if(!item||!badge)return
-    const dot=badge.querySelector('[data-dot]')
-    const name=badge.querySelector('[data-name]')
-    const cdEl=badge.querySelector('[data-cd]')
     const cd=Math.max(0,Number(getCooldown?.(item.id)||0))
-    if(dot){
-      dot.style.background=item.color||'#5cecff'
-      dot.style.boxShadow=`0 0 12px ${item.color||'#5cecff'}`
+    const col=item.color||'#5cecff'
+    const onCd=cd>0.05
+    const cdText=onCd?`RECHARGING ${cd.toFixed(1)}S`:`READY · ${selectedIdx+1}/${list.length}`
+    const stateKey=`${item.id}|${col}|${cdText}|${onCd}`
+    if(stateKey!==lastBadgeState){
+      lastBadgeState=stateKey
+      if(badgeDot){
+        badgeDot.style.background=col
+        badgeDot.style.boxShadow=`0 0 12px ${col}`
+      }
+      if(badgeName&&badgeName.textContent!==item.label)badgeName.textContent=item.label
+      if(badgeCd){
+        badgeCd.textContent=cdText
+        badgeCd.style.color=onCd?'#ffb84d':'#8cc8e8'
+      }
+      badge.style.borderColor=onCd?'rgba(255,184,77,.42)':col+'88'
     }
-    if(name)name.textContent=item.label
-    if(cdEl){
-      cdEl.textContent=cd>0.05?`RECHARGING ${cd.toFixed(1)}S`:`READY · ${selectedIdx+1}/${list.length}`
-      cdEl.style.color=cd>0.05?'#ffb84d':'#8cc8e8'
-    }
-    badge.style.borderColor=cd>0.05?'rgba(255,184,77,.42)':(item.color||'#5cecff')+'88'
     if(flash){
       toastTimer=.2
       badge.style.transform='scale(1.06)'

@@ -239,7 +239,8 @@ export function buildTorsoPatchGeometry({
   const stitchEdge = (aIdx, bIdx) => {
     const f0 = fStart + aIdx, f1 = fStart + bIdx
     const b0 = bStart + aIdx, b1 = bStart + bIdx
-    idx.push(f0, b0, f1, f1, b0, b1)
+    if (sideSign < 0) idx.push(f0, f1, b0, f1, b1, b0)
+    else idx.push(f0, b0, f1, f1, b0, b1)
   }
   for (let i = 0; i < segX; i++) {
     stitchEdge(i, i + 1)
@@ -932,8 +933,9 @@ function paintStreetClothAtlas(ctx, bctx, S) {
   bctx.fillRect(0, 0, S, S)
 
   // Q(0,0) Bottom-Left: Denim / Cargo Twill
-  ctx.save()
+  ctx.save(); bctx.save()
   ctx.beginPath(); ctx.rect(0, H, H, H); ctx.clip()
+  bctx.beginPath(); bctx.rect(0, H, H, H); bctx.clip()
   ctx.fillStyle = '#e8e8ea'
   ctx.fillRect(0, H, H, H)
   ctx.strokeStyle = 'rgba(0,0,0,0.06)'
@@ -956,7 +958,7 @@ function paintStreetClothAtlas(ctx, bctx, S) {
     ctx.fillStyle = 'rgba(0,0,0,0.09)'
     ctx.fillRect(px, H + H * 0.34, H * 0.22, 9)
   }
-  ctx.restore()
+  ctx.restore(); bctx.restore()
 
   // Q(1,0) Bottom-Right: Crisp GTA 3 Plaid / Checkered Shirt
   ctx.save()
@@ -977,8 +979,9 @@ function paintStreetClothAtlas(ctx, bctx, S) {
   ctx.restore()
 
   // Q(0,1) Top-Left: Subtle Fine Leather / Woven Jacket (clean micro-texture, no heavy polka dots!)
-  ctx.save()
+  ctx.save(); bctx.save()
   ctx.beginPath(); ctx.rect(0, 0, H, H); ctx.clip()
+  bctx.beginPath(); bctx.rect(0, 0, H, H); bctx.clip()
   ctx.fillStyle = '#eeeeee'
   ctx.fillRect(0, 0, H, H)
   for (let i = 0; i < 1800; i++) {
@@ -999,11 +1002,12 @@ function paintStreetClothAtlas(ctx, bctx, S) {
   hg.addColorStop(1, 'rgba(0,0,0,0.16)')
   ctx.fillStyle = hg
   ctx.fillRect(0, H * 0.80, H, H * 0.20)
-  ctx.restore()
+  ctx.restore(); bctx.restore()
 
   // Q(1,1) Top-Right: Smooth Brushed Wool / Cotton / Skin (super clean for bare forearms & suiting!)
-  ctx.save()
+  ctx.save(); bctx.save()
   ctx.beginPath(); ctx.rect(H, 0, H, H); ctx.clip()
+  bctx.beginPath(); bctx.rect(H, 0, H, H); bctx.clip()
   ctx.fillStyle = '#f5f4f2'
   ctx.fillRect(H, 0, H, H)
   for (let y = 0; y < H; y += 3) {
@@ -1012,7 +1016,7 @@ function paintStreetClothAtlas(ctx, bctx, S) {
     bctx.fillStyle = y % 6 === 0 ? 'rgba(134,134,134,0.15)' : 'rgba(122,122,122,0.15)'
     bctx.fillRect(H, y, H, 1.5)
   }
-  ctx.restore()
+  ctx.restore(); bctx.restore()
 }
 
 function paintHairTextures(ctx, bctx, S) {
@@ -1032,12 +1036,28 @@ function paintHairTextures(ctx, bctx, S) {
   }
 }
 
+let _sharedClothHairTextures = null
+function getSharedClothHairTextures() {
+  if (_sharedClothHairTextures) return _sharedClothHairTextures
+  const clothPair = createCanvasPair(512)
+  const hairPair = createCanvasPair(256)
+  if (!clothPair || !hairPair) return null
+  paintStreetClothAtlas(clothPair.ctx, clothPair.bctx, 512)
+  paintHairTextures(hairPair.ctx, hairPair.bctx, 256)
+  _sharedClothHairTextures = {
+    clothMap: finalizeTex(clothPair.cMap, true, false),
+    clothBump: finalizeTex(clothPair.cBump, false, false),
+    hairMap: finalizeTex(hairPair.cMap, true, true),
+    hairBump: finalizeTex(hairPair.cBump, false, true)
+  }
+  return _sharedClothHairTextures
+}
+
 export function getStreetTextures() {
   if (_streetTextures) return _streetTextures
   const facePair = createCanvasPair(512)
-  const clothPair = createCanvasPair(512)
-  const hairPair = createCanvasPair(256)
-  if (!facePair || !clothPair || !hairPair) return null
+  const shared = getSharedClothHairTextures()
+  if (!facePair || !shared) return null
 
   paintRealisticFace(facePair.ctx, facePair.bctx, 512, {
     baseHex: '#f5f2ee',
@@ -1048,16 +1068,14 @@ export function getStreetTextures() {
     goatee: false,
     stubble: false
   })
-  paintStreetClothAtlas(clothPair.ctx, clothPair.bctx, 512)
-  paintHairTextures(hairPair.ctx, hairPair.bctx, 256)
 
   _streetTextures = {
     faceMap: finalizeTex(facePair.cMap, true, false),
     faceBump: finalizeTex(facePair.cBump, false, false),
-    clothMap: finalizeTex(clothPair.cMap, true, false),
-    clothBump: finalizeTex(clothPair.cBump, false, false),
-    hairMap: finalizeTex(hairPair.cMap, true, true),
-    hairBump: finalizeTex(hairPair.cBump, false, true)
+    clothMap: shared.clothMap,
+    clothBump: shared.clothBump,
+    hairMap: shared.hairMap,
+    hairBump: shared.hairBump
   }
   return _streetTextures
 }
@@ -1065,10 +1083,9 @@ export function getStreetTextures() {
 export function getTonyTextures() {
   if (_tonyTextures) return _tonyTextures
   const facePair = createCanvasPair(1024)
-  const clothPair = createCanvasPair(512)
-  const hairPair = createCanvasPair(256)
+  const shared = getSharedClothHairTextures()
   const denimPair = createCanvasPair(256)
-  if (!facePair || !clothPair || !hairPair || !denimPair) return null
+  if (!facePair || !shared || !denimPair) return null
 
   paintRealisticFace(facePair.ctx, facePair.bctx, 1024, {
     baseHex: '#dca482',
@@ -1080,8 +1097,6 @@ export function getTonyTextures() {
     stubble: true,
     isTony: true
   })
-  paintStreetClothAtlas(clothPair.ctx, clothPair.bctx, 512)
-  paintHairTextures(hairPair.ctx, hairPair.bctx, 256)
 
   const rand = makeSeededRand(4242)
   denimPair.ctx.fillStyle = '#eceef2'
@@ -1102,10 +1117,10 @@ export function getTonyTextures() {
   _tonyTextures = {
     faceMap: finalizeTex(facePair.cMap, true, false),
     faceBump: finalizeTex(facePair.cBump, false, false),
-    clothMap: finalizeTex(clothPair.cMap, true, false),
-    clothBump: finalizeTex(clothPair.cBump, false, false),
-    hairMap: finalizeTex(hairPair.cMap, true, true),
-    hairBump: finalizeTex(hairPair.cBump, false, true),
+    clothMap: shared.clothMap,
+    clothBump: shared.clothBump,
+    hairMap: shared.hairMap,
+    hairBump: shared.hairBump,
     denimMap: finalizeTex(denimPair.cMap, true, true),
     denimBump: finalizeTex(denimPair.cBump, false, true)
   }

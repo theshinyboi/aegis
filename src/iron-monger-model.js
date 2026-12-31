@@ -101,6 +101,27 @@ export function createIronMongerModel(skel) {
     })
   }
 
+  function disposeRoot(root) {
+    if (!root) return
+    const geos = new Set()
+    const mats = new Set()
+    const texs = new Set()
+    root.traverse(o => {
+      if (o.geometry) geos.add(o.geometry)
+      const list = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []
+      for (const m of list) {
+        if (!m) continue
+        mats.add(m)
+        for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap']) {
+          if (m[k]?.isTexture) texs.add(m[k])
+        }
+      }
+    })
+    for (const g of geos) g.dispose?.()
+    for (const t of texs) t.dispose?.()
+    for (const m of mats) m.dispose?.()
+  }
+
   function bindSkeleton(root) {
     skel.actor.updateMatrixWorld(true)
     skel.actor.getWorldQuaternion(_invActorQ).invert()
@@ -117,9 +138,8 @@ export function createIronMongerModel(skel) {
       const glbRestWorldQ = new THREE.Quaternion()
       bone.getWorldQuaternion(glbRestWorldQ)
       const glbRestActorQ = _invActorQ.clone().multiply(glbRestWorldQ).normalize()
-      const bossRestWorldQ = new THREE.Quaternion()
-      joint.getWorldQuaternion(bossRestWorldQ)
-      const bossRestActorQ = _invActorQ.clone().multiply(bossRestWorldQ).normalize()
+      // Deterministic static rest identity in actor space avoids capturing animated mid-frame poses
+      const bossRestActorQ = new THREE.Quaternion()
       bindings.push({
         bone,
         joint,
@@ -163,6 +183,8 @@ export function createIronMongerModel(skel) {
       )
       .then(gltf => {
         if (disposed || !gltf?.scene) {
+          if (disposed && gltf?.scene) disposeRoot(gltf.scene)
+          else failed = true
           loading = false
           return
         }
@@ -190,6 +212,9 @@ export function createIronMongerModel(skel) {
         }
       })
   }
+
+  const _gunWorldOffset = new THREE.Vector3()
+  const _invParentWorldQ = new THREE.Quaternion()
 
   function update(dt, state = {}) {
     void dt
@@ -219,12 +244,13 @@ export function createIronMongerModel(skel) {
       }
     }
 
-    // Retarget UE5 skeleton to patrolKit boss animation pose
+    // Retarget UE5 skeleton to patrolKit boss animation pose (update ancestor chains only, avoiding O(N^2) subtree cascades)
     skel.actor.updateMatrixWorld(true)
     skel.actor.getWorldQuaternion(_invActorQ).invert()
-    wrapper.updateMatrixWorld(true)
+    wrapper.updateWorldMatrix(true, false)
 
     for (const b of bindings) {
+      b.bone.parent.updateWorldMatrix(true, false)
       b.joint.getWorldQuaternion(_bossCurWorldQ)
       _bossCurActorQ.copy(_invActorQ).multiply(_bossCurWorldQ).normalize()
       b.bone.parent.getWorldQuaternion(_parentWorldQ)
@@ -238,17 +264,17 @@ export function createIronMongerModel(skel) {
         b.bone.quaternion,
         b.weight
       )
-      b.bone.updateMatrixWorld(true)
+      b.bone.updateMatrix()
     }
 
     for (const fg of floatGunBones) {
-      fg.bone.position.set(
-        fg.restPos.x,
-        fg.restPos.y + ws.gunFloatY,
-        fg.restPos.z + ws.gunFloatZ
-      )
-      fg.bone.updateMatrixWorld(true)
+      fg.bone.parent.updateWorldMatrix(true, false)
+      fg.bone.parent.getWorldQuaternion(_invParentWorldQ).invert()
+      _gunWorldOffset.set(0, ws.gunFloatY, ws.gunFloatZ).applyQuaternion(_invParentWorldQ)
+      fg.bone.position.copy(fg.restPos).add(_gunWorldOffset)
+      fg.bone.updateMatrix()
     }
+    wrapper.updateMatrixWorld(true)
     return true
   }
 
@@ -274,8 +300,21 @@ export function createIronMongerModel(skel) {
     update,
     getMuzzlePositions,
     dispose() {
+      if (disposed) return
       disposed = true
+      ready = false
       wrapper.visible = false
+      if (modelRoot) {
+        disposeRoot(modelRoot)
+        wrapper.remove(modelRoot)
+        modelRoot = null
+      }
+      bindings.length = 0
+      floatGunBones.length = 0
+      armorMats.length = 0
+      glassMats.length = 0
+      railMats.length = 0
+      skel.actor.remove(wrapper)
     },
     isReady: () => ready,
     isLoading: () => loading

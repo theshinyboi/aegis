@@ -11,6 +11,7 @@ export function makeArena({incidents,notify,sound,onWaveClear,storage}={}){
   let combo=1,comboTimer=0
   let lastClears=0,lastKills=0,cooldown=0
 
+  let raceEl=null
   function load(){
     if(!store)return
     try{
@@ -36,16 +37,16 @@ export function makeArena({incidents,notify,sound,onWaveClear,storage}={}){
 
   function syncHud(){
     if(typeof document==='undefined')return
-    const el=document.getElementById('race')
-    if(!el)return
+    if(!raceEl)raceEl=document.getElementById('race')
+    if(!raceEl)return
     if(!active){
-      if(el.dataset.owner==='arena'){el.textContent='';delete el.dataset.owner}
+      if(raceEl.dataset.owner==='arena'){raceEl.textContent='';delete raceEl.dataset.owner}
       return
     }
-    el.dataset.owner='arena'
+    raceEl.dataset.owner='arena'
     const mult=combo>1?`   ·   ×${combo.toFixed(2).replace(/\.?0+$/,'')}`:''
     const next=`WAVE ${String(wave).padStart(2,'0')}   ·   ${Math.round(score).toLocaleString('en-US')} PTS${mult}`
-    if(el.textContent!==next)el.textContent=next
+    if(raceEl.textContent!==next)raceEl.textContent=next
   }
 
   function waveTitle(w){
@@ -62,13 +63,13 @@ export function makeArena({incidents,notify,sound,onWaveClear,storage}={}){
 
   function start(pos,yaw,alreadyStarted=false){
     active=true;wave=1;score=0;combo=1;comboTimer=0;cooldown=0
-    if(!alreadyStarted)incidents.start(pos,yaw,waveEvent(1))
-    const s=incidents.stats()
+    if(!alreadyStarted)incidents?.start?.(pos,yaw,waveEvent(1))
+    const s=incidents?.stats?.()||{}
     lastClears=s.clears||0;lastKills=s.kills||0
     bestWave=Math.max(bestWave,1)
     save()
     syncHud()
-    notify(waveTitle(1),1.4)
+    notify?.(waveTitle(1),1.4)
   }
 
   function clear(){
@@ -85,7 +86,8 @@ export function makeArena({incidents,notify,sound,onWaveClear,storage}={}){
 
   function update(dt,pos,yaw){
     if(!active)return
-    const s=incidents.stats()
+    const s=incidents?.stats?.()
+    if(!s)return
     // If incidents were reset externally (e.g. death & retry), resync counters cleanly.
     if(s.kills<lastKills)lastKills=s.kills
     if(s.clears<lastClears)lastClears=s.clears
@@ -112,7 +114,7 @@ export function makeArena({incidents,notify,sound,onWaveClear,storage}={}){
       if(score>bestScore){bestScore=score;save()}
       cooldown=1.8
       onWaveClear?.(wave)
-      notify(`Wave ${wave} cleared   /   Score ${Math.round(score)}   /   Armor repaired`,1.45)
+      notify?.(`Wave ${wave} cleared   /   Score ${Math.round(score)}   /   Armor repaired`,1.45)
     }
 
     if(cooldown>0){
@@ -120,11 +122,11 @@ export function makeArena({incidents,notify,sound,onWaveClear,storage}={}){
       if(cooldown===0){
         wave++
         if(wave>bestWave){bestWave=wave;save()}
-        incidents.start(pos,yaw,waveEvent(wave))
-        const fresh=incidents.stats()
-        lastKills=fresh.kills;lastClears=fresh.clears
+        incidents?.start?.(pos,yaw,waveEvent(wave))
+        const fresh=incidents?.stats?.()||{}
+        lastKills=fresh.kills||0;lastClears=fresh.clears||0
         sound?.click?.()
-        notify(waveTitle(wave),1.4)
+        notify?.(waveTitle(wave),1.4)
       }
     }
     if(wave>bestWave){bestWave=wave;save()}

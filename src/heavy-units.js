@@ -22,8 +22,50 @@ export function computeThreatLevel(heat){
   return current
 }
 
+// Shared static geometries across spawned tanks/gunships (never disposed on unit death)
+let _tankGeo=null,_gunshipGeo=null
+function getTankGeo(){
+  if(_tankGeo)return _tankGeo
+  _tankGeo={
+    lowerHull:new T.BoxGeometry(3.5,1.05,6.6),
+    glacis:new T.BoxGeometry(3.2,.68,5.2),
+    frontSlope:new T.BoxGeometry(3.1,.72,1.65),
+    trackPod:new T.BoxGeometry(.72,1.08,6.8),
+    skirt:new T.BoxGeometry(.18,.56,6.5),
+    wheel:new T.CylinderGeometry(.38,.38,.52,10),
+    headlamp:new T.BoxGeometry(.36,.16,.12),
+    turretCore:new T.CylinderGeometry(1.18,1.55,.88,8),
+    turretRear:new T.BoxGeometry(1.75,.72,1.45),
+    visor:new T.BoxGeometry(.85,.18,.24),
+    optic:new T.CylinderGeometry(.24,.28,.34,10),
+    barrel:new T.CylinderGeometry(.11,.15,3.8,10),
+    muzzle:new T.TorusGeometry(.13,.035,6,12)
+  }
+  return _tankGeo
+}
+function getGunshipGeo(){
+  if(_gunshipGeo)return _gunshipGeo
+  _gunshipGeo={
+    fuselage:new T.BoxGeometry(2.4,1.65,7.4),
+    nose:new T.ConeGeometry(1.35,2.6,4),
+    canopy:new T.BoxGeometry(1.75,.78,2.5),
+    tail:new T.BoxGeometry(.95,.82,4.4),
+    tailFin:new T.BoxGeometry(.14,1.55,1.35),
+    chinGun:new T.CylinderGeometry(.14,.16,1.65,8),
+    searchCone:new T.ConeGeometry(2.6,14,12,1,true),
+    blade:new T.BoxGeometry(3.4,.06,.24),
+    wing:new T.BoxGeometry(3.1,.28,1.35),
+    shroud:new T.TorusGeometry(1.85,.18,8,20),
+    cap:new T.CylinderGeometry(.26,.32,.46,10),
+    pod:new T.CylinderGeometry(.32,.36,1.8,8),
+    podGlow:new T.CircleGeometry(.24,10)
+  }
+  return _gunshipGeo
+}
+
 // High-craft composite 3D Enemy Heavy Tank / Armored APC
 function buildHeavyTankMesh(){
+  const geo=getTankGeo()
   const g=new T.Group()
   g.name='Enemy Heavy Tank APC'
   const hullMat=new T.MeshStandardMaterial({color:0x363e38,metalness:.78,roughness:.36})
@@ -31,113 +73,111 @@ function buildHeavyTankMesh(){
   const darkMat=new T.MeshStandardMaterial({color:0x1a1e20,metalness:.65,roughness:.58})
   const glowMat=new T.MeshStandardMaterial({color:0xff6633,emissive:0xff5522,emissiveIntensity:2.6,roughness:.2})
 
-  // Sloped lower & upper armored hull
-  const lowerHull=new T.Mesh(new T.BoxGeometry(3.5,1.05,6.6),hullMat)
+  const lowerHull=new T.Mesh(geo.lowerHull,hullMat)
   lowerHull.position.y=.92
   lowerHull.castShadow=true;lowerHull.receiveShadow=true
-  const glacis=new T.Mesh(new T.BoxGeometry(3.2,.68,5.2),armorMat)
+  const glacis=new T.Mesh(geo.glacis,armorMat)
   glacis.position.set(0,1.52,-.2)
   glacis.castShadow=true
-  const frontSlope=new T.Mesh(new T.BoxGeometry(3.1,.72,1.65),armorMat)
+  const frontSlope=new T.Mesh(geo.frontSlope,armorMat)
   frontSlope.position.set(0,1.32,-3.05);frontSlope.rotation.x=.38
-  // Twin armored track pods with bogie roadwheels
   for(const s of [-1,1]){
-    const trackPod=new T.Mesh(new T.BoxGeometry(.72,1.08,6.8),darkMat)
+    const trackPod=new T.Mesh(geo.trackPod,darkMat)
     trackPod.position.set(s*1.82,.62,0)
-    const skirt=new T.Mesh(new T.BoxGeometry(.18,.56,6.5),armorMat)
+    const skirt=new T.Mesh(geo.skirt,armorMat)
     skirt.position.set(s*2.18,.98,0)
     g.add(trackPod,skirt)
     for(let w=-2.4;w<=2.4;w+=1.2){
-      const wheel=new T.Mesh(new T.CylinderGeometry(.38,.38,.52,10),hullMat)
+      const wheel=new T.Mesh(geo.wheel,hullMat)
       wheel.rotation.z=PI*.5
       wheel.position.set(s*1.82,.42,w)
       g.add(wheel)
     }
-    const headlamp=new T.Mesh(new T.BoxGeometry(.36,.16,.12),glowMat)
+    const headlamp=new T.Mesh(geo.headlamp,glowMat)
     headlamp.position.set(s*1.15,1.25,-3.35)
     g.add(headlamp)
   }
-  // Rotating armored turret + twin heavy plasma-rail barrels + commander optic dome
   const turret=new T.Group()
   turret.position.set(0,2.08,-.25)
-  const turretCore=new T.Mesh(new T.CylinderGeometry(1.18,1.55,.88,8),armorMat)
+  const turretCore=new T.Mesh(geo.turretCore,armorMat)
   turretCore.castShadow=true
-  const turretRear=new T.Mesh(new T.BoxGeometry(1.75,.72,1.45),hullMat)
+  const turretRear=new T.Mesh(geo.turretRear,hullMat)
   turretRear.position.set(0,.05,1.1)
-  const visor=new T.Mesh(new T.BoxGeometry(.85,.18,.24),glowMat)
+  const visor=new T.Mesh(geo.visor,glowMat)
   visor.position.set(0,.34,-.98)
-  const optic=new T.Mesh(new T.CylinderGeometry(.24,.28,.34,10),darkMat)
+  const optic=new T.Mesh(geo.optic,darkMat)
   optic.position.set(.55,.58,.25)
   turret.add(turretCore,turretRear,visor,optic)
   for(const s of [-.22,.22]){
-    const barrel=new T.Mesh(new T.CylinderGeometry(.11,.15,3.8,10),darkMat)
+    const barrel=new T.Mesh(geo.barrel,darkMat)
     barrel.rotation.x=PI*.5
     barrel.position.set(s,.06,-2.55)
-    const muzzle=new T.Mesh(new T.TorusGeometry(.13,.035,6,12),glowMat)
+    const muzzle=new T.Mesh(geo.muzzle,glowMat)
     muzzle.position.set(s,.06,-4.42)
     turret.add(barrel,muzzle)
   }
   g.add(lowerHull,glacis,frontSlope,turret)
-  return {group:g,turret,glowMat}
+  return {group:g,turret,glowMat,mats:[hullMat,armorMat,darkMat,glowMat]}
 }
 
 // High-craft composite 3D Twin-Rotor Hammer Assault Gunship
 function buildHammerGunshipMesh(){
+  const geo=getGunshipGeo()
   const g=new T.Group()
   g.name='Twin-Rotor Hammer Assault Gunship'
   const bodyMat=new T.MeshStandardMaterial({color:0x2b333b,metalness:.85,roughness:.26})
   const trimMat=new T.MeshStandardMaterial({color:0x7e8a98,metalness:.88,roughness:.22})
   const glassMat=new T.MeshStandardMaterial({color:0x111a26,metalness:.94,roughness:.10,emissive:0xff6b2c,emissiveIntensity:.35})
   const glowMat=new T.MeshStandardMaterial({color:0xffaa38,emissive:0xff8822,emissiveIntensity:2.8,roughness:.18})
+  const coneMat=new T.MeshBasicMaterial({color:0xffcc88,transparent:true,opacity:.14,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending})
 
-  // Stealth fuselage + armored cockpit canopy + swept tail boom & stabilizers
-  const fuselage=new T.Mesh(new T.BoxGeometry(2.4,1.65,7.4),bodyMat)
+  const fuselage=new T.Mesh(geo.fuselage,bodyMat)
   fuselage.castShadow=true
-  const nose=new T.Mesh(new T.ConeGeometry(1.35,2.6,4),bodyMat)
+  const nose=new T.Mesh(geo.nose,bodyMat)
   nose.rotation.x=-PI*.5;nose.rotation.z=PI*.25;nose.position.set(0,-.08,-4.9)
-  const canopy=new T.Mesh(new T.BoxGeometry(1.75,.78,2.5),glassMat)
+  const canopy=new T.Mesh(geo.canopy,glassMat)
   canopy.position.set(0,.78,-2.2);canopy.rotation.x=.22
-  const tail=new T.Mesh(new T.BoxGeometry(.95,.82,4.4),bodyMat)
+  const tail=new T.Mesh(geo.tail,bodyMat)
   tail.position.set(0,.42,5.4)
-  const tailFinL=new T.Mesh(new T.BoxGeometry(.14,1.55,1.35),trimMat)
+  const tailFinL=new T.Mesh(geo.tailFin,trimMat)
   tailFinL.position.set(-.78,1.08,7.1);tailFinL.rotation.z=.28
-  const tailFinR=new T.Mesh(new T.BoxGeometry(.14,1.55,1.35),trimMat)
+  const tailFinR=new T.Mesh(geo.tailFin,trimMat)
   tailFinR.position.set(.78,1.08,7.1);tailFinR.rotation.z=-.28
-  // Chin rotary cannon
-  const chinGun=new T.Mesh(new T.CylinderGeometry(.14,.16,1.65,8),trimMat)
+  const chinGun=new T.Mesh(geo.chinGun,trimMat)
   chinGun.rotation.x=PI*.5;chinGun.position.set(0,-.88,-4.1)
-  const searchCone=new T.Mesh(
-    new T.ConeGeometry(2.6,14,12,1,true),
-    new T.MeshBasicMaterial({color:0xffcc88,transparent:true,opacity:.14,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending})
-  )
+  const searchCone=new T.Mesh(geo.searchCone,coneMat)
   searchCone.position.set(0,-7.6,-3.8)
   g.add(fuselage,nose,canopy,tail,tailFinL,tailFinR,chinGun,searchCone)
 
-  // Twin outboard wing pylons + shrouded tilt-rotors + side rocket pods
   const rotors=[]
-  const bladeGeo=new T.BoxGeometry(3.4,.06,.24)
   for(const s of [-1,1]){
-    const wing=new T.Mesh(new T.BoxGeometry(3.1,.28,1.35),bodyMat)
+    const wing=new T.Mesh(geo.wing,bodyMat)
     wing.position.set(s*2.5,.35,-.4)
-    const shroud=new T.Mesh(new T.TorusGeometry(1.85,.18,8,20),trimMat)
+    const shroud=new T.Mesh(geo.shroud,trimMat)
     shroud.rotation.x=PI*.5;shroud.position.set(s*4.1,.52,-.4)
     const hub=new T.Group()
     hub.position.set(s*4.1,.52,-.4)
-    const cap=new T.Mesh(new T.CylinderGeometry(.26,.32,.46,10),glowMat)
-    const b1=new T.Mesh(bladeGeo,trimMat)
-    const b2=new T.Mesh(bladeGeo,trimMat);b2.rotation.y=PI*.5
+    const cap=new T.Mesh(geo.cap,glowMat)
+    const b1=new T.Mesh(geo.blade,trimMat)
+    const b2=new T.Mesh(geo.blade,trimMat);b2.rotation.y=PI*.5
     hub.add(cap,b1,b2)
     rotors.push(hub)
-    const pod=new T.Mesh(new T.CylinderGeometry(.32,.36,1.8,8),trimMat)
+    const pod=new T.Mesh(geo.pod,trimMat)
     pod.rotation.x=PI*.5;pod.position.set(s*1.9,-.38,-1.1)
-    const podGlow=new T.Mesh(new T.CircleGeometry(.24,10),glowMat)
+    const podGlow=new T.Mesh(geo.podGlow,glowMat)
     podGlow.position.set(s*1.9,-.38,-2.02);podGlow.rotation.y=PI
     g.add(wing,shroud,hub,pod,podGlow)
   }
-  return {group:g,rotors,glowMat}
+  return {group:g,rotors,glowMat,mats:[bodyMat,trimMat,glassMat,glowMat,coneMat]}
 }
 
-export function createHeavyUnitsSystem(scene,{land,fx,sound,notify,hitPlayer,onUnitDestroyed,onThreatEscalated}){
+function disposeUnit(u){
+  if(!u?.mats)return
+  for(const m of u.mats)m?.dispose?.()
+  u.mats=null
+}
+
+export function createHeavyUnitsSystem(scene,{land,blocks,fx,sound,notify,hitPlayer,onUnitDestroyed,onThreatEscalated,progression}){
   const root=new T.Group()
   root.name='Enemy Heavy Tanks & Hammer Gunships'
   scene.add(root)
@@ -147,6 +187,22 @@ export function createHeavyUnitsSystem(scene,{land,fx,sound,notify,hitPlayer,onU
   let lastLevel=1
   let bossTriggeredAt5=false
   let hudEl=null
+  let lastHudKey=''
+  const _unitCenter=new V(),_from=new V(),_to=new V(),_dir=new V(),_rayOrigin=new V(),_rayDir=new V(),_up=new V(0,1,0)
+
+  function isBlockedTankSpot(x,z,py){
+    if(land?.ground?.isWater?.(x,z))return true
+    if(blocks?.solid){
+      const hit=blocks.solid(x,py+1.2,z,3.4)
+      if(hit)return true
+    }else if(blocks?.ray){
+      _rayOrigin.set(x,py+45,z)
+      _rayDir.set(0,-1,0)
+      const h=blocks.ray(_rayOrigin,_rayDir,42,.5)
+      if(h&&h.point&&h.point.y>py+1.8)return true
+    }
+    return false
+  }
 
   function ensureHud(){
     if(hudEl||typeof document==='undefined')return
@@ -159,8 +215,14 @@ export function createHeavyUnitsSystem(scene,{land,fx,sound,notify,hitPlayer,onU
 
   function syncHud(){
     if(!hudEl)return
-    if(heat<=1&&units.length===0){hudEl.hidden=true;return}
+    if(heat<=1&&units.length===0){
+      if(lastHudKey!=='hidden'){hudEl.hidden=true;lastHudKey='hidden'}
+      return
+    }
     const info=computeThreatLevel(heat)
+    const key=`${info.level}:${info.label}`
+    if(key===lastHudKey)return
+    lastHudKey=key
     hudEl.hidden=false
     hudEl.style.borderColor=info.color
     hudEl.innerHTML=`<span style="color:${info.color};">THREAT ${info.level}/5</span> · ${info.label.replace(/^LEVEL \d · /,'')}`
@@ -168,16 +230,24 @@ export function createHeavyUnitsSystem(scene,{land,fx,sound,notify,hitPlayer,onU
 
   function spawnTank(playerPos){
     const built=buildHeavyTankMesh()
-    const ang=Math.random()*PI*2
-    const dist=54+Math.random()*28
-    const x=playerPos.x+cos(ang)*dist
-    const z=playerPos.z+sin(ang)*dist
-    const y=max(0,land?.ground?.(x,z)??0)+.04
+    let x=playerPos.x,z=playerPos.z,y=max(0,land?.ground?.(x,z)??0)+.04,ang=Math.random()*PI*2
+    for(let attempt=0;attempt<12;attempt++){
+      const candAng=ang+attempt*(PI*2/12)
+      const dist=54+Math.random()*28
+      const cx=playerPos.x+cos(candAng)*dist
+      const cz=playerPos.z+sin(candAng)*dist
+      const cy=max(0,land?.ground?.(cx,cz)??0)
+      if(!isBlockedTankSpot(cx,cz,cy)){
+        x=cx;z=cz;y=cy+.04;ang=candAng
+        break
+      }
+      if(attempt===11){x=cx;z=cz;y=cy+.04;ang=candAng}
+    }
     built.group.position.set(x,y,z)
     root.add(built.group)
     const unit={
       kind:'tank',title:'Hammer Heavy Tank',
-      mesh:built.group,turret:built.turret,rotors:null,
+      mesh:built.group,turret:built.turret,rotors:null,mats:built.mats,
       pos:new V(x,y,z),hp:260,maxHp:260,radius:3.1,height:2.8,
       fireCd:2.2+Math.random(),yaw:ang+PI
     }
@@ -197,7 +267,7 @@ export function createHeavyUnitsSystem(scene,{land,fx,sound,notify,hitPlayer,onU
     root.add(built.group)
     const unit={
       kind:'gunship',title:'Hammer Twin-Rotor Gunship',
-      mesh:built.group,turret:null,rotors:built.rotors,
+      mesh:built.group,turret:null,rotors:built.rotors,mats:built.mats,
       pos:new V(x,y,z),hp:290,maxHp:290,radius:4.2,height:3.0,
       fireCd:1.9+Math.random(),orbitDir:Math.random()<.5?1:-1,yaw:0
     }
@@ -221,6 +291,7 @@ export function createHeavyUnitsSystem(scene,{land,fx,sound,notify,hitPlayer,onU
       }
       if(info.bossAlert&&!bossTriggeredAt5){
         bossTriggeredAt5=true
+        onThreatEscalated?.({...info,triggerBoss:true})
       }
     }
     syncHud()
@@ -238,11 +309,13 @@ export function createHeavyUnitsSystem(scene,{land,fx,sound,notify,hitPlayer,onU
   function destroyUnit(idx){
     const u=units[idx]
     root.remove(u.mesh)
+    disposeUnit(u)
     units.splice(idx,1)
-    const p=u.pos.clone().setY(u.pos.y+1.6)
-    fx?.wave?.(p,u.kind==='gunship'?18:14)
-    fx?.hit?.(p,new V(0,1,0),2.2)
+    _from.set(u.pos.x,u.pos.y+1.6,u.pos.z)
+    fx?.wave?.(_from,u.kind==='gunship'?18:14)
+    fx?.hit?.(_from,_up,2.2)
     sound?.impact?.(true)
+    progression?.award?.(u.kind==='gunship'?140:115,'events')
     notify?.(`${u.title.toUpperCase()} DESTROYED!`,1.6)
     onUnitDestroyed?.(u)
     syncHud()
@@ -256,7 +329,8 @@ export function createHeavyUnitsSystem(scene,{land,fx,sound,notify,hitPlayer,onU
       if(d<=radius+u.radius){
         u.hp-=amount
         hits++
-        fx?.flash?.(u.pos.clone().setY(u.pos.y+1.4),0xff8833,1.8,.10)
+        _from.set(u.pos.x,u.pos.y+1.4,u.pos.z)
+        fx?.flash?.(_from,0xff8833,1.8,.10)
         if(u.hp<=0)destroyUnit(i)
       }
     }
@@ -273,7 +347,8 @@ export function createHeavyUnitsSystem(scene,{land,fx,sound,notify,hitPlayer,onU
       if(t<0||t>maxDist+u.radius)continue
       tmpClosest.copy(origin).addScaledVector(dir,Math.max(0,Math.min(maxDist,t)))
       const rad=u.radius+r
-      if(tmpClosest.distanceToSquared(new V(u.pos.x,cy,u.pos.z))<=rad*rad){
+      _unitCenter.set(u.pos.x,cy,u.pos.z)
+      if(tmpClosest.distanceToSquared(_unitCenter)<=rad*rad){
         const dist=max(0,t-u.radius*.5)
         if(!best||dist<best.distance){
           best={distance:dist,point:origin.clone().addScaledVector(dir,dist),normal:dir.clone().negate(),heavyUnit:u}
@@ -283,11 +358,16 @@ export function createHeavyUnitsSystem(scene,{land,fx,sound,notify,hitPlayer,onU
     return best
   }
 
-  function update(dt,time,playerPos){
+  function update(dt,time,playerPos,inPatrol=true){
+    if(!inPatrol){
+      if(units.length||heat>0)clear()
+      return
+    }
     if(heat>0&&units.length===0){
       heat=max(0,heat-dt*1.6)
       const info=computeThreatLevel(heat)
       if(info.level<lastLevel)lastLevel=info.level
+      if(info.level<3)bossTriggeredAt5=false
       syncHud()
     }
     for(const u of units){
@@ -297,16 +377,26 @@ export function createHeavyUnitsSystem(scene,{land,fx,sound,notify,hitPlayer,onU
       if(u.kind==='tank'){
         if(dist>28&&dist<240){
           const spd=6.8
-          u.pos.x+=(dx/dist)*spd*dt
-          u.pos.z+=(dz/dist)*spd*dt
-          u.yaw=aimYaw
+          let nx=u.pos.x+(dx/dist)*spd*dt
+          let nz=u.pos.z+(dz/dist)*spd*dt
+          if(isBlockedTankSpot(nx,nz,u.pos.y)){
+            // Steer tangentially around water/building obstacles
+            const tx=-dz/dist,tz=dx/dist
+            const alt1x=u.pos.x+tx*spd*dt,alt1z=u.pos.z+tz*spd*dt
+            const alt2x=u.pos.x-tx*spd*dt,alt2z=u.pos.z-tz*spd*dt
+            if(!isBlockedTankSpot(alt1x,alt1z,u.pos.y)){nx=alt1x;nz=alt1z;u.yaw=atan2(-tx,-tz)}
+            else if(!isBlockedTankSpot(alt2x,alt2z,u.pos.y)){nx=alt2x;nz=alt2z;u.yaw=atan2(tx,tz)}
+            else{nx=u.pos.x;nz=u.pos.z}
+          }else{
+            u.yaw=aimYaw
+          }
+          u.pos.x=nx;u.pos.z=nz
         }
         u.pos.y=max(0,land?.ground?.(u.pos.x,u.pos.z)??0)+.04
         u.mesh.position.copy(u.pos)
         u.mesh.rotation.y=u.yaw
         if(u.turret)u.turret.rotation.y=aimYaw-u.yaw
       }else{
-        // Twin-rotor gunship strafing circle
         for(const r of u.rotors)r.rotation.y+=dt*28
         const orbitSpd=14.5
         if(dist>44){
@@ -326,13 +416,13 @@ export function createHeavyUnitsSystem(scene,{land,fx,sound,notify,hitPlayer,onU
       u.fireCd-=dt
       if(u.fireCd<=0&&dist<155){
         u.fireCd=u.kind==='gunship'?1.75:2.35
-        const from=u.pos.clone().setY(u.pos.y+u.height*.75)
-        const to=playerPos.clone().setY(playerPos.y+1.1)
-        fx?.shot?.(from,to,true)
+        _from.set(u.pos.x,u.pos.y+u.height*.75,u.pos.z)
+        _to.set(playerPos.x,playerPos.y+1.1,playerPos.z)
+        fx?.shot?.(_from,_to,true)
         sound?.combat?.('hostile')
         if(Math.random()<.42){
-          const dir=to.clone().sub(from).normalize()
-          hitPlayer?.(u.kind==='gunship'?9:12,dir)
+          _dir.subVectors(_to,_from).normalize()
+          hitPlayer?.(u.kind==='gunship'?9:12,_dir)
         }
       }
     }
@@ -349,7 +439,9 @@ export function createHeavyUnitsSystem(scene,{land,fx,sound,notify,hitPlayer,onU
 
   function clear(){
     while(units.length){
-      root.remove(units.pop().mesh)
+      const u=units.pop()
+      root.remove(u.mesh)
+      disposeUnit(u)
     }
     heat=0;lastLevel=1;bossTriggeredAt5=false
     syncHud()

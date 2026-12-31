@@ -32,7 +32,9 @@ export function specials({scene,hero,sound,fx,trace,hit,assist,patrol}){
    const flare=glow(ball,0xffb49b),halo=glow(ring,0xff3446)
    return {beam,flare,halo,struck:new Set(),cut:-1,last:new V()}
  })
- let previous=null
+ let previous=null,poseToggle=0
+ const poseBufs=[0,1].map(()=>({phase:0,hands:[new V(),new V()],center:new V(),arm:0,angle:0}))
+ const _swAxis=new V(),_swD=new V(),_swA=new V(),_swB=new V()
  function clearSweep(){
    previous=null
    for(const blade of blades){blade.struck.clear();blade.cut=-1}
@@ -46,10 +48,13 @@ export function specials({scene,hero,sound,fx,trace,hit,assist,patrol}){
  function sweep(phase,time){
    const start=.235,end=.862,range=32
    if(previous&&phase<previous.phase)clearSweep()
-   const hands=hero.palms.map(p=>p.getWorldPosition(new V()))
-   const center=hands[0].clone().lerp(hands[1],.5)
-   const axis=hands[0].clone().sub(center).setY(0)
-   const pose={phase,hands,center,arm:axis.length(),angle:Math.atan2(axis.z,axis.x)}
+   const pose=poseBufs[poseToggle++&1]
+   hero.palms[0].getWorldPosition(pose.hands[0])
+   hero.palms[1].getWorldPosition(pose.hands[1])
+   pose.center.copy(pose.hands[0]).lerp(pose.hands[1],.5)
+   _swAxis.copy(pose.hands[0]).sub(pose.center).setY(0)
+   pose.phase=phase;pose.arm=_swAxis.length();pose.angle=Math.atan2(_swAxis.z,_swAxis.x)
+   const {hands,center}=pose
    const prior=previous?.arm>.42?previous:pose
    previous=pose
    const live=phase>=start&&phase<=end
@@ -62,9 +67,9 @@ export function specials({scene,hero,sound,fx,trace,hit,assist,patrol}){
        flare.scale.setScalar(charge*(.058+.007*Math.sin(time*78+i)))
        fx.flash(palm,0xff1736,charge*(live?.93:.72),.052)
        if(live){
-         const d=axis.clone().normalize().multiplyScalar(i?-1:1)
-         halo.visible=true;halo.position.copy(palm).addScaledVector(d,.067)
-         halo.quaternion.setFromUnitVectors(forward,d)
+         _swD.copy(_swAxis).normalize().multiplyScalar(i?-1:1)
+         halo.visible=true;halo.position.copy(palm).addScaledVector(_swD,.067)
+         halo.quaternion.setFromUnitVectors(forward,_swD)
          halo.scale.setScalar(.095+.014*Math.sin(time*43+i))
        }
      }
@@ -93,29 +98,29 @@ export function specials({scene,hero,sound,fx,trace,hit,assist,patrol}){
        // Between cut opportunities only an enemy or the final visible
        // segment can consume a result. In patrol keep the full arc.
        if(!enemies&&j!==steps&&t-blade.cut<.046)continue
-       const dir=new V(s*Math.cos(theta),0,s*Math.sin(theta))
-       const a=origin.clone().addScaledVector(dir,arm)
-       a.y=T.MathUtils.lerp(prior.hands[i].y,hands[i].y,f)
-       dir.y=-.043;dir.normalize()
-       const h=trace(a,dir,range,.13,true)
+       _swD.set(s*Math.cos(theta),0,s*Math.sin(theta))
+       _swA.copy(origin).addScaledVector(_swD,arm)
+       _swA.y=T.MathUtils.lerp(prior.hands[i].y,hands[i].y,f)
+       _swD.y=-.043;_swD.normalize()
+       const h=trace(_swA,_swD,range,.13,true)
        if(h){
          // One contact per opponent and per hand. Space out scenery
          // cuts independently so frame rate cannot multiply damage.
          if(h.enemy&&!blade.struck.has(h.enemy)){
            blade.struck.add(h.enemy);reports.sweepHits++
-           hit({...h,dir,radius:2.4,damage:47,type:'sweep'})
+           hit({...h,dir:_swD,radius:2.4,damage:47,type:'sweep'})
          }else if(!h.enemy&&t-blade.cut>=.046&&(blade.cut<0||blade.last.distanceToSquared(h.point)>5.76)){
            blade.cut=t;blade.last.copy(h.point);reports.sweepCuts++
-           hit({...h,dir,radius:2.4,damage:47,type:'sweep'})
+           hit({...h,dir:_swD,radius:2.4,damage:47,type:'sweep'})
          }
        }
        if(j===steps&&live){
-         const b=h?.point??a.clone().addScaledVector(dir,range)
+         const b=h?.point??_swB.copy(_swA).addScaledVector(_swD,range)
          const pulse=1+.1*Math.sin(time*71+i)
          blade.beam.material.uniforms.detail.value=fx.detail??1
-         radiance.draw(blade.beam,a,b,pulse*.075,time+.23*i)
-         fx.pressure?.(a,b,0xff1431,pulse*.123,.66,0,time+.23*i,2,1.15)
-         if(fx.detail!==0)fans.push(i,a,b,time)
+         radiance.draw(blade.beam,_swA,b,pulse*.075,time+.23*i)
+         fx.pressure?.(_swA,b,0xff1431,pulse*.123,.66,0,time+.23*i,2,1.15)
+         if(fx.detail!==0)fans.push(i,_swA,b,time)
          if(h)fx.flash(b,0xff875c,.82,.055)
        }
      }
@@ -218,14 +223,14 @@ export function specials({scene,hero,sound,fx,trace,hit,assist,patrol}){
    clearSweep();fans.clear();vapor.clear()
    reports={chest:0,salvo:0,flame:0,sweep:0,sweepHits:0,sweepCuts:0}
  }
- const _camDir=new V()
+ const _camDir=new V(),_aimGoal=new V(),_aimOut=new V(),_chestA=new V(),_chestB=new V(),_lat=new V(),_negAxis=new V(),_flameA=new V(),_flameB=new V(),_flameCenter=new V(),_flameEnd=new V()
  function aim(o,heading,camera,dist,help){
    const camPos=camera?camera.position:o
    const camDir=camera?camera.getWorldDirection(_camDir).normalize():heading
    const h=trace(camPos,camDir,dist,0,true)
    const soft=help?assist(camPos,camDir,Math.min(70,dist),.94):null
-   const goal=soft??h?.point??camPos.clone().addScaledVector(camDir,dist)
-   return goal.clone().sub(o).normalize()
+   const goal=soft??h?.point??_aimGoal.copy(camPos).addScaledVector(camDir,dist)
+   return _aimOut.copy(goal).sub(o).normalize()
  }
  function update(dt,{action,phase,camera,heading,kit,time}){
    tick-=dt
@@ -238,7 +243,7 @@ export function specials({scene,hero,sound,fx,trace,hit,assist,patrol}){
    if(action==='sweep')sweep(phase,time)
    fans.commit(time,detail)
    if(action==='chest'){
-     const a=hero.chest.getWorldPosition(new V())
+     const a=hero.chest.getWorldPosition(_chestA)
      const d=aim(a,heading,camera,365,true)
      const f=clamp(phase/.42,0,1)
      const u=clamp((phase-.42)/.36,0,1)
@@ -250,7 +255,7 @@ export function specials({scene,hero,sound,fx,trace,hit,assist,patrol}){
        fx.flash(a,c,.5+f*.9,.066)
      }else if(u<1){
        if(!stage){stage=1;sound.combat('chest');reports.chest++;fx.wave(a,3)}
-       const h=trace(a,d,365,.08,true),b=h?.point??a.clone().addScaledVector(d,365)
+       const h=trace(a,d,365,.08,true),b=h?.point??_chestB.copy(a).addScaledVector(d,365)
        const width=(.83+.18*Math.sin(time*93))*(1-u**4)
        const uCore=core.material.uniforms
        uCore.ink.value.set(c)
@@ -271,12 +276,12 @@ export function specials({scene,hero,sound,fx,trace,hit,assist,patrol}){
        const i=stage++,r=rockets[i],sign=i%2?1:-1
        r.active=true;r.clock=0;r.embers=0;r.o.visible=true;reports.salvo++
        hero.shoulders[i%2].getWorldPosition(r.pos)
-       const lateral=new V(1,0,0).applyQuaternion(camera.quaternion)
+       _lat.set(1,0,0).applyQuaternion(camera.quaternion)
        const d=aim(r.pos,heading,camera,250,true)
        const h=trace(r.pos,d,250,0,true)
        if(h)r.goal.copy(h.point);else r.goal.copy(r.pos).addScaledVector(d,250)
-       if(!h?.enemy)r.goal.addScaledVector(lateral,sign*(.32+i*.08)).addScaledVector(up,(i%3-1)*.32)
-       r.vel.copy(d).multiplyScalar(24).addScaledVector(up,2.8+(i%3)*1.1).addScaledVector(lateral,sign*3.5)
+       if(!h?.enemy)r.goal.addScaledVector(_lat,sign*(.32+i*.08)).addScaledVector(up,(i%3-1)*.32)
+       r.vel.copy(d).multiplyScalar(24).addScaledVector(up,2.8+(i%3)*1.1).addScaledVector(_lat,sign*3.5)
        r.o.scale.set(.075,.075,.27);fx.flash(r.pos,0xffe6aa,1,.11);sound.combat('salvo',sign)
      }
    }
@@ -289,7 +294,7 @@ export function specials({scene,hero,sound,fx,trace,hit,assist,patrol}){
       axis.copy(r.vel).normalize()
       const h=trace(r.pos,axis,travel+.13,.09,true)
       if(h||r.clock>3.1||meters<travel+.14&&r.clock>.1){
-         if(h||meters<8)hit({point:h?.point??r.goal,normal:h?.normal??axis.clone().negate(),enemy:h?.enemy,dir:axis.clone(),radius:4.15,damage:42,type:'salvo'})
+         if(h||meters<8)hit({point:h?.point??r.goal,normal:h?.normal??_negAxis.copy(axis).negate(),enemy:h?.enemy,dir:axis,radius:4.15,damage:42,type:'salvo'})
          r.active=r.o.visible=r.exhaust.visible=false
          continue
       }
@@ -313,19 +318,22 @@ export function specials({scene,hero,sound,fx,trace,hit,assist,patrol}){
      smouldering=true
      emit+=dt*648
      const count=Math.floor(emit);emit-=count
-     const a=hero.palms.map(o=>o.getWorldPosition(new V())),d=aim(a[0],heading,camera,16,true)
-     const center=a[0].clone().lerp(a[1],.5)
-     const h=trace(center,d,15,.16,true),len=h?.distance??15
-     const endpoint=center.clone().addScaledVector(d,len)
+     hero.palms[0].getWorldPosition(_flameA)
+     hero.palms[1].getWorldPosition(_flameB)
+     const a=[_flameA,_flameB]
+     const d=aim(_flameA,heading,camera,16,true)
+     _flameCenter.copy(_flameA).lerp(_flameB,.5)
+     const h=trace(_flameCenter,d,15,.16,true),len=h?.distance??15
+     _flameEnd.copy(_flameCenter).addScaledVector(d,len)
      streams.forEach((m,i)=>{
-       fillRod(m,a[i],endpoint,Math.min(1,.34+len*.063))
+       fillRod(m,a[i],_flameEnd,Math.min(1,.34+len*.063))
        const u=m.material.uniforms
        u.clock.value=time
        u.power.value=T.MathUtils.smoothstep(phase,.1,.207)
        u.range.value=len
        u.detail.value=detail
      })
-     light.position.copy(center).addScaledVector(d,1.16);light.color.setHex(0xff721d);light.intensity=31+7*Math.cos(time*51)
+     light.position.copy(_flameCenter).addScaledVector(d,1.16);light.color.setHex(0xff721d);light.intensity=31+7*Math.cos(time*51)
      if(tick<=0){
        reports.flame++
        if(h)hit({...h,dir:d,radius:2.35,damage:15,type:'flame'})

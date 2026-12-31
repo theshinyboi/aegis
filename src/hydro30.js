@@ -153,15 +153,17 @@ export function works(scene){
       }
       foam.count=n;foam.instanceMatrix.needsUpdate=true
     }
-    for(let i=falling.length-1;i>=0;i--){
-      const {a,p,v}=falling[i],t=falling[i].age+=dt
-      v.y-=15*dt;p.addScaledVector(v,dt)
-      matrix.position.copy(p);matrix.scale.copy(a.size)
-      matrix.rotation.set(.31*t,Math.sin(a.id)*.62*t,t*.84)
-      if(t>7||p.y< -23||!offshore(p.x,p.z)&&p.y<.3){
-        matrix.scale.setScalar(0);falling.splice(i,1)
+    if(falling.length){
+      for(let i=falling.length-1;i>=0;i--){
+        const {a,p,v}=falling[i],t=falling[i].age+=dt
+        v.y-=15*dt;p.addScaledVector(v,dt)
+        matrix.position.copy(p);matrix.scale.copy(a.size)
+        matrix.rotation.set(.31*t,Math.sin(a.id)*.62*t,t*.84)
+        if(t>7||p.y< -23||!offshore(p.x,p.z)&&p.y<.3){
+          matrix.scale.setScalar(0);falling.splice(i,1)
+        }
+        matrix.updateMatrix();mesh.setMatrixAt(a.id,matrix.matrix)
       }
-      matrix.updateMatrix();mesh.setMatrixAt(a.id,matrix.matrix)
       mesh.instanceMatrix.needsUpdate=true
     }
   }

@@ -28,11 +28,11 @@ const _normalMat = new T.Matrix3()
 // ---------------------------------------------------------------------------
 
 export function quantizeGeometry(geo, {
-  quantizePosition = true,
+  quantizePosition = false,
   quantizeNormal = true,
   quantizeUv = true,
   compactIndex = true,
-  maxHalfFloatExtent = 512
+  maxHalfFloatExtent = 2
 } = {}) {
   if (!geo || !geo.isBufferGeometry || geo.userData?.quantized) {
     return { skipped: true, beforeBytes: 0, afterBytes: 0, savedBytes: 0 }
@@ -214,11 +214,17 @@ export function createBakedLightmapTexture({
   return tex
 }
 
+function isHierarchyVisible(obj) {
+  for (let cur = obj; cur; cur = cur.parent) {
+    if (!cur.visible) return false
+  }
+  return true
+}
+
 export function createPointLightCuller(scene, { maxActive = 6, maxDistance = 135 } = {}) {
   const lights = []
   const maxDistSq = maxDistance * maxDistance
   const _plStats = { total: 0, active: 0, culled: 0 }
-  const _lastCamPos = new T.Vector3(1e9, 0, 0)
   let discovered = false
 
   function scan() {
@@ -227,12 +233,13 @@ export function createPointLightCuller(scene, { maxActive = 6, maxDistance = 135
     scene.traverse(obj => {
       if (!obj.isPointLight) return
       if (obj.userData?.alwaysActive || obj.userData?.noCull) return
-      if (obj.userData._baseIntensity === undefined) {
-        obj.userData._baseIntensity = obj.intensity
-      }
-      lights.push({ light: obj, distSq: Infinity })
+      const storedBase = obj.userData._baseIntensity
+      const baseIntensity = storedBase !== undefined ? storedBase : obj.intensity
+      // Skip dynamic FX lights that start at 0 intensity unless explicitly opted in.
+      if (!(baseIntensity > 0) && !obj.userData?.cullable) return
+      obj.userData._baseIntensity = baseIntensity
+      lights.push({ light: obj, baseIntensity, distSq: Infinity, culled: false })
     })
-    _lastCamPos.set(1e9, 0, 0)
     discovered = true
   }
 
@@ -242,13 +249,19 @@ export function createPointLightCuller(scene, { maxActive = 6, maxDistance = 135
       _plStats.total = 0; _plStats.active = 0; _plStats.culled = 0
       return _plStats
     }
-    if (camPos.distanceToSquared(_lastCamPos) < 4.0) return _plStats
-    _lastCamPos.copy(camPos)
 
     for (let i = 0; i < lights.length; i++) {
       const e = lights[i]
-      if (!e.light.parent) { e.distSq = Infinity; continue }
-      e.light.getWorldPosition(_vA)
+      const l = e.light
+      if (!e.culled && l.intensity > 0) {
+        e.baseIntensity = l.intensity
+        l.userData._baseIntensity = l.intensity
+      }
+      if (!l.parent || l.userData?.disabled || !(e.baseIntensity > 0) || !isHierarchyVisible(l.parent)) {
+        e.distSq = Infinity
+        continue
+      }
+      l.getWorldPosition(_vA)
       e.distSq = _vA.distanceToSquared(camPos)
     }
     lights.sort((a, b) => a.distSq - b.distSq)
@@ -259,10 +272,16 @@ export function createPointLightCuller(scene, { maxActive = 6, maxDistance = 135
       const e = lights[i]
       const keep = active < maxActive && e.distSq <= maxDistSq
       if (keep) {
-        e.light.visible = true
+        if (e.culled) {
+          e.light.intensity = e.baseIntensity
+          e.culled = false
+        }
         active++
       } else {
-        e.light.visible = false
+        if (!e.culled) {
+          e.light.intensity = 0
+          e.culled = true
+        }
         culled++
       }
     }
@@ -270,7 +289,7 @@ export function createPointLightCuller(scene, { maxActive = 6, maxDistance = 135
     return _plStats
   }
 
-  return { scan, update, get count() { return lights.length } }
+  return { scan, rescan: scan, update, get count() { return lights.length } }
 }
 
 // ---------------------------------------------------------------------------
@@ -362,6 +381,7 @@ function mergeGeometriesList(geometries) {
 export function batchStaticGroup(rootGroup, {
   skipObjects = null,
   quantize = true,
+  quantizePosition = false,
   bakeLighting = false,
   minBatchSize = 2,
   label = 'BatchedStatic'
@@ -439,10 +459,27 @@ export function batchStaticGroup(rootGroup, {
             idx[i + 2] = tmp
           }
         } else {
+          const uv = g.attributes.uv
+          const col = g.attributes.color
           for (let i = 0; i < pos.count; i += 3) {
             const bx = pos.getX(i + 1), by = pos.getY(i + 1), bz = pos.getZ(i + 1)
             pos.setXYZ(i + 1, pos.getX(i + 2), pos.getY(i + 2), pos.getZ(i + 2))
             pos.setXYZ(i + 2, bx, by, bz)
+            if (norm) {
+              const nx = norm.getX(i + 1), ny = norm.getY(i + 1), nz = norm.getZ(i + 1)
+              norm.setXYZ(i + 1, norm.getX(i + 2), norm.getY(i + 2), norm.getZ(i + 2))
+              norm.setXYZ(i + 2, nx, ny, nz)
+            }
+            if (uv) {
+              const ux = uv.getX(i + 1), uy = uv.getY(i + 1)
+              uv.setXY(i + 1, uv.getX(i + 2), uv.getY(i + 2))
+              uv.setXY(i + 2, ux, uy)
+            }
+            if (col) {
+              const cr = col.getX(i + 1), cg = col.getY(i + 1), cb = col.getZ(i + 1)
+              col.setXYZ(i + 1, col.getX(i + 2), col.getY(i + 2), col.getZ(i + 2))
+              col.setXYZ(i + 2, cr, cg, cb)
+            }
           }
         }
       }
@@ -461,7 +498,7 @@ export function batchStaticGroup(rootGroup, {
     }
 
     if (quantize) {
-      const q = quantizeGeometry(merged, { quantizePosition: true, quantizeNormal: true, quantizeUv: true })
+      const q = quantizeGeometry(merged, { quantizePosition, quantizeNormal: true, quantizeUv: true })
       bytesSaved += q.savedBytes
     }
 
@@ -559,7 +596,7 @@ export function createOcclusionCuller({ width = 32, height = 18, maxOccluders = 
   const activeOccluders = []
   const corners = Array.from({ length: 8 }, () => new T.Vector3())
 
-  function addOccluder({ minX, minY, minZ, maxX, maxY, maxZ, map = 'city' }) {
+  function addOccluder({ minX, minY, minZ, maxX, maxY, maxZ, map = 'city', id = null }) {
     const sx = maxX - minX, sy = maxY - minY, sz = maxZ - minZ
     if (sx < 6 || sy < 14 || sz < 6) return null
     // Shrink occluder bounds conservatively to eliminate false-positive culling at corners
@@ -567,6 +604,7 @@ export function createOcclusionCuller({ width = 32, height = 18, maxOccluders = 
     const insetY = sy * 0.08
     const insetZ = sz * 0.12
     const occ = {
+      id,
       minX: minX + insetX,
       minY,
       minZ: minZ + insetZ,
@@ -582,6 +620,24 @@ export function createOcclusionCuller({ width = 32, height = 18, maxOccluders = 
     }
     occluders.push(occ)
     return occ
+  }
+
+  function removeOccluder(id) {
+    if (id == null) return false
+    let removed = false
+    for (let i = occluders.length - 1; i >= 0; i--) {
+      if (occluders[i].id === id) {
+        occluders.splice(i, 1)
+        removed = true
+      }
+    }
+    return removed
+  }
+
+  function clearDynamic() {
+    for (let i = occluders.length - 1; i >= 0; i--) {
+      if (occluders[i].id != null) occluders.splice(i, 1)
+    }
   }
 
   function update(camera, activeMap = 'city') {
@@ -701,6 +757,8 @@ export function createOcclusionCuller({ width = 32, height = 18, maxOccluders = 
 
   return {
     addOccluder,
+    removeOccluder,
+    clearDynamic,
     update,
     isSphereOccluded,
     get occluderCount() { return occluders.length },
@@ -801,11 +859,14 @@ export function createLODManager({
         it.level = next
         swaps++
       }
+      if (it.target?.userData?.forceHidden) continue
       if (it.lod0 || it.lod1 || it.lod2) {
-        if (it.lod0) it.lod0.visible = it.level === 0 || (it.level === 1 && !it.lod1)
-        if (it.lod1) it.lod1.visible = it.level === 1
+        const has1 = !!it.lod1
+        const has2 = !!it.lod2
+        if (it.lod0) it.lod0.visible = it.level === 0 || (it.level === 1 && !has1) || (it.level === 2 && !has1 && !has2)
+        if (it.lod1) it.lod1.visible = it.level === 1 || (it.level === 2 && !has2)
         if (it.lod2) it.lod2.visible = it.level === 2
-      } else if (it.target) {
+      } else if (it.target && !it.target.userData?._managedByCuller) {
         it.target.visible = it.level < 3
       }
 
@@ -1052,7 +1113,7 @@ export function createSceneOptimizer(scene, {
     impostorCount: 0
   }
 
-  function registerCullTarget(object, { center = null, radius = null, map = 'city', allowOcclusion = true } = {}) {
+  function registerCullTarget(object, { center = null, radius = null, map = 'city', allowOcclusion = true, maxDist = Infinity } = {}) {
     if (!object) return null
     let c = center ? new T.Vector3(center.x, center.y, center.z) : null
     let r = Number.isFinite(radius) ? radius : null
@@ -1068,7 +1129,18 @@ export function createSceneOptimizer(scene, {
         r = r != null ? r : 18
       }
     }
-    const target = { object, center: c, radius: Math.max(2, r), map, allowOcclusion }
+    object.userData = object.userData || {}
+    object.userData._managedByCuller = true
+    const target = {
+      object,
+      center: c,
+      radius: Math.max(2, r),
+      map,
+      allowOcclusion,
+      maxDist: Number.isFinite(maxDist) ? maxDist : Infinity,
+      occluded: false,
+      distCulled: false
+    }
     cullTargets.push(target)
     return target
   }
@@ -1079,14 +1151,25 @@ export function createSceneOptimizer(scene, {
     for (let i = 0; i < lots.length; i++) {
       const lot = lots[i]
       if (!lot) continue
+      const baseBox = lot.layers?.[0]?.b
+      if (Array.isArray(baseBox) && baseBox.length >= 6) {
+        if (occlusion.addOccluder({
+          id: lot.id ?? null,
+          minX: baseBox[0], minY: baseBox[1], minZ: baseBox[2],
+          maxX: baseBox[3], maxY: baseBox[4], maxZ: baseBox[5],
+          map
+        })) added++
+        continue
+      }
       const w = lot.w ?? lot.width ?? lot.sx ?? 0
       const d = lot.d ?? lot.depth ?? lot.sz ?? 0
-      const h = lot.h ?? lot.height ?? lot.sy ?? 0
+      const h = lot.h ?? lot.height ?? lot.sy ?? (lot.floors ? lot.floors * 4 : 0)
       const cx = lot.x ?? lot.cx ?? 0
       const cz = lot.z ?? lot.cz ?? 0
       const baseY = lot.y ?? 0
       if (w >= 8 && d >= 8 && h >= 22) {
         if (occlusion.addOccluder({
+          id: lot.id ?? null,
           minX: cx - w * 0.5, minY: baseY, minZ: cz - d * 0.5,
           maxX: cx + w * 0.5, maxY: baseY + h, maxZ: cz + d * 0.5,
           map
@@ -1107,6 +1190,8 @@ export function createSceneOptimizer(scene, {
   let lastMap = ''
   const lastCamPos = new T.Vector3(1e9, 0, 0)
   const lastCamQuat = new T.Quaternion()
+  const lastHizPos = new T.Vector3(1e9, 0, 0)
+  const lastHizQuat = new T.Quaternion()
   function update(camera, activeMap = 'city') {
     if (!camera) return stats
     frameCounter++
@@ -1125,25 +1210,44 @@ export function createSceneOptimizer(scene, {
       frustum.updateCamera(camera)
 
       // 2. Rasterize conservative Hi-Z skyscraper occlusion buffer at most every 3rd frame
-      const updateHiZ = mapChanged || frameCounter <= 2 || (frameCounter % 3 === 0)
+      const bigMove = mapChanged ||
+        camera.position.distanceToSquared(lastHizPos) > 16.0 ||
+        Math.abs(camera.quaternion.dot(lastHizQuat)) < 0.9945
+      const updateHiZ = mapChanged || bigMove || frameCounter <= 2 || (frameCounter % 3 === 0)
       if (updateHiZ) {
+        lastHizPos.copy(camera.position)
+        lastHizQuat.copy(camera.quaternion)
         stats.rasterizedOccluders = occlusion.update(camera, activeMap)
       }
 
-      // 3. Combined Frustum + Hi-Z Occlusion culling pass on registered targets
+      // 3. Combined Frustum + Distance + Persistent Hi-Z Occlusion culling pass
       let fCulled = 0
       let oCulled = 0
       for (let i = 0; i < cullTargets.length; i++) {
         const t = cullTargets[i]
         if (t.map !== 'all' && t.map !== activeMap) continue
         if (t.object.userData?.forceHidden) continue
+        if (t.maxDist < Infinity) {
+          const dist = Math.max(0, t.center.distanceTo(camera.position) - t.radius)
+          t.distCulled = dist > t.maxDist
+          if (t.distCulled) {
+            t.object.visible = false
+            fCulled++
+            continue
+          }
+        } else {
+          t.distCulled = false
+        }
         const inFrustum = frustum.testSphere(t.center, t.radius)
         if (!inFrustum) {
           t.object.visible = false
           fCulled++
           continue
         }
-        if (updateHiZ && t.allowOcclusion && stats.rasterizedOccluders > 0 && occlusion.isSphereOccluded(t.center, t.radius, camera)) {
+        if (updateHiZ) {
+          t.occluded = !!(t.allowOcclusion && stats.rasterizedOccluders > 0 && occlusion.isSphereOccluded(t.center, t.radius, camera))
+        }
+        if (t.occluded) {
           t.object.visible = false
           oCulled++
           continue

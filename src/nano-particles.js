@@ -36,8 +36,10 @@ export function createNanoParticleSwarm(heroRoot){
   })
   const mesh=new T.InstancedMesh(geo,mat,COUNT)
   mesh.name='Nanotech Repair & Redistribution Swarm'
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.frustumCulled=false
   mesh.visible=false
+  mesh.count=0
   if(heroRoot)heroRoot.add(mesh)
 
   const seeds=Array.from({length:COUNT},(_,i)=>({
@@ -48,6 +50,8 @@ export function createNanoParticleSwarm(heroRoot){
   }))
 
   const transfers=[]
+  const repairingNames=new Array(ZONES.length)
+  const repairingDmg=new Float32Array(ZONES.length)
 
   function triggerTransfer(fromZone,toZone,duration=0.85){
     if(!ZONE_LOCAL_ANCHORS[fromZone]||!ZONE_LOCAL_ANCHORS[toZone])return
@@ -57,6 +61,7 @@ export function createNanoParticleSwarm(heroRoot){
 
   function clear(){
     transfers.length=0
+    mesh.count=0
     mesh.visible=false
   }
 
@@ -68,17 +73,25 @@ export function createNanoParticleSwarm(heroRoot){
     }
 
     if(!active||!limbState){
+      mesh.count=0
       mesh.visible=false
       return
     }
 
-    const repairingZones=[]
-    for(const z of ZONES){
-      const val=limbState.zones?.[z]??1
-      if(val<0.995)repairingZones.push({zone:z,damage:1-val})
+    let repCount=0
+    const zones=limbState.zones
+    for(let zi=0;zi<ZONES.length;zi++){
+      const z=ZONES[zi]
+      const val=zones?.[z]??1
+      if(val<0.995){
+        repairingNames[repCount]=z
+        repairingDmg[repCount]=1-val
+        repCount++
+      }
     }
 
-    if(!repairingZones.length&&!transfers.length){
+    if(!repCount&&!transfers.length){
+      mesh.count=0
       mesh.visible=false
       return
     }
@@ -89,7 +102,8 @@ export function createNanoParticleSwarm(heroRoot){
     // 1. Render subtle limb-to-limb redistribution streams (up to 24 particles)
     if(transfers.length){
       const perStream=Math.floor(24/transfers.length)
-      for(const tr of transfers){
+      for(let ti=0;ti<transfers.length;ti++){
+        const tr=transfers[ti]
         const a=ZONE_LOCAL_ANCHORS[tr.from]
         const b=ZONE_LOCAL_ANCHORS[tr.to]
         for(let k=0;k<perStream&&idx<COUNT;k++,idx++){
@@ -116,17 +130,19 @@ export function createNanoParticleSwarm(heroRoot){
     }
 
     // 2. Render restrained micro-particles orbiting damaged zones
-    if(repairingZones.length){
+    if(repCount){
       const remaining=COUNT-idx
-      const perZone=Math.max(1,Math.floor(remaining/repairingZones.length))
-      for(const rz of repairingZones){
-        const anchor=ZONE_LOCAL_ANCHORS[rz.zone]
-        const countForZone=Math.min(6,Math.max(2,Math.round(perZone*Math.min(1,0.3+rz.damage*0.7))))
+      const perZone=Math.max(1,Math.floor(remaining/repCount))
+      for(let ri=0;ri<repCount;ri++){
+        const zName=repairingNames[ri]
+        const zDmg=repairingDmg[ri]
+        const anchor=ZONE_LOCAL_ANCHORS[zName]
+        const countForZone=Math.min(6,Math.max(2,Math.round(perZone*Math.min(1,0.3+zDmg*0.7))))
         for(let k=0;k<countForZone&&idx<COUNT;k++,idx++){
           const s=seeds[idx]
           const ang=s.phase+time*(s.speed*0.75)
-          const rad=s.radius*(0.45+0.4*rz.damage)
-          const yOff=sin(time*3.2+s.phase*2.1)*(rz.zone==='legs'?0.22:0.12)
+          const rad=s.radius*(0.45+0.4*zDmg)
+          const yOff=sin(time*3.2+s.phase*2.1)*(zName==='legs'?0.22:0.12)
           _pos.set(
             anchor[0]+cos(ang)*rad,
             anchor[1]+yOff,
@@ -144,15 +160,12 @@ export function createNanoParticleSwarm(heroRoot){
       }
     }
 
-    // Collapse unused instances cleanly
-    _scale.setScalar(0.0001)
-    _pos.set(0,-999,0)
-    _mat.compose(_pos,_quat,_scale)
-    for(;idx<COUNT;idx++){
-      mesh.setMatrixAt(idx,_mat)
-    }
+    mesh.count=idx
     mesh.instanceMatrix.needsUpdate=true
-    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+    if(mesh.instanceColor){
+      mesh.instanceColor.setUsage?.(T.DynamicDrawUsage)
+      mesh.instanceColor.needsUpdate=true
+    }
   }
 
   return {

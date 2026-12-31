@@ -46,23 +46,28 @@ const selectOptions={
  reflections:[[2,'Full'],[1,'Reduced'],[0,'Sky only']],
  clouds:[[2,'Full'],[1,'Reduced'],[0,'Off']]
 }
+function sanitizeSettings(d,s){
+ if(!d||typeof d!=='object')return s
+ for(const group in s)for(const id in s[group]){
+   const v=d[group]?.[id]
+   if(typeof v!==typeof s[group][id])continue
+   if(id==='preset'){if(levels.includes(v))s.video.preset=v;continue}
+   if(Object.hasOwn(selectOptions,id)&&!selectOptions[id].some(([n])=>v===n))continue
+   if(typeof v==='number'&&!Number.isFinite(v))continue
+   if(group==='audio'&&typeof v==='number'&&(v<0||v>1))continue
+   if(id==='sharpen'&&(v<0||v>1))continue
+   if(id==='deadzone'&&(v<.04||v>.35)||id==='sensitivity'&&(v<.3||v>2.5))continue
+   s[group][id]=v
+ }
+ return s
+}
 export function readOptions(){
  const s=fresh()
  if(globalThis.matchMedia?.('(pointer:coarse)').matches){Object.assign(s.video,defaults('medium'));s.video.adaptive=true}
  try{
   const d=configStore.read()
   if(!d)return s
-  for(const group in s)for(const id in s[group]){
-    const v=d[group]?.[id]
-    if(typeof v!==typeof s[group][id])continue
-    if(id==='preset'){if(levels.includes(v))s.video.preset=v;continue}
-    if(Object.hasOwn(selectOptions,id)&&!selectOptions[id].some(([n])=>v===n))continue
-    if(typeof v==='number'&&!Number.isFinite(v))continue
-    if(group==='audio'&&typeof v==='number'&&(v<0||v>1))continue
-    if(id==='sharpen'&&(v<0||v>1))continue
-    if(id==='deadzone'&&(v<.04||v>.35)||id==='sensitivity'&&(v<.3||v>2.5))continue
-    s[group][id]=v
-  }
+  sanitizeSettings(d,s)
  }catch{}
  return s
 }
@@ -231,7 +236,7 @@ export function makeOptions({model,sound,graphics,muted,meter,before,onBenchmark
   try{
    const parsed=JSON.parse(await file.text())
    if(parsed?.settings){
-    for(const g in model)if(parsed.settings[g])Object.assign(model[g],parsed.settings[g])
+    sanitizeSettings(parsed.settings,model)
    }
    if(parsed?.extra)onImportProfile?.(parsed.extra)
    applyAudio();applyVideo();sync();persist()

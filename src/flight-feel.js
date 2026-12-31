@@ -92,6 +92,11 @@ export function computeBoostTurnDrag({
   return clamp(Math.max(steerSharp,yawSharp)*speedWeight,0,1)
 }
 
+const _ffTarget=new T.Vector3()
+const _ffCurDir=new T.Vector3()
+const _ffTgtDir=new T.Vector3()
+const _ffGrazeN=new T.Vector3()
+
 export function stepFlightVelocity(vel,dest,{
   dt=1/60,burning=false,throttle=4.1,boostCap=108,pitch=0,boostLift=0,climb=0,heading,
   airbraking=false,autoAirbraking=false,gliding=false,powerMult=1,diveEnergy=0,maxSpeed=MAX_FLIGHT_SPEED,
@@ -99,7 +104,7 @@ export function stepFlightVelocity(vel,dest,{
 }={}){
   const cap=clamp(maxSpeed,0,THRUSTER_MAX_FLIGHT_SPEED)
   const clampedBoost=Math.min(boostCap,cap)
-  const target=dest.clone()
+  const target=_ffTarget.copy(dest)
   if(boostLift>0&&climb>=0)target.y=Math.max(target.y,8.5*boostLift/.22)
 
   // Diving while boosting converts gravity into bonus airspeed above level cruise
@@ -141,14 +146,14 @@ export function stepFlightVelocity(vel,dest,{
 
   // Decompose into directional carve (high authority) + punchy throttle ramp
   if(curSpeed>6&&tgtSpeed>6){
-    const curDir=vel.clone().divideScalar(curSpeed)
-    const tgtDir=target.clone().divideScalar(tgtSpeed)
-    const align=clamp(curDir.dot(tgtDir),-1,1)
+    const curDir=_ffCurDir.copy(vel).divideScalar(curSpeed)
+    const tgtDir=_ffTgtDir.copy(target).divideScalar(tgtSpeed)
 
     const carveRate=(burning?(9.4+throttle*.78):7.8)*clamp(powerMult,.8,1.35)
     const dirBlend=1-Math.exp(-dt*carveRate)
     curDir.lerp(tgtDir,dirBlend)
     if(curDir.lengthSq()>1e-6)curDir.normalize()
+    else curDir.copy(tgtDir)
 
     const turnBrake=computeBoostTurnDrag({burning,speed:curSpeed,turnInput,bank,turn})
     // Only sharp left/right boosted turns shed airspeed (~34% max into hairpins).
@@ -177,7 +182,7 @@ export function stepFlightVelocity(vel,dest,{
 export function computeWallGraze(vel,normal){
   const speed=vel.length()
   if(speed<14||!normal)return {grazed:false,severity:0}
-  const n=normal.clone()
+  const n=_ffGrazeN.copy(normal)
   if(n.lengthSq()<1e-6)return {grazed:false,severity:0}
   n.normalize()
   const into=vel.dot(n)
@@ -408,12 +413,16 @@ export function computeFlightPathYaw({
   const fwdVel=-velX*sinYaw-velZ*cosYaw
   const latVel=velX*cosYaw-velZ*sinYaw
   const backwardFlow=smoothstep(-fwdVel,1.5,10)
+  const fwdYaw=Math.atan2(-latVel,Math.max(.001,fwdVel))
   if(backwardFlow>.001){
     const backAlignYaw=clamp(Math.atan2(latVel,Math.max(8,Math.abs(fwdVel)))*.45,-.65,.65)
-    if(fwdVel<=-1.5)return {desiredYaw:backAlignYaw,backwardFlow}
+    return {
+      desiredYaw:fwdYaw+(backAlignYaw-fwdYaw)*backwardFlow,
+      backwardFlow
+    }
   }
   return {
-    desiredYaw:Math.atan2(-latVel,Math.max(.001,fwdVel)),
+    desiredYaw:fwdYaw,
     backwardFlow
   }
 }

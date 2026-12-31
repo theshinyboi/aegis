@@ -6,29 +6,40 @@ import * as T from 'three'
 function density(){
   let seed=120711
   const noise=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
-  const size=64,N=size**3,a=new Float32Array(N)
+  const size=64,N=size*size*size,a=new Float32Array(N)
   let weight=1,amplitude=0
   for(let n=4;n<=64;n*=2){
-    const cloud=Float32Array.from({length:n*n*n},noise)
-    const fract=new Float32Array(size),base=new Int32Array(size),next=new Int32Array(size)
-    for(let i=0;i<size;i++){
-      const v=i*n/size,b=v|0,t=v-b
-      base[i]=b;next[i]=(b+1)%n;fract[i]=t*t*(3-2*t)
-    }
-    let i=0
-    for(let z=0;z<size;z++)for(let y=0;y<size;y++){
-      const f=fract[y],g=fract[z],y0=base[y]*n,y1=next[y]*n,z0=base[z]*n*n,z1=next[z]*n*n
-      const A=y0+z0,B=y1+z0,C=y0+z1,D=y1+z1
-      for(let x=0;x<size;x++){
-        const s=base[x],t=next[x],u=fract[x]
-        const low=(cloud[A+s]*(1-u)+cloud[A+t]*u)*(1-f)+(cloud[B+s]*(1-u)+cloud[B+t]*u)*f
-        const high=(cloud[C+s]*(1-u)+cloud[C+t]*u)*(1-f)+(cloud[D+s]*(1-u)+cloud[D+t]*u)*f
-        a[i++]+=weight*(low*(1-g)+high*g)
+    const len=n*n*n
+    const cloud=new Float32Array(len)
+    for(let k=0;k<len;k++)cloud[k]=noise()
+    if(n===size){
+      for(let k=0;k<N;k++)a[k]+=weight*cloud[k]
+    }else{
+      const fract=new Float32Array(size),base=new Int32Array(size),next=new Int32Array(size)
+      for(let i=0;i<size;i++){
+        const v=i*n/size,b=v|0,t=v-b
+        base[i]=b;next[i]=(b+1)%n;fract[i]=t*t*(3-2*t)
+      }
+      let i=0
+      for(let z=0;z<size;z++)for(let y=0;y<size;y++){
+        const f=fract[y],g=fract[z],y0=base[y]*n,y1=next[y]*n,z0=base[z]*n*n,z1=next[z]*n*n
+        const A=y0+z0,B=y1+z0,C=y0+z1,D=y1+z1
+        for(let x=0;x<size;x++){
+          const s=base[x],t=next[x],u=fract[x]
+          const low=(cloud[A+s]*(1-u)+cloud[A+t]*u)*(1-f)+(cloud[B+s]*(1-u)+cloud[B+t]*u)*f
+          const high=(cloud[C+s]*(1-u)+cloud[C+t]*u)*(1-f)+(cloud[D+s]*(1-u)+cloud[D+t]*u)*f
+          a[i++]+=weight*(low*(1-g)+high*g)
+        }
       }
     }
     amplitude+=weight;weight*=.53
   }
-  const map=new T.Data3DTexture(Uint8Array.from(a,x=>Math.min(255,255*x/amplitude)),size,size,size)
+  const bytes=new Uint8Array(N),scale=255/amplitude
+  for(let k=0;k<N;k++){
+    const v=a[k]*scale
+    bytes[k]=v>255?255:v
+  }
+  const map=new T.Data3DTexture(bytes,size,size,size)
   map.format=T.RedFormat
   map.wrapS=map.wrapT=map.wrapR=T.RepeatWrapping
   map.magFilter=map.minFilter=T.LinearFilter
@@ -36,7 +47,8 @@ function density(){
   return map
 }
 export function stratus(depth){
-  const u={storm:{value:0},rain:{value:0},mist:{value:0},sunDir:{value:new T.Vector3()},depth:{value:depth},clouds:{value:density()},rays:{value:new T.Matrix4()},origin:{value:new T.Vector3()},clock:{value:0},dusk:{value:0},night:{value:0}}
+  let cloudTex=null
+  const u={storm:{value:0},rain:{value:0},mist:{value:0},sunDir:{value:new T.Vector3()},depth:{value:depth},clouds:{value:null},rays:{value:new T.Matrix4()},origin:{value:new T.Vector3()},clock:{value:0},dusk:{value:0},night:{value:0}}
   // Render reduced resolution cleanly above the skyline, then resolve against
   // full-resolution depth in the lens pass so buildings are never sliced or smeared.
   const target=new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType})
@@ -109,12 +121,14 @@ export function stratus(depth){
     }`})
   let lastW=0,lastH=0
   return {mat,target,setup(camera,time,evening,w,h,climate,level=2,qualityScale=1){
+    if(level>0&&!cloudTex){cloudTex=density();u.clouds.value=cloudTex}
     u.storm.value=climate.storm.value
     u.rain.value=climate.rain.value
     u.mist.value=climate.mist.value
     u.sunDir.value.copy(climate.sunDir.value)
-    const width=Math.max(1,Math.min(Math.round(320*level*qualityScale),Math.round(w*.22*level*qualityScale)))
-    const height=Math.max(1,Math.round(h*width/w))
+    const sw=Math.max(1,Number(w)||1),sh=Math.max(1,Number(h)||1)
+    const width=Math.max(1,Math.min(Math.round(320*level*qualityScale),Math.round(sw*.22*level*qualityScale)))
+    const height=Math.max(1,Math.round(sh*width/sw))
     if(width!==lastW||height!==lastH){
       lastW=width;lastH=height
       target.setSize(width,height)

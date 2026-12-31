@@ -1,7 +1,64 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const V=T.Vector3,{sin,cos,PI,max,min,abs}=Math
 const damp=(a,b,rate,dt)=>a+(b-a)*(1-Math.exp(-dt*rate))
+
+// Merge direct static Mesh children that share the exact same material inside a single bone group.
+// Animated children (joints, flames, reactorCore, contact shadow) are passed in `skip` and untouched.
+function mergeBoneMeshes(group,skip=null){
+  const buckets=new Map()
+  const removeList=[]
+  for(const ch of group.children){
+    if(!ch.isMesh||Array.isArray(ch.material)||ch.userData?.noMerge||(skip&&skip.has(ch)))continue
+    const key=ch.material.uuid+'|'+(ch.castShadow?1:0)+'|'+(ch.receiveShadow?1:0)
+    if(!buckets.has(key))buckets.set(key,{mat:ch.material,cast:ch.castShadow,recv:ch.receiveShadow,items:[]})
+    buckets.get(key).items.push(ch)
+  }
+  for(const b of buckets.values()){
+    if(b.items.length<2)continue
+    const geos=[]
+    for(const m of b.items){
+      m.updateMatrix()
+      let g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()
+      if(!g.attributes.normal)g.computeVertexNormals()
+      g.applyMatrix4(m.matrix)
+      // Keep matching position/normal attributes so mergeGeometries never fails across Box/Extrude/Cylinder mixes
+      for(const k of Object.keys(g.attributes))if(k!=='position'&&k!=='normal')g.deleteAttribute(k)
+      if(m.matrix.determinant()<0){
+        const pos=g.attributes.position,norm=g.attributes.normal
+        for(let i=0;i<pos.count;i+=3){
+          for(let c=0;c<3;c++){
+            const p1=pos.array[(i+1)*3+c]
+            pos.array[(i+1)*3+c]=pos.array[(i+2)*3+c]
+            pos.array[(i+2)*3+c]=p1
+            if(norm){
+              const n1=norm.array[(i+1)*3+c]
+              norm.array[(i+1)*3+c]=norm.array[(i+2)*3+c]
+              norm.array[(i+2)*3+c]=n1
+            }
+          }
+        }
+        pos.needsUpdate=true
+        if(norm)norm.needsUpdate=true
+      }
+      geos.push(g)
+      removeList.push(m)
+    }
+    const merged=mergeGeometries(geos,false)
+    for(const g of geos)g.dispose()
+    if(!merged){
+      continue
+    }
+    merged.computeBoundingSphere()
+    const mesh=new T.Mesh(merged,b.mat)
+    mesh.castShadow=b.cast
+    mesh.receiveShadow=b.recv
+    for(const m of b.items)group.remove(m)
+    group.add(mesh)
+  }
+  void removeList
+}
 
 // Crisp low-bevel machined armor plate helper matching AEGIS's sharp Mark-series aesthetic
 function bevelPlate(pts,depth=.12,bevel=.015,bevelThickness=.016,bevelSegments=1){
@@ -343,6 +400,26 @@ function buildHulkbusterRig(){
     legs.push({side:s,thigh,calf,foot,bootFlame})
   }
 
+  // Merge static same-material meshes per bone (~193 -> ~45 draws) with identical visual geometry & shadows
+  mergeBoneMeshes(hips)
+  mergeBoneMeshes(chest)
+  mergeBoneMeshes(reactorGroup,new Set([reactorCore]))
+  mergeBoneMeshes(jetpack)
+  for(const ch of jetpack.children)if(ch.isGroup)mergeBoneMeshes(ch)
+  mergeBoneMeshes(head)
+  for(const a of arms){
+    mergeBoneMeshes(a.arm)
+    mergeBoneMeshes(a.elbow)
+    mergeBoneMeshes(a.fist)
+    for(const f of a.fingers)mergeBoneMeshes(f)
+    mergeBoneMeshes(a.thumb)
+  }
+  for(const l of legs){
+    mergeBoneMeshes(l.thigh)
+    mergeBoneMeshes(l.calf)
+    mergeBoneMeshes(l.foot)
+  }
+
   return {
     root,hips,chest,head,arms,legs,backFlames,bootFlames,wingFins,
     mats:{red,gold,steel,arcMat,eyeMat,flameMat},
@@ -369,12 +446,25 @@ export function createVeronicaSystem(scene,{
   podGroup.add(podBody,podCap,podFlame)
   scene.add(podGroup)
 
-  // 2. Detailed Sculpted Hulkbuster Mark 44 Exo-Frame mounted onto hero.root
-  const hb=buildHulkbusterRig()
-  const hbFrame=hb.root
-  hbFrame.visible=false
-  hbFrame.userData.noWarmReveal=true
-  if(hero?.root)hero.root.add(hbFrame)
+  // 2. Lazy-built Detailed Sculpted Hulkbuster Mark 44 Exo-Frame mounted onto hero.root on first deploy
+  let hb=null,hbFrame=null,hbShadow=null
+  function ensureHb(){
+    if(hb)return hb
+    hb=buildHulkbusterRig()
+    hbFrame=hb.root
+    hbFrame.visible=false
+    hbFrame.userData.noWarmReveal=true
+    // Grounded soft contact shadow disc beneath Hulkbuster
+    hbShadow=new T.Mesh(
+      new T.CircleGeometry(1.55,20),
+      new T.MeshBasicMaterial({color:0x02050a,transparent:true,opacity:.36,depthWrite:false})
+    )
+    hbShadow.rotation.x=-PI*.5
+    hbShadow.position.y=.04
+    hbFrame.add(hbShadow)
+    if(hero?.root)hero.root.add(hbFrame)
+    return hb
+  }
 
   // 3. Cinematic Mid-Air Suit-Up 6-Piece Convergence FX
   const suitUpGroup=new T.Group()
@@ -406,15 +496,6 @@ export function createVeronicaSystem(scene,{
   repairDrone.add(rdBody,rdRing,rdBeam)
   scene.add(repairDrone)
 
-  // Grounded soft contact shadow disc beneath Hulkbuster
-  const hbShadow=new T.Mesh(
-    new T.CircleGeometry(1.55,20),
-    new T.MeshBasicMaterial({color:0x02050a,transparent:true,opacity:.36,depthWrite:false})
-  )
-  hbShadow.rotation.x=-PI*.5
-  hbShadow.position.y=.04
-  hbFrame.add(hbShadow)
-
   // Item 39: Hulkbuster Replacement Part Drop Pod (arm/leg mid-air orbital delivery)
   const partPod=new T.Group()
   partPod.name='Veronica Replacement Part Pod'
@@ -439,25 +520,35 @@ export function createVeronicaSystem(scene,{
   let smBodyPitch=0,smHipY=1.42,smHipRoll=0,smChestPitch=.04,smChestYaw=0,smChestRoll=0
   const dropTarget=new V()
   const partStart=new V()
+  const _tmpA=new V(),_tmpB=new V(),_upVec=new V(0,1,0),_plateTarget=new V(0,1.2,0)
 
   function setNormalSuitVisible(on){
     if(hero?.pivot)hero.pivot.visible=!!on
   }
 
+  function clearActiveState(){
+    phase='idle'
+    armorHp=0
+    slamTimer=0;clapTimer=0;ramTimer=0;unfoldTimer=0;hitFlashTimer=0;repairPulseTimer=0
+    partPodTimer=0;repairDroneTimer=0
+    if(hbFrame)hbFrame.visible=false
+    podGroup.visible=false
+    repairDrone.visible=false
+    partPod.visible=false
+    setNormalSuitVisible(true)
+  }
+
   function deployOrEject(playerPos){
     if(phase==='active'){
-      phase='idle'
-      armorHp=0
-      hbFrame.visible=false
-      repairDrone.visible=false
-      partPod.visible=false
-      setNormalSuitVisible(true)
-      fx?.wave?.(playerPos.clone().setY(playerPos.y+1.2),9)
+      clearActiveState()
+      _tmpA.copy(playerPos).setY(playerPos.y+1.2)
+      fx?.wave?.(_tmpA,9)
       sound?.impact?.(false)
       notify?.('HULKBUSTER EJECTED   /   Returning to agile flight frame',1.6)
       return 'ejected'
     }
     if(phase==='dropping')return 'dropping'
+    ensureHb()
     phase='dropping'
     dropTimer=1.15
     dropTarget.copy(playerPos)
@@ -473,7 +564,8 @@ export function createVeronicaSystem(scene,{
     suitUpGroup.visible=true
     suitUpGroup.position.copy(playerPos)
     sound?.prime?.(0)
-    fx?.flash?.(playerPos.clone().setY(playerPos.y+1.2),0x5cecff,2.0,.14)
+    _tmpA.copy(playerPos).setY(playerPos.y+1.2)
+    fx?.flash?.(_tmpA,0x5cecff,2.0,.14)
     notify?.(`${label}   /   Modular armor plates locked mid-flight!`,1.6)
   }
 
@@ -495,7 +587,8 @@ export function createVeronicaSystem(scene,{
     repairDrone.visible=true
     repairPulseTimer=.95
     armorHp=min(maxArmorHp,armorHp+Math.round(maxArmorHp*.5))
-    fx?.wave?.(playerPos.clone().setY(playerPos.y+1.5),11)
+    _tmpA.copy(playerPos).setY(playerPos.y+1.5)
+    fx?.wave?.(_tmpA,11)
     notify?.('VERONICA REPAIR POD   /   +50% Hulkbuster Armor restored!',1.8)
     voice?.('Deploying replacement Hulkbuster plating from Veronica.',true)
     return true
@@ -512,11 +605,9 @@ export function createVeronicaSystem(scene,{
       requestRepairPartPod(playerPos,'Jackhammer Arm Pod')
     }
     if(armorHp<=0){
-      phase='idle'
-      hbFrame.visible=false
-      repairDrone.visible=false
-      setNormalSuitVisible(true)
-      fx?.wave?.(playerPos.clone().setY(playerPos.y+1.4),14)
+      clearActiveState()
+      _tmpA.copy(playerPos).setY(playerPos.y+1.4)
+      fx?.wave?.(_tmpA,14)
       notify?.('HULKBUSTER DEPLETED   /   Auto-ejecting into primary suit!',1.8)
     }
     return leftover
@@ -525,12 +616,12 @@ export function createVeronicaSystem(scene,{
   function seismicSlam(playerPos,heading){
     if(phase!=='active')return false
     slamTimer=.78
-    const center=playerPos.clone().addScaledVector(heading,3.5)
-    fx?.wave?.(center,20)
-    fx?.hit?.(center,new V(0,1,0),2.6)
+    _tmpA.copy(playerPos).addScaledVector(heading,3.5)
+    fx?.wave?.(_tmpA,20)
+    fx?.hit?.(_tmpA,_upVec,2.6)
     sound?.impact?.(true)
     onShake?.(.18,.26)
-    damageArea?.(center,18,110,heading,'shock',true)
+    damageArea?.(_tmpA,18,110,heading,'shock',true)
     notify?.('HULKBUSTER SEISMIC SLAM!',1.2)
     return true
   }
@@ -538,14 +629,14 @@ export function createVeronicaSystem(scene,{
   function thunderclap(playerPos,heading){
     if(phase!=='active')return false
     clapTimer=.68
-    const dir=heading.clone().normalize()
-    const center=playerPos.clone().addScaledVector(dir,5.5).setY(playerPos.y+1.5)
-    fx?.wave?.(center,26)
-    fx?.hit?.(center,dir,2.8)
+    _tmpB.copy(heading).normalize()
+    _tmpA.copy(playerPos).addScaledVector(_tmpB,5.5).setY(playerPos.y+1.5)
+    fx?.wave?.(_tmpA,26)
+    fx?.hit?.(_tmpA,_tmpB,2.8)
     sound?.thunderclap?.()
     sound?.impact?.(true)
     onShake?.(.24,.30)
-    damageArea?.(center,22,135,dir,'shock',true)
+    damageArea?.(_tmpA,22,135,_tmpB,'shock',true)
     notify?.('HULKBUSTER TWIN-ARM THUNDERCLAP!',1.5)
     return true
   }
@@ -553,17 +644,20 @@ export function createVeronicaSystem(scene,{
   function jetRam(playerPos,vel,heading){
     if(phase!=='active')return false
     ramTimer=.62
-    const dir=heading.clone().setY(0).normalize()
-    vel?.addScaledVector(dir,38)
-    fx?.wave?.(playerPos.clone().setY(playerPos.y+1.3),14)
+    _tmpB.copy(heading).setY(0).normalize()
+    vel?.addScaledVector(_tmpB,38)
+    _tmpA.copy(playerPos).setY(playerPos.y+1.3)
+    fx?.wave?.(_tmpA,14)
     sound?.sonicBoom?.()
     onShake?.(.16,.20)
-    damageArea?.(playerPos.clone().addScaledVector(dir,5),12,95,dir,'shock',true)
+    _tmpA.copy(playerPos).addScaledVector(_tmpB,5)
+    damageArea?.(_tmpA,12,95,_tmpB,'shock',true)
     notify?.('HULKBUSTER JET-RAM CHARGE!',1.2)
     return true
   }
 
   function animateHulkbuster(dt,time,anim={}){
+    ensureHb()
     // Always keep normal Iron Man armor completely hidden while Hulkbuster is active
     setNormalSuitVisible(false)
 
@@ -658,11 +752,11 @@ export function createVeronicaSystem(scene,{
     const ramActive=ramTimer>0
     if(ramTimer>0)ramTimer=max(0,ramTimer-dt)
 
-    // Combat actions from pilot-actions (jab, hook, uppercut, combo, block, lift, throw, slam)
-    const act=anim.action||''
+    // Combat actions from pilot-actions (case-insensitive matching across all melee names)
+    const act=(anim.action||'').toLowerCase()
     const actPhase=anim.phase??0
     const actHand=anim.hand??1
-    const isPunching=['jab','cross','hook','uppercut','punch','combo','strike','smash','bash','blade'].some(w=>act.includes(w))
+    const isPunching=['jab','cross','hook','uppercut','punch','combo','strike','smash','bash','blade','helmsmash','repulsorpalm','jetram','kick','spinkick','nanoblade','sweep'].some(w=>act.includes(w))
     const isBlocking=act==='block'||act==='guard'
     const isHolding=!!anim.holding
     let punchTwist=0
@@ -671,7 +765,7 @@ export function createVeronicaSystem(scene,{
       punchTwist=actHand*.46*snap
       chestPitch-=.18*snap
     }
-    if(ramActive){
+    if(ramActive||act.includes('jetram')){
       bodyPitch=-.46;chestPitch-=.20
     }
 
@@ -838,6 +932,7 @@ export function createVeronicaSystem(scene,{
       podGroup.position.set(playerPos.x,playerPos.y+110*(1-u*u),playerPos.z)
       podGroup.rotation.y+=dt*6
       if(dropTimer<=0){
+        ensureHb()
         podGroup.visible=false
         phase='active'
         armorHp=maxArmorHp
@@ -845,14 +940,17 @@ export function createVeronicaSystem(scene,{
         unfoldTimer=.55
         hbFrame.visible=true
         setNormalSuitVisible(false)
-        fx?.wave?.(playerPos.clone().setY(playerPos.y+1.2),18)
-        fx?.hit?.(playerPos.clone().setY(playerPos.y+.4),new V(0,1,0),2.2)
+        _tmpA.copy(playerPos).setY(playerPos.y+1.2)
+        fx?.wave?.(_tmpA,18)
+        _tmpB.copy(playerPos).setY(playerPos.y+.4)
+        fx?.hit?.(_tmpB,_upVec,2.2)
         sound?.impact?.(true)
         onShake?.(.16,.24)
-        damageArea?.(playerPos,14,75,new V(0,1,0),'shock',true)
+        damageArea?.(playerPos,14,75,_upVec,'shock',true)
         notify?.('HULKBUSTER MK 44 ONLINE   /   300 Armor HP · [J] Seismic Slam · [Ctrl+V] Eject',2.4)
       }
     }else if(phase==='active'){
+      ensureHb()
       hbFrame.visible=true
       animateHulkbuster(dt,time,anim)
     }else if(hero?.pivot&&!hero.pivot.visible){
@@ -864,15 +962,15 @@ export function createVeronicaSystem(scene,{
       partPodTimer=max(0,partPodTimer-dt)
       const u=1-partPodTimer/.95
       const ease=u*u
-      const targetPt=new V(playerPos.x+.95,playerPos.y+1.95,playerPos.z)
-      partPod.position.lerpVectors(partStart,targetPt,ease)
+      _tmpA.set(playerPos.x+.95,playerPos.y+1.95,playerPos.z)
+      partPod.position.lerpVectors(partStart,_tmpA,ease)
       partPod.rotation.y+=dt*8
       if(partPodTimer<=0){
         partPod.visible=false
         repairPulseTimer=1.25
         armorHp=min(maxArmorHp,armorHp+Math.round(maxArmorHp*.5))
-        fx?.wave?.(targetPt,12)
-        fx?.flash?.(targetPt,0x66f0ff,2.8,.16)
+        fx?.wave?.(_tmpA,12)
+        fx?.flash?.(_tmpA,0x66f0ff,2.8,.16)
         sound?.latch?.(4)
         sound?.impact?.(false)
         onShake?.(.12,.16)
@@ -894,33 +992,36 @@ export function createVeronicaSystem(scene,{
       const ease=1-(1-u)*(1-u)
       suitUpGroup.position.copy(playerPos)
       for(const p of plates){
-        p.mesh.position.lerpVectors(p.start,new V(0,1.2,0),ease)
+        p.mesh.position.lerpVectors(p.start,_plateTarget,ease)
         p.mesh.rotation.set(time*8*(1-ease),time*10*(1-ease),0)
       }
       if(suitUpTimer<=0){
         suitUpGroup.visible=false
-        fx?.wave?.(playerPos.clone().setY(playerPos.y+1.2),6.5)
-        fx?.flash?.(playerPos.clone().setY(playerPos.y+1.2),0xffcf5c,1.8,.12)
+        _tmpA.copy(playerPos).setY(playerPos.y+1.2)
+        fx?.wave?.(_tmpA,6.5)
+        fx?.flash?.(_tmpA,0xffcf5c,1.8,.12)
         sound?.impact?.(false)
       }
     }
   }
 
   function reset(){
-    phase='idle';armorHp=0;repairDone=false;suitUpTimer=0;partDropCooldown=0;partPodTimer=0
-    slamTimer=0;clapTimer=0;ramTimer=0;repairDroneTimer=0;unfoldTimer=0;hitFlashTimer=0;repairPulseTimer=0
+    clearActiveState()
+    repairDone=false;suitUpTimer=0;partDropCooldown=0
     smBodyPitch=0;smHipY=1.42;smHipRoll=0;smChestPitch=.04;smChestYaw=0;smChestRoll=0
-    podGroup.visible=false;hbFrame.visible=false;suitUpGroup.visible=false;repairDrone.visible=false;partPod.visible=false
-    hbFrame.rotation.set(0,0,0);hbFrame.scale.setScalar(1)
-    setNormalSuitVisible(true)
+    suitUpGroup.visible=false
+    if(hbFrame){hbFrame.rotation.set(0,0,0);hbFrame.scale.setScalar(1)}
   }
 
   return {
     deployOrEject,triggerMidAirSuitUp,absorbDamage,seismicSlam,thunderclap,jetRam,deployRepairDrone,requestRepairPartPod,update,reset,
     get active(){return phase==='active'},
     get dropping(){return phase==='dropping'},
+    get phase(){return phase},
     get armorHp(){return Math.ceil(armorHp)},
     get maxArmorHp(){return maxArmorHp},
-    get rig(){return hb}
+    get hp(){return Math.ceil(armorHp)},
+    get maxHp(){return maxArmorHp},
+    get rig(){return ensureHb()}
   }
 }

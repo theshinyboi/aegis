@@ -26,6 +26,9 @@ function resolveModelUrl() {
 
 async function fetchGlbBuffer(url) {
   if (!url || typeof fetch !== 'function') return null
+  if (typeof location !== 'undefined' && location.protocol === 'file:' && !/^(?:data|blob):/i.test(url)) {
+    return null
+  }
   let cache = null
   try {
     if (typeof caches !== 'undefined') cache = await caches.open(CACHE_NAME)
@@ -233,6 +236,7 @@ export function createRivalsEndgameModel(rig) {
       .then(buf => {
         if (!buf) {
           loading = false
+          failed = true
           return
         }
         const loader = new GLTFLoader()
@@ -241,7 +245,10 @@ export function createRivalsEndgameModel(rig) {
         })
       })
       .then(gltf => {
-        if (!gltf?.scene) return
+        if (!gltf?.scene) {
+          loading = false
+          return
+        }
         modelRoot = gltf.scene
         // Measure unparented local bounds so feet sit flush on y = 0 regardless of
         // the hero's world altitude when async loading completes.
@@ -328,12 +335,13 @@ export function createRivalsEndgameModel(rig) {
       return true
     }
 
-    // Live gameplay: world-space delta quaternion retargeting in rig.pivot space
+    // Live gameplay: world-space delta quaternion retargeting in rig.pivot space (ancestor chains only)
     rig.pivot.updateMatrixWorld(true)
     rig.pivot.getWorldQuaternion(_invPivotQ).invert()
-    wrapper.updateMatrixWorld(true)
+    wrapper.updateWorldMatrix(true, false)
 
     for (const b of bindings) {
+      b.bone.parent.updateWorldMatrix(true, false)
       b.aegisJoint.getWorldQuaternion(_aegisCurWorldQ)
       _aegisCurPivotQ.copy(_invPivotQ).multiply(_aegisCurWorldQ).normalize()
 
@@ -348,7 +356,7 @@ export function createRivalsEndgameModel(rig) {
         b.bone.quaternion,
         b.weight
       )
-      b.bone.updateMatrixWorld(true)
+      b.bone.updateMatrix()
     }
 
     // Distribute forearm pronation/supination across UE5 twist bones so gauntlets
@@ -363,7 +371,7 @@ export function createRivalsEndgameModel(rig) {
       for (const tb of chain.twistBones) {
         _twistQ.setFromAxisAngle(tb.axisLocal, twistAngle * tb.weight)
         tb.bone.quaternion.copy(tb.restLocalQ).multiply(_twistQ).normalize()
-        tb.bone.updateMatrixWorld(true)
+        tb.bone.updateMatrix()
       }
     }
 
@@ -382,6 +390,7 @@ export function createRivalsEndgameModel(rig) {
           // Map lateral flare (X), vertical bob (Y), and recoil (Z) from wrapper space
           // into spine_04_09's rotated UE5 local space.
           if (g.bone.parent) {
+            g.bone.parent.updateWorldMatrix(true, false)
             g.bone.parent.getWorldQuaternion(_parentWorldQ)
             _gunParentInWrapperQ.copy(_invWrapperWorldQ).multiply(_parentWorldQ).normalize()
             // Raw GLB wrapper space has +X = left, -X = right, +Y = up, +Z = forward.
@@ -400,16 +409,17 @@ export function createRivalsEndgameModel(rig) {
           )
           _tmpQuat.setFromEuler(_showcaseEuler.set(motion.pitchX, 0, 0))
           g.bone.quaternion.copy(g.restQuat).multiply(_tmpQuat)
-          g.bone.updateMatrixWorld(true)
+          g.bone.updateMatrix()
         }
       } else {
         for (const g of gunBones) {
           g.bone.position.copy(g.restPos)
           g.bone.quaternion.copy(g.restQuat)
-          g.bone.updateMatrixWorld(true)
+          g.bone.updateMatrix()
         }
       }
     }
+    wrapper.updateMatrixWorld(true)
 
     return true
   }
@@ -420,14 +430,38 @@ export function createRivalsEndgameModel(rig) {
     cloneGroup.name = 'Mark 86 Standing Clone'
     const clonedRoot = cloneSkinned(modelRoot)
     const vis = computeRivalsWeaponVisibility({ showcase: true, fly: 0 })
+    const twistRestByName = new Map()
+    for (const chain of forearmTwists) {
+      for (const tb of chain.twistBones) twistRestByName.set(tb.bone.name, tb.restLocalQ)
+    }
+    const gunRestByName = new Map()
+    for (const g of gunBones) {
+      gunRestByName.set(g.bone.name, { pos: g.restPos, quat: g.restQuat })
+    }
+    const matCloneMap = new Map()
     clonedRoot.traverse(o => {
-      if ((o.isBone || o.type === 'Bone') && glbRestLocalMap.has(o.name)) {
-        o.quaternion.copy(glbRestLocalMap.get(o.name))
+      if (o.isBone || o.type === 'Bone') {
+        if (glbRestLocalMap.has(o.name)) o.quaternion.copy(glbRestLocalMap.get(o.name))
+        if (twistRestByName.has(o.name)) o.quaternion.copy(twistRestByName.get(o.name))
+        if (gunRestByName.has(o.name)) {
+          const gr = gunRestByName.get(o.name)
+          o.position.copy(gr.pos)
+          o.quaternion.copy(gr.quat)
+        }
       }
       if (!o.isMesh) return
       o.castShadow = false
       o.receiveShadow = false
-      o.frustumCulled = false
+      o.frustumCulled = true
+      if (o.isSkinnedMesh) {
+        o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.0, 0), 1.8)
+      }
+      const cloneMat = m => {
+        if (!m) return m
+        if (!matCloneMap.has(m)) matCloneMap.set(m, m.clone())
+        return matCloneMap.get(m)
+      }
+      o.material = Array.isArray(o.material) ? o.material.map(cloneMat) : cloneMat(o.material)
       const mats = Array.isArray(o.material) ? o.material : [o.material]
       const matName = mats.map(m => m?.name || '').join(' ')
       const role = classifyRivalsMesh(o.name, matName, o.geometry?.name || '')

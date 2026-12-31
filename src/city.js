@@ -742,6 +742,7 @@ export function createCity(scene) {
 
   const promGeo = new THREE.PlaneGeometry(1664, 11.2).rotateX(-Math.PI / 2)
   const riverLaneGeo = new THREE.PlaneGeometry(1664, 9.0).rotateX(-Math.PI / 2)
+  const curbGeo = new THREE.BoxGeometry(1664, 0.14, 0.42)
   const curbMat = new THREE.MeshLambertMaterial({color: 0xa8a59c})
   curbMat.userData.reflectivity = 0
 
@@ -756,7 +757,7 @@ export function createCity(scene) {
     promMesh.receiveShadow = true
     group.add(promMesh)
     // Raised bevelled granite curb separating promenade from riverfront lane
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(1664, 0.14, 0.42), curbMat)
+    const curb = new THREE.Mesh(curbGeo, curbMat)
     curb.position.set(0, 0.06, s * 83.05)
     curb.receiveShadow = true
     group.add(curb)
