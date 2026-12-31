@@ -30,6 +30,7 @@ const js = await build({
     __TONY_NEW_GLB__: JSON.stringify(optionalGlb('models/glb/aegis_tony_claude.glb') || optionalGlb('models/tony_stark_anthony_edward_stark.glb')),
     __CHAR_PACK_URL__: JSON.stringify(''),
     __IRON_MONGER_GLB__: JSON.stringify(optionalGlb('models/iron_man_mark_1.glb')),
+    __F1_CAR_GLB__: JSON.stringify(optionalGlb('models/low_poly-f1.glb')),
     MOTOR_WORKER: JSON.stringify(motors.outputFiles[0].text),
     DEBUG: JSON.stringify(test)
   }
@@ -129,6 +130,7 @@ if (!test) {
   const rivalsGlbUrl = emitLazyAsset('models/marvel_rivals_endgame_iron_man.glb', 'rivals-endgame', 'glb')
   const tonyNewGlbUrl = emitLazyAsset('models/tony_stark_anthony_edward_stark.glb', 'tony-new-outfit', 'glb')
   const ironMongerGlbUrl = emitLazyAsset('models/iron_man_mark_1.glb', 'iron-monger', 'glb')
+  const f1CarGlbUrl = emitLazyAsset('models/low_poly-f1.glb', 'low-poly-f1', 'glb')
 
   // 2c. Single 4-byte-aligned Character & NPC GLB pack (Tony Stark + 11 GTA III NPCs)
   const charEntries = [
@@ -197,6 +199,7 @@ if (!test) {
       __TONY_NEW_GLB__: JSON.stringify(tonyNewGlbUrl),
       __CHAR_PACK_URL__: JSON.stringify(charPackUrl),
       __IRON_MONGER_GLB__: JSON.stringify(ironMongerGlbUrl),
+      __F1_CAR_GLB__: JSON.stringify(f1CarGlbUrl),
       MOTOR_WORKER: JSON.stringify(motors.outputFiles[0].text),
       DEBUG: 'false'
     }
@@ -206,7 +209,7 @@ if (!test) {
   const appSz = writeCompressed('dist/web/assets/' + appFile, appBuf)
 
   // 4. Sequential, CacheStorage-backed, 429-resilient inline bootstrapper
-  const keepList = ['/assets/' + mediaPackFile, '/assets/' + appFile, '/assets/' + fleetFile, charPackUrl, rivalsGlbUrl, tonyNewGlbUrl, ironMongerGlbUrl].filter(Boolean)
+  const keepList = ['/assets/' + mediaPackFile, '/assets/' + appFile, '/assets/' + fleetFile, charPackUrl, rivalsGlbUrl, tonyNewGlbUrl, ironMongerGlbUrl, f1CarGlbUrl].filter(Boolean)
   const bootstrap = `
 (async()=>{
   const btn=document.querySelector('#start span');

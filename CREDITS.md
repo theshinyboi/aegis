@@ -21,5 +21,6 @@ https://x.com/mnilax
 | Type | [Oxanium](https://fontsource.org/fonts/oxanium) and [Barlow Condensed](https://fontsource.org/fonts/barlow-condensed) · SIL Open Font License |
 | Sky and street | Resized maps from Poly Haven, [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) and [Asphalt 02](https://polyhaven.com/a/asphalt_02) · CC0 |
 | Sound | [Recording authors, source pages and edits](src/audio24/CREDITS.md) · CC0 source recordings |
+| Formula 1 car | [Low Poly-F1](https://sketchfab.com/3d-models/low-poly-f1-0ac02bfa81f64549be15acaa78f36f29) by [salasilma13](https://sketchfab.com/salasilma13) · CC-BY-4.0 · Scaled, grounded, separated wheel pivots and recolored per team livery |
 
 The build embeds library and font notices. The optional trailer player includes no movie files or music. Supply your own cleared media if you use it. Third-party rights remain with their holders.

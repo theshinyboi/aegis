@@ -4,6 +4,7 @@ import {
   computeF1DeckBounds,createF1RaceState,createF1Spline,formatF1Time,isOnF1Ground,sampleF1Track
 } from './f1-logic.js'
 import {buildDetailedF1Car} from './f1-car-mesh.js'
+import {loadF1CarGlbTemplate} from './f1-car-glb.js'
 import {createF1CarState,projectPointToTrack,stepF1CarPhysics,triggerPitStop} from './f1-car-physics.js'
 import {separateFromOrientedCar} from './combat-physics.js'
 
@@ -163,7 +164,7 @@ function makeTimingTowerTexture(){
   g.fillText('NORTHSTAR GP',128,42)
   const rows=[
     ['1','STARK #01','#e82b2b','1:18.4'],
-    ['2','STARK #42','#f2c248','+0.42'],
+    ['2','STARK #42','#0f8a57','+0.42'],
     ['3','APEX #07','#3288ff','+1.18'],
     ['4','SOLARIS #19','#f58c1c','+2.05'],
     ['5','MARINA #88','#38d890','+3.14'],
@@ -1007,10 +1008,11 @@ export function makeF1Circuit(scene){
   // 11. Drivable Player Formula 1 Car (STARK GP #01) + 3 Detailed Animated AI Rival F1 Cars
   const race=createF1RaceState({checkpointCount,totalLaps:F1_TOTAL_LAPS})
   const aiTireRings=['#f4c44e','#e62828','#eef2f8']
+  const aiTertiary=[0xf2f7ef,0xdce8f8,0xf6f8fb]
   const aiNumbers=['42','07','19']
   const aiCarsRig=race.aiCars.map((spec,i)=>{
     const rig=buildDetailedF1Car({
-      primary:spec.color,accent:spec.accent,tireRing:aiTireRings[i],number:aiNumbers[i],helmetColor:spec.accent
+      primary:spec.color,accent:spec.accent,tertiary:aiTertiary[i],tireRing:aiTireRings[i],number:aiNumbers[i],helmetColor:spec.accent
     })
     rig.group.name=spec.name
     root.add(rig.group)
@@ -1018,10 +1020,17 @@ export function makeF1Circuit(scene){
   })
 
   const playerCarRig=buildDetailedF1Car({
-    primary:0xc91b22,accent:0xf2c249,tireRing:'#e62828',number:'01',helmetColor:0xd82828,visorColor:0x82ecff
+    primary:0xc91b22,accent:0xf2c249,tertiary:0xfff2cf,tireRing:'#e62828',number:'01',helmetColor:0xd82828,visorColor:0x82ecff
   })
   playerCarRig.group.name='STARK GP #01'
   root.add(playerCarRig.group)
+
+  // Lazily swap all 4 cars to models/low_poly-f1.glb while keeping procedural cars visible until ready
+  loadF1CarGlbTemplate().then(template=>{
+    if(!template)return
+    playerCarRig.attachGlbModel(template)
+    for(const entry of aiCarsRig)entry.rig.attachGlbModel(template)
+  }).catch(()=>{})
 
   function startGridPose(){
     // Pole position on P1 slot just behind the Start/Finish line facing west down the main straight

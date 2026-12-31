@@ -186,9 +186,9 @@ export function createGhostRecorder(){
  */
 export function createF1RaceState({checkpointCount=14,totalLaps=F1_TOTAL_LAPS,storage}={}){
   const aiSpecs=[
-    {name:'STARK GP #42',color:0xd82828,accent:0xf4c44e,speedU:.0215,lane:-3.8,baseLane:-3.8,u:.006},
+    {name:'STARK GP #42',color:0x0f8a57,accent:0xe8f24a,speedU:.0215,lane:-3.8,baseLane:-3.8,u:.006},
     {name:'APEX CARBON #07',color:0x1b74e8,accent:0x66e8ff,speedU:.0204,lane:3.8,baseLane:3.8,u:.003},
-    {name:'SOLARIS RACING #19',color:0xf28c18,accent:0x161920,speedU:.0194,lane:-1.4,baseLane:-1.4,u:.0005}
+    {name:'SOLARIS RACING #19',color:0xf28c18,accent:0x181c24,speedU:.0194,lane:-1.4,baseLane:-1.4,u:.0005}
   ]
 
   let phase='idle' // 'idle' | 'qualifying' | 'countdown' | 'racing' | 'finished'

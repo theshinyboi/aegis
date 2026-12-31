@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mountF1CarGlb} from './f1-car-glb.js'
 
 const PI=Math.PI
 
@@ -96,6 +97,7 @@ let sharedCarbonTex=null
 export function buildDetailedF1Car({
   primary=0xc91b22,
   accent=0xf2c249,
+  tertiary=0xf4f7fc,
   tireRing='#e62828',
   number='01',
   helmetColor=0xd82828,
@@ -317,20 +319,68 @@ export function buildDetailedF1Car({
     if(spec.front)frontPivots.push(steerPivot)
   }
 
-  function setSuitPalette(primaryHex,accentHex,glowHex){
+  let glbRig=null
+  let curPrimary=primary
+  let curAccent=accent
+  let curTertiary=tertiary
+  let curTireRing=tireRing
+  let curGlow=visorColor
+
+  function attachGlbModel(templateScene){
+    if(!templateScene||glbRig)return false
+    glbRig=mountF1CarGlb(templateScene,{
+      primary:curPrimary,
+      accent:curAccent,
+      tertiary:curTertiary,
+      tireRing:curTireRing,
+      glow:curGlow
+    })
+    bodyRoot.visible=false
+    for(const p of frontPivots)p.visible=false
+    for(const w of wheels){
+      if(w.parent&&w.parent!==group)w.parent.visible=false
+    }
+    group.add(glbRig.root)
+    return true
+  }
+
+  function setSuitPalette(primaryHex,accentHex,glowHex,tertiaryHex,tireRingVal){
     if(primaryHex!=null){
+      curPrimary=primaryHex
       paintMat.color.setHex(primaryHex)
       helmetMat.color.setHex(primaryHex)
     }
-    if(accentHex!=null)accentMat.color.setHex(accentHex)
+    if(accentHex!=null){
+      curAccent=accentHex
+      accentMat.color.setHex(accentHex)
+    }
+    if(tertiaryHex!=null)curTertiary=tertiaryHex
+    if(tireRingVal!=null)curTireRing=tireRingVal
     if(glowHex!=null){
+      curGlow=glowHex
       visorMat.color.setHex(glowHex)
       visorMat.emissive.setHex(glowHex)
       exhaustGlow.material.color.setHex(glowHex)
     }
+    if(glbRig)glbRig.setPalette(primaryHex,accentHex,glowHex,tertiaryHex,tireRingVal)
   }
 
   function applyAnimation({steer=0,wheelSpin=0,drsOpen=false,braking=false,pitch=0,roll=0,time=0,boost=0}){
+    const flame=drsOpen?.85:boost*.5
+    const flameOpacity=flame*(.75+.25*Math.sin(time*45))
+    const rainIntensity=braking?(2.8+Math.sin(time*28)*1.2):1.1
+
+    if(glbRig){
+      for(const p of glbRig.frontPivots)p.rotation.y=-steer*.46
+      for(const w of glbRig.wheels)w.rotation.x=wheelSpin
+      glbRig.bodyRoot.rotation.x=pitch
+      glbRig.bodyRoot.rotation.z=roll
+      glbRig.rainLightMat.emissiveIntensity=rainIntensity
+      glbRig.exhaustGlow.material.opacity=flameOpacity
+      glbRig.exhaustGlow.scale.set(1,1,1+flame*.9)
+      return
+    }
+
     for(const p of frontPivots)p.rotation.y=-steer*.46
     for(const w of wheels)w.rotation.x=wheelSpin
     steerWheel.rotation.z=-steer*.75
@@ -342,10 +392,9 @@ export function buildDetailedF1Car({
     bodyRoot.rotation.z=roll
     // Glowing carbon brakes & flashing FIA rain light under braking
     brakeDiscMat.emissiveIntensity=braking?2.6:0
-    rainLightMat.emissiveIntensity=braking?(2.8+Math.sin(time*28)*1.2):1.1
+    rainLightMat.emissiveIntensity=rainIntensity
     // Exhaust afterburner / shift glow
-    const flame=drsOpen?.85:boost*.5
-    exhaustGlow.material.opacity=flame*(.75+.25*Math.sin(time*45))
+    exhaustGlow.material.opacity=flameOpacity
     exhaustGlow.scale.set(1,1,1+flame*.9)
     exhaustMat.emissiveIntensity=flame*2.4
   }
@@ -358,6 +407,7 @@ export function buildDetailedF1Car({
     drsFlapPivot,
     exhaustGlow,
     rainLightMat,
+    attachGlbModel,
     setSuitPalette,
     applyAnimation
   }

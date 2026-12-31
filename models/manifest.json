@@ -354,5 +354,9 @@
   "models/glb/wardrobe.glb": {
     "sha256": "4f152d678bbc282d8325b83d1159a412d28c16605a93a7e6a6716f4839526336",
     "bytes": 2096348
+  },
+  "models/low_poly-f1.glb": {
+    "sha256": "b7206c7127de7e9e3d68e7be84a949e701086e64ec5f3bf5443fd4c5159a39fe",
+    "bytes": 632028
   }
 }

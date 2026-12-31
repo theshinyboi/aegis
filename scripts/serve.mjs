@@ -68,6 +68,9 @@ function resolveRoute(urlPath) {
     if (!clean.startsWith('models/glb/') || clean.includes('..')) return null
     return { rel: clean, immutable: false, baseDir: '../' }
   }
+  if (urlPath === '/models/low_poly-f1.glb') {
+    return { rel: 'models/low_poly-f1.glb', immutable: false, baseDir: '../' }
+  }
   return null
 }
 
