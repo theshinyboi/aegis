@@ -2,6 +2,7 @@ import * as T from 'three'
 import {optics} from './optic.js'
 import {seasonalLight} from './weather21.js'
 import {lightProbes} from './lighting.js'
+import {evaluateAtmosphereMood} from './atmosphere-clouds.js'
 import {detectPlatform,computeRenderTargetSize,computeShadowMapSize} from './engine-platform.js'
 
 // Direct sun, sky tint and haze vary in play. Rebuild PMREM only when
@@ -107,7 +108,10 @@ export async function makeView(canvas,video) {
   scene.add(sun,sun.target,rim,hemi)
   const dusk={value:0},night={value:0}
   const weather=seasonalLight(scene,sun,rim,hemi,lightDir,dusk,night)
-  const climate={...scene.userData.climate,hazeColor:{value:scene.fog.color}}
+  const fogSunColor={value:new T.Color(1.05,0.84,0.56)}
+  const fogHazeColor={value:new T.Color(0.46,0.59,0.74)}
+  const fogScatterPow={value:4.2}
+  const climate={...scene.userData.climate,hazeColor:{value:scene.fog.color},fogSunColor,fogHazeColor,fogScatterPow}
   // Seam-free physical Rayleigh + Mie atmospheric scattering + 3D multi-layer cloud dome.
   // Evaluated directly on the 3D unit ray vector (zero atan() equirectangular mip seam tearing!)
   // and pinned mathematically at exact infinity via gl_Position = clip.xyww.
@@ -268,10 +272,10 @@ export async function makeView(canvas,video) {
         col=mix(col,stormGrey,storm*.82);
       }
 
-      // Smooth horizon atmospheric blend matching scene.fog (eliminates any horizon band or seam)
+      // Smooth horizon atmospheric blend matching dual-tone sun/ambient fog (zero visible horizon seam)
       float hazeBlend=smoothstep(-.04,.075+.16*mist+.06*rain,y);
       col=mix(hazeCol,col,hazeBlend);
-      col=mix(col,hazeCol,clamp(.22*mist+.18*storm+.20*rain,0.,.78));
+      col=mix(col,hazeCol,clamp(.18*mist+.14*storm+.16*rain,0.,.72));
       return col;
     }
     // Lightweight sky evaluation for harbor water reflections (zero starfield loop, single 2-octave cloud layer)
@@ -304,9 +308,13 @@ export async function makeView(canvas,video) {
     }
   `
   const horizon=`
-    uniform float storm,rain,mist,clock;
-    uniform vec3 hazeColor,sunDir;
+    uniform float storm,rain,mist,clock,fogScatterPow;
+    uniform vec3 hazeColor,sunDir,fogSunColor,fogHazeColor;
     ${skyShaderShared}
+    vec3 dualHorizonColor(vec3 dir,vec3 sunN){
+      float sf=pow(max(dot(dir,sunN),0.0),fogScatterPow);
+      return mix(fogHazeColor,fogSunColor,sf);
+    }
     vec3 canopy(vec3 c,vec3 d,float dusk){
       float y=clamp(d.y,0.,1.);
       float intensity=dot(c,vec3(.2126,.7152,.0722));
@@ -335,9 +343,11 @@ export async function makeView(canvas,video) {
     ${horizon}
     void main(){
       vec3 d=normalize(v);
-      vec3 c=physicalSkyColor(d,normalize(sunDir),dusk,night,storm,rain,mist,clock,hazeColor);
+      vec3 sunN=normalize(sunDir);
+      vec3 dualHaze=dualHorizonColor(d,sunN);
+      vec3 c=physicalSkyColor(d,sunN,dusk,night,storm,rain,mist,clock,dualHaze);
       if(d.y<0.){
-        c=mix(coast(d,dusk,night),hazeColor,smoothstep(-.22,0.,d.y));
+        c=mix(coast(d,dusk,night),dualHaze,smoothstep(-.22,0.,d.y));
       }
       gl_FragColor=vec4(max(c,vec3(0.)),1.);
       #include <tonemapping_fragment>
@@ -354,11 +364,16 @@ export async function makeView(canvas,video) {
   const waterGeo=new T.CircleGeometry(7800,96)
   const water=new T.Mesh(waterGeo, new T.ShaderMaterial({
     name:'Harbor water surface',
-    uniforms:{...climate,floodFront:{value:0},t:{value:0},pilot:{value:new V()},wake:{value:new V()},sky:{value:sky},ref:{value:reflected.texture},transform:{value:reflection},amount:refStrength},vertexShader:`
+    uniforms:{
+      ...climate,
+      floodFront:{value:0},t:{value:0},pilot:{value:new V()},wake:{value:new V()},
+      uPlayerPos:{value:new V()},uThrusterIntensity:{value:0},uThrusterColor:{value:new T.Color(0.38,0.82,1.0)},
+      sky:{value:sky},ref:{value:reflected.texture},transform:{value:reflection},amount:refStrength
+    },vertexShader:`
     varying vec3 w;
     void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
     fragmentShader:`
-    varying vec3 w;uniform vec3 pilot,wake;uniform float t,amount,dusk,night,floodFront;uniform sampler2D sky,ref;uniform mat4 transform;
+    varying vec3 w;uniform vec3 pilot,wake,uPlayerPos,uThrusterColor;uniform float t,amount,dusk,night,floodFront,uThrusterIntensity;uniform sampler2D sky,ref;uniform mat4 transform;
     ${horizon}
     float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
     float noise(vec2 p){vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);}
@@ -369,76 +384,97 @@ export async function makeView(canvas,video) {
       }
       vec3 v=cameraPosition-w;float dist=length(v);v/=dist;
       vec2 p=w.xz;
-      // 3-octave directional swell + capillary wave field for crisp realistic ocean normals
-      float w1=noise(p*vec2(.16,.38)+vec2(t*.22,-t*.14));
-      float w2=noise(p*vec2(.52,1.18)+vec2(-t*.31,t*.26));
-      float w3=noise(p*vec2(1.85,3.25)+vec2(t*.42,t*.35));
-      float n=w1*.52+w2*.32+w3*.16;
-      float nx=(noise(p*vec2(.16,.38)+vec2(t*.22+.18,-t*.14))-w1)*.52
-              +(noise(p*vec2(.52,1.18)+vec2(-t*.31+.16,t*.26))-w2)*.40
-              +(noise(p*vec2(1.85,3.25)+vec2(t*.42+.14,t*.35))-w3)*.22;
-      float nz=(noise(p*vec2(.16,.38)+vec2(t*.22,-t*.14+.18))-w1)*.52
-              +(noise(p*vec2(.52,1.18)+vec2(-t*.31,t*.26+.16))-w2)*.40
-              +(noise(p*vec2(1.85,3.25)+vec2(t*.42,t*.35+.14))-w3)*.22;
+      // Dual-scrolling offset river ripples + multi-octave directional swell for crisp moving water normals
+      vec2 uvA=p*vec2(.21,.44)+vec2(t*.34,-t*.18);
+      vec2 uvB=p*vec2(.62,1.24)+vec2(-t*.42,t*.31);
+      vec2 uvC=p*vec2(2.15,3.55)+vec2(t*.56,t*.44);
+      float w1=noise(uvA);
+      float w2=noise(uvB);
+      float w3=noise(uvC);
+      float n=w1*.48+w2*.34+w3*.18;
+      float nx=(noise(uvA+vec2(.16,0.))-w1)*.52
+              +(noise(uvB+vec2(.14,0.))-w2)*.42
+              +(noise(uvC+vec2(.12,0.))-w3)*.24;
+      float nz=(noise(uvA+vec2(0.,.16))-w1)*.52
+              +(noise(uvB+vec2(0.,.14))-w2)*.42
+              +(noise(uvC+vec2(0.,.12))-w3)*.24;
       float detailFade=1.-smoothstep(180.,2200.,dist);
-      vec3 norm=normalize(vec3(nx*(.42+.36*detailFade),1.,nz*(.46+.38*detailFade)));
-      // Low passes leave two diverging crests and a short expanding wash.
+      vec3 norm=normalize(vec3(nx*(.44+.38*detailFade),1.,nz*(.48+.40*detailFade)));
+      // Low passes leave two diverging crests and an expanding downwash ripple ring.
       vec2 s=w.xz-pilot.xz;
-      float radius=length(s),fall=1.-smoothstep(3.,14.,pilot.y+5.);
+      float radius=length(s),fall=1.-smoothstep(2.5,18.,pilot.y-w.y);
       float trail=-dot(wake.xy,s),across=abs(wake.x*s.y-wake.y*s.x);
-      float radial=sin(radius*6.2-t*12.)*exp(-radius*.48);
-      float crest=across-.21*trail-.36;
-      float wedge=exp(-abs(crest)*1.48)*smoothstep(0.,2.2,trail)*(1.-smoothstep(6.,26.,trail))*wake.z;
-      float wash=fall*(.125*radial+.28*wedge*cos(crest*4.8-t*5.));
+      float radial=sin(radius*6.4-t*13.5)*exp(-radius*.42);
+      float crest=across-.22*trail-.36;
+      float wedge=exp(-abs(crest)*1.42)*smoothstep(0.,2.2,trail)*(1.-smoothstep(6.,30.,trail))*wake.z;
+      float wash=fall*(.16*radial+.32*wedge*cos(crest*4.8-t*5.4));
       norm=normalize(norm+vec3(s.x,0.,s.y)*wash/max(.01,radius));
       if(rain>.01) {
         float chop=noise(p*vec2(4.4,6.7)+t*2.35)-.5;
         norm=normalize(norm+rain*vec3(chop*.24,0.,chop*.16));
       }
       vec3 sunN=normalize(sunDir);
+      vec3 viewRay=-v;
+      vec3 dualHaze=dualHorizonColor(normalize(vec3(viewRay.x,max(0.02,viewRay.y),viewRay.z)),sunN);
       vec3 d=reflect(-v,norm);
       d.y=max(.01,d.y);
-      // Seam-free fast procedural sky reflection matching the sky dome (zero atan() tear!)
-      vec3 env=waterSkyColor(normalize(d),sunN,dusk,night,storm,rain,mist,clock,hazeColor);
+      // Seam-free fast procedural sky reflection matching the dual-tone horizon sky dome
+      vec3 env=waterSkyColor(normalize(d),sunN,dusk,night,storm,rain,mist,clock,dualHaze);
       vec4 clip=transform*vec4(w,1.);
       vec2 uv=.5+.5*clip.xy/clip.w;
       uv+=norm.xz*vec2(.16,.34)*smoothstep(0.,12.,dist);
       vec2 edge=smoothstep(vec2(.0),vec2(.085),min(uv,1.-uv));
       env=mix(env,texture2D(ref,uv).rgb,edge.x*edge.y*amount);
 
-      // Rich Atlantic cobalt deep water -> coastal cerulean-turquoise near Manhattan shoreline
+      // Urban river channel murky teal-green / dark-slate blending into Atlantic cobalt offshore
+      float inRiver=(1.-smoothstep(68.,135.,abs(w.z)))*(1.-smoothstep(740.,980.,abs(w.x)));
       float shoreProx=1.-smoothstep(760.,1850.,length(w.xz));
       vec3 deepDay=vec3(.018,.115,.275);
       vec3 shallowDay=vec3(.048,.275,.455);
-      vec3 dayWater=mix(deepDay,shallowDay,shoreProx*.72+smoothstep(.35,.78,w1)*.22);
-      vec3 duskWater=mix(vec3(.018,.075,.195),vec3(.045,.155,.295),shoreProx*.6);
-      vec3 nightWater=mix(vec3(.006,.024,.068),vec3(.012,.048,.115),shoreProx*.55);
+      vec3 riverDay=mix(vec3(.028,.125,.142),vec3(.046,.175,.192),smoothstep(.3,.8,n));
+      vec3 dayWater=mix(mix(deepDay,shallowDay,shoreProx*.72+smoothstep(.35,.78,w1)*.22),riverDay,inRiver*.78);
+      vec3 duskWater=mix(vec3(.018,.075,.195),vec3(.036,.118,.155),inRiver*.68+shoreProx*.32);
+      vec3 nightWater=mix(vec3(.006,.024,.068),vec3(.012,.042,.062),inRiver*.65+shoreProx*.35);
       vec3 baseSea=mix(mix(dayWater,duskWater,dusk),nightWater,night)*(.80+n*.38);
 
       // Subsurface turquoise-cyan wave scatter when sunlight pierces wave crests
       float sss=pow(clamp(dot(v,-sunN+norm*.45),0.,1.),3.5)*smoothstep(.42,.82,n)*(1.-night)*(1.-storm*.8);
-      baseSea+=vec3(.04,.34,.44)*sss*.42;
+      baseSea+=vec3(.04,.32,.40)*sss*.42;
 
-      // Physically calibrated Schlick Fresnel (F0 = 0.028 for saltwater)
-      float ndv=clamp(dot(v,norm),0.,1.);
-      float fresnel=.028+.94*pow(1.-ndv,4.2);
-      vec3 reflTint=mix(mix(vec3(.78,.91,1.04),vec3(.96,.78,.72),dusk),vec3(.58,.74,1.0),night);
-      vec3 c=mix(baseSea,env*reflTint,clamp(fresnel*.88,0.,.92));
+      // Grazing Fresnel reflections: pow(1.0 - max(dot(N, V), 0.0), 5.0)
+      float ndv=max(dot(norm,v),0.);
+      float fresnel=.032+.94*pow(1.-ndv,5.0);
+      vec3 reflTint=mix(mix(vec3(.82,.92,1.02),vec3(.96,.78,.72),dusk),vec3(.58,.74,1.0),night);
+      vec3 c=mix(baseSea,env*reflTint,clamp(fresnel*.92,0.,.95));
 
-      // Dual-lobe solar / lunar glint path across ripples
+      // Sharp dual-lobe solar / lunar specular glint across ripples
       float sDot=clamp(dot(sunN,d),0.,1.);
       vec3 glintCol=mix(mix(vec3(1.0,.94,.82),vec3(1.18,.64,.30),dusk),vec3(.64,.80,1.05),night);
-      c+=glintCol*(pow(sDot,36.)*.26+pow(sDot,260.)*2.9)*mix(1.,.58,night)*(1.-storm*.92);
+      c+=glintCol*(pow(sDot,40.)*.28+pow(sDot,290.)*3.1)*mix(1.,.58,night)*(1.-storm*.92);
+
+      // Real-time Iron Man thruster water glow & reflection streak when flying low over water
+      if(uThrusterIntensity>0.01){
+        vec3 toLight=uPlayerPos-w;
+        float horizD=length(toLight.xz);
+        float altOver=max(0.4,uPlayerPos.y-w.y);
+        float radFall=exp(-horizD*horizD/(18.0+altOver*altOver*1.65));
+        vec3 Ldir=normalize(toLight);
+        vec3 H=normalize(Ldir+v);
+        float specStreak=pow(max(dot(norm,H),0.0),22.0)*exp(-horizD*0.038);
+        float glowBoost=(0.55*radFall+1.65*specStreak)*uThrusterIntensity;
+        c+=uThrusterColor*glowBoost*(0.85+0.45*night+0.25*dusk);
+      }
 
       // Crisp sea-foam lace along highest wave crests + jet wake wash
       float foamNoise=noise(p*vec2(2.6,3.4)+vec2(t*.38,-t*.22));
-      float crestFoam=smoothstep(.68,.88,n)*smoothstep(.52,.78,foamNoise)*detailFade*(.24+.28*storm);
+      float crestFoam=smoothstep(.68,.88,n)*smoothstep(.52,.78,foamNoise)*detailFade*(.22+.28*storm);
       vec3 foamCol=mix(mix(vec3(.88,.96,1.0),vec3(.95,.82,.76),dusk),vec3(.24,.36,.52),night);
       c=mix(c,foamCol,clamp(crestFoam,0.,.42));
-      c+=mix(vec3(.72,.92,1.0),vec3(.32,.52,.72),night)*fall*(wedge*.86+abs(radial)*.18)*(.36+n*.76);
+      c+=mix(vec3(.78,.94,1.0),vec3(.36,.58,.78),night)*fall*(wedge*.92+abs(radial)*.22)*(.36+n*.76);
 
-      c=mix(c,hazeColor,(1.-exp(-dist*(.00014+.00135*rain+.0032*mist)))*.88);
-      if(dist>1200.)c=mix(c,hazeColor,smoothstep(1200.,5200.,dist));
+      // Seamless distant blend into dual-tone horizon color (zero flat seam at ocean edge)
+      c=mix(c,dualHaze,(1.-exp(-dist*(.00018+.0012*rain+.0028*mist)))*.88);
+      if(dist>1100.)c=mix(c,dualHaze,smoothstep(1100.,5200.,dist));
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -520,15 +556,34 @@ export async function makeView(canvas,video) {
   let stamp=-Infinity,lastFov=0
   if(video)configure(video)
   resize();addEventListener('resize',resize)
+  const viewMoodScratch=evaluateAtmosphereMood({})
   function render(time,where,speed=0,turn=0,velocity){
     const updateShelter=dirty
     if(weather.update(time))dirty=true
     weather.hide()
+    // Keep skybox & water dual-tone horizon synchronized with optic.js depth fog
+    const cl=scene.userData.climate
+    evaluateAtmosphereMood({
+      dusk:dusk.value,
+      night:night.value,
+      storm:cl?.storm?.value??0,
+      rain:cl?.rain?.value??0,
+      mist:cl?.mist?.value??0
+    },viewMoodScratch)
+    fogSunColor.value.setRGB(viewMoodScratch.sunColor[0],viewMoodScratch.sunColor[1],viewMoodScratch.sunColor[2])
+    fogHazeColor.value.setRGB(viewMoodScratch.hazeColor[0],viewMoodScratch.hazeColor[1],viewMoodScratch.hazeColor[2])
+    fogScatterPow.value=viewMoodScratch.scatterPower
+
     const uniforms=water.material.uniforms
     const nextWaterY=scene.userData.flood?.level??-5.02
     if(water.position.y!==nextWaterY){water.position.y=nextWaterY;water.updateMatrix()}
     uniforms.floodFront.value=scene.userData.flood?.front??0
     uniforms.pilot.value.copy(where)
+    uniforms.uPlayerPos.value.copy(where)
+    uniforms.uThrusterIntensity.value=scene.userData.waterThrusterIntensity||0
+    if(scene.userData.waterThrusterColor){
+      uniforms.uThrusterColor.value.setHex(scene.userData.waterThrusterColor)
+    }
     const vx=velocity?.x||0,vz=velocity?.z||0
     const horiz=Math.max(.001,Math.hypot(vx,vz))
     uniforms.wake.value.set(vx/horiz,vz/horiz,T.MathUtils.smoothstep(horiz,5,49))
@@ -543,7 +598,8 @@ export async function makeView(canvas,video) {
     }else{
       water.visible=!inArctic
       skybox.visible=true
-      if(!inArctic)scene.fog.density=.00058
+      // Keep baseline Three.js scene fog ultra-light so optic.js depth-reconstructed dual-tone height fog handles horizon dissolution without double-fogging
+      if(!inArctic)scene.fog.density=.00014
     }
     // The deck starts in reflection range. Schedule shadows before the
     // first city draw, including the mirror pass, so a PCF sampler never

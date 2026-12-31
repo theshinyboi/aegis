@@ -1,14 +1,20 @@
 import * as T from 'three'
 import {computeOverShoulderAimFraming} from './avengers-combat.js'
+import {computeFlightShakeFactor,FLIGHT_SHAKE_START_KMH,FLIGHT_SHAKE_MAX_KMH} from './camera-feel.js'
 
-// Normalize camera vibration by actual flight load. Aim suppresses shake but
-// never removes the sense of speed completely.
-export function flightShakeLoad({flying,speed,boost=0,drift=0,slip=0,roll=0,acceleration=0,aim=0}){
-  if(!flying)return 0
-  const speedLoad=T.MathUtils.smoothstep(Math.max(0,speed),18,98)
-  const boostLoad=T.MathUtils.clamp(boost,0,1)*(1-T.MathUtils.clamp(aim,0,1)*.72)
-  const turbulence=T.MathUtils.clamp(Math.abs(drift)*.55+Math.abs(slip)*.65+Math.abs(roll)*.22,0,1)
-  return Math.min(.24,speedLoad*.085+boostLoad*.105+turbulence*.045+Math.min(.025,Math.abs(acceleration)*.00055))
+// Flight vibration occurs ONLY while boosted flying, scaling strictly in direct proportion
+// to speed above 150 km/h and reaching full intensity at max flight speed (500 km/h).
+export function flightShakeLoad({flying,speed,boost=0,boosting=null,drift=0,slip=0,roll=0,acceleration=0,aim=0,maxSpeedMs=FLIGHT_SHAKE_MAX_KMH/3.6}){
+  const boostVal=T.MathUtils.clamp(Number(boost)||0,0,1)
+  const isBoosted=boosting===null?boostVal>0.01:(!!boosting&&boostVal>0.01)
+  if(!flying||!isBoosted)return 0
+  const speedKmh=Math.max(0,speed)*3.6
+  const maxKmh=Math.max(FLIGHT_SHAKE_START_KMH+1,maxSpeedMs*3.6)
+  const ratio=computeFlightShakeFactor(speedKmh,{flying,boost:boostVal,boosting:isBoosted,startKmh:FLIGHT_SHAKE_START_KMH,maxKmh})
+  if(ratio<=0)return 0
+  const aimScale=1-T.MathUtils.clamp(aim,0,1)*.72
+  const aeroBonus=1+boostVal*.12+T.MathUtils.clamp(Math.abs(drift)*.25+Math.abs(slip)*.25+Math.abs(roll)*.1,0,.12)+Math.min(.06,Math.abs(acceleration)*.001)
+  return Math.min(.24,ratio*.24*Math.min(1,aeroBonus*.88)*aimScale)
 }
 
 /**

@@ -6,7 +6,7 @@ import {walkMap} from './walk28.js'
 import {northDistrict} from './north25.js'
 import {northTraffic} from './traffic25.js'
 import {fitParking,roadContacts} from './traffic23.js'
-import {district20} from './district20.js'
+import {district20,DISTRICT20_STRUCTURES} from './district20.js'
 import {district32} from './district32.js'
 import {street19} from './street19.js'
 import * as THREE from 'three'
@@ -342,6 +342,79 @@ function rayGrid(items,traffic=false) {
 }
 
 export const TIMES_SQUARE_BLOCK = { i: -3, j: 1, side: 1, x: -260, z: 248 }
+export const STARK_TOWER_BLOCK = { i: 0, j: 0, side: 1, x: 52, z: 144 }
+
+/**
+ * Pure footprint clearance solver ensuring zero procedural building lots intersect
+ * Art-Deco subway Headhouses (e.g. WEST QUAY, RIVER STREET) or Horologium clock pylons.
+ * Trims overlapping building edges cleanly to create realistic sidewalk alcoves; drops
+ * any sliver lot narrower than minDim.
+ */
+export function enforceDistrictStructureClearance(lots, structures = DISTRICT20_STRUCTURES, padding = 2.6, minDim = 15) {
+  const out = []
+  for (const raw of lots) {
+    let minX = raw.x - raw.w * 0.5
+    let maxX = raw.x + raw.w * 0.5
+    let minZ = raw.z - raw.d * 0.5
+    let maxZ = raw.z + raw.d * 0.5
+    let drop = false
+
+    for (const st of structures) {
+      const sMinX = st.x - (st.halfW + padding)
+      const sMaxX = st.x + (st.halfW + padding)
+      const sMinZ = st.z - (st.halfD + padding)
+      const sMaxZ = st.z + (st.halfD + padding)
+      if (maxX <= sMinX || minX >= sMaxX || maxZ <= sMinZ || minZ >= sMaxZ) continue
+
+      // Evaluate trimming each of the 4 edges and pick the valid trim preserving the largest footprint
+      const candidates = [
+        { minX, maxX: Math.min(maxX, sMinX), minZ, maxZ },
+        { minX: Math.max(minX, sMaxX), maxX, minZ, maxZ },
+        { minX, maxX, minZ, maxZ: Math.min(maxZ, sMinZ) },
+        { minX, maxX, minZ: Math.max(minZ, sMaxZ), maxZ }
+      ]
+      let best = null
+      let bestArea = 0
+      for (const c of candidates) {
+        const w = c.maxX - c.minX
+        const d = c.maxZ - c.minZ
+        if (w >= minDim && d >= minDim) {
+          const area = w * d
+          if (area > bestArea) {
+            bestArea = area
+            best = c
+          }
+        }
+      }
+      if (!best) {
+        drop = true
+        break
+      }
+      minX = best.minX
+      maxX = best.maxX
+      minZ = best.minZ
+      maxZ = best.maxZ
+    }
+
+    if (!drop && maxX - minX >= minDim && maxZ - minZ >= minDim) {
+      out.push({
+        ...raw,
+        x: (minX + maxX) * 0.5,
+        z: (minZ + maxZ) * 0.5,
+        w: maxX - minX,
+        d: maxZ - minZ
+      })
+    }
+  }
+  return out
+}
+
+export function isNearDistrictStructure(x, z, margin = 3.2, structures = DISTRICT20_STRUCTURES) {
+  for (const st of structures) {
+    if (Math.abs(x - st.x) <= st.halfW + margin && Math.abs(z - st.z) <= st.halfD + margin) return true
+  }
+  return false
+}
 
 export function computeCityLotFloors(x, z, r1, r2) {
   const peak = (a, b, r) => Math.exp(-((x - a) ** 2 + (z - b) ** 2) / (r * r))
@@ -639,8 +712,9 @@ export function createCity(scene) {
   for (const side of [-1,1]) for(let i=-8;i<8;i++) for(let j=0;j<7;j++) {
     const x = i*104+52, z = side*(144+104*j)
     const isTimesSquare = i===TIMES_SQUARE_BLOCK.i && j===TIMES_SQUARE_BLOCK.j && side===TIMES_SQUARE_BLOCK.side
-    if (isTimesSquare) {
-      // Reserved for illuminated Times Square Plaza (-260, 248); do not spawn park grass/trees here
+    const isStarkTower = i===STARK_TOWER_BLOCK.i && j===STARK_TOWER_BLOCK.j && side===STARK_TOWER_BLOCK.side
+    if (isTimesSquare || isStarkTower) {
+      // Reserved for Times Square Plaza (-260, 248) and dry-land Stark Tower Plaza (52, 144)
     } else if (Math.abs(x)>120 && random()<.078) park(x,z)
     else if (side<0 && j===1 && (i===0||i===-2)) {
       lot(x,z,52,56)
@@ -664,11 +738,16 @@ export function createCity(scene) {
       lamp(x+a*41.7,z,a,0,false)
       lamp(x-a*41.7,z-a*41.7,0,-a,true)
       for (const b of [-1,1]) {
-        if (!isTimesSquare && random()>.25) tree(x+a*40,z+b*choice([12,16,27]),6+random()*4)
-        if (!isTimesSquare && random()>.31) tree(x+b*choice([12,22,30]),z+a*40,6+random()*4)
+        const tx1 = x+a*40, tz1 = z+b*choice([12,16,27])
+        if (!isTimesSquare && !isStarkTower && random()>.25 && !isNearDistrictStructure(tx1,tz1,3.5)) tree(tx1,tz1,6+random()*4)
+        const tx2 = x+b*choice([12,22,30]), tz2 = z+a*40
+        if (!isTimesSquare && !isStarkTower && random()>.31 && !isNearDistrictStructure(tx2,tz2,3.5)) tree(tx2,tz2,6+random()*4)
       }
     }
   }
+  const clearedLots = enforceDistrictStructureClearance(lots)
+  lots.length = 0
+  for (const l of clearedLots) lots.push(l)
 
   // Detailed procedural textures for the waterfront granite promenade & riverfront lane
   // so no flat untextured grey strip interrupts the road or crosswalks.

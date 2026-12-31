@@ -97,7 +97,7 @@ export function generateArcticPlacements({
 }
 
 export function generateCityIslandPlacements({
-  phX=52,phZ=0,
+  phX=52,phZ=144,
   buoyCount=44,
   solarCount=72,
   stanchionCount=64,
@@ -109,43 +109,44 @@ export function generateCityIslandPlacements({
   const stanchions=[]
   const motes=[]
 
-  // Floating navigation buoys ringing enlarged Stark Island
-  const starkBuoys=Math.max(1,Math.floor(buoyCount/2))
-  for(let i=0;i<starkBuoys;i++){
-    const a=(i/starkBuoys)*Math.PI*2
+  // Navigation channel buoys strictly in the East River waterway (never on dry Manhattan blocks)
+  const riverBuoys=Math.max(1,Math.floor(buoyCount/2))
+  for(let i=0;i<riverBuoys;i++){
+    const u=(i/(riverBuoys-1))*2-1
+    const side=i%2===0?1:-1
     buoys.push({
-      x:phX+Math.cos(a)*62,
+      x:u*340,
       y:-4.85,
-      z:phZ+Math.sin(a)*62,
+      z:side*48,
       phase:rand()*Math.PI*2,
       roxxon:false
     })
   }
 
-  // Rooftop/island solar collector arrays flanking Stark Plaza edge
+  // Plaza solar collector arrays flanking Stark Plaza edge inside dry-land block bounds
   const starkSolar=Math.min(24,solarCount)
   for(let i=0;i<starkSolar;i++){
     const side=i<12?-1:1
     const idx=i%12
     solar.push({
-      x:phX+side*(36.2+(idx%2)*2.1),
+      x:phX+side*(34.8+(idx%2)*2.0),
       y:1.25,
-      z:phZ-22+Math.floor(idx/2)*7.2,
+      z:phZ-20+Math.floor(idx/2)*6.8,
       yaw:side<0?Math.PI*.5:-Math.PI*.5,
       scale:1.0
     })
   }
 
-  // Perimeter plaza & dock safety stanchions (single instanced batch)
+  // Perimeter plaza safety stanchions fitting cleanly inside the 80m dry-land plaza
   for(let i=0;i<stanchionCount;i++){
     const perSide=stanchionCount/4
     const side=Math.floor(i/perSide)
     const t=((i%perSide)/(perSide-1))*2-1
     let x=phX,z=phZ
-    if(side===0){x=phX+t*40.2;z=phZ-40.2}
-    else if(side===1){x=phX+t*40.2;z=phZ+40.2}
-    else if(side===2){x=phX-40.2;z=phZ+t*40.2}
-    else{x=phX+40.2;z=phZ+t*40.2}
+    if(side===0){x=phX+t*38.6;z=phZ-38.6}
+    else if(side===1){x=phX+t*38.6;z=phZ+38.6}
+    else if(side===2){x=phX-38.6;z=phZ+t*38.6}
+    else{x=phX+38.6;z=phZ+t*38.6}
     // Leave wide front entrance opening clear on south side
     if(side===1&&Math.abs(t)<0.42)continue
     stanchions.push({x,y:1.2,z})

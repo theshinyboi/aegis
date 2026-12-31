@@ -23,9 +23,10 @@ import {makeF1Circuit} from './f1-circuit.js'
 import {createPowerRouter} from './power-routing.js'
 import {mountSuitForge} from './suit-forge.js'
 import {mountStarkArcade} from './penthouse-minigames.js'
+import {mountStarkChess} from './chess-ui.js'
 import {ARMOR_LIMB_ZONES,LIMB_TORN_THRESHOLD,isNanotechArmor,createLimbIntegrityState,isLimbTorn,applyLimbDamage,canFlyWithLimbs,canUseSkillWithLimbs,transferNanoMass,stepFieldRepair,restoreAllLimbs} from './combat-physics.js'
 import {createCastAndWingman} from './cast-comms.js'
-import {biomeAt,createWorldExpansion,worldExpansionGroundAt} from './world-expansion.js'
+import {WORLD_LANDMARKS,biomeAt,createWorldExpansion,worldExpansionGroundAt} from './world-expansion.js'
 import {createVeronicaSystem} from './veronica.js'
 import {createGrappleWeapons} from './grapple-weapons.js'
 import {makeArena} from './arena.js'
@@ -89,6 +90,10 @@ import {createRadialWheel} from './radial-wheel.js'
 import {createPhotoMode} from './photo-mode.js'
 import {buildSkillList,createSkillWheel} from './skill-wheel.js'
 import {createSceneOptimizer} from './engine-opt.js'
+import {createAtmosphereClouds} from './atmosphere-clouds.js'
+import {createCameraFeelController} from './camera-feel.js'
+import {createCityLandmarks} from './city-landmarks.js'
+import {createTrafficSystem,createWaterBoats,createWaterWakeSystem} from './living-city.js'
 async function launch(){
  const model=readOptions()
  const [view]=await Promise.all([makeView(canvas,model.video),prepare19()])
@@ -98,12 +103,27 @@ async function launch(){
  let garageHidden=false
  const cityObjects=[]
  const city=createCity(scene),blocks=createBuildings(scene,city.lots),timesSquare=createTimesSquare(scene,{lots:city.lots,towers:blocks.towers}),hero=createHero(scene)
+ const atmosphereClouds=createAtmosphereClouds(scene)
+ const cameraFeel=createCameraFeelController()
+ const cityLandmarks=createCityLandmarks(scene,{lots:city.lots,towers:blocks.towers})
+ const livingTraffic=createTrafficSystem(scene)
+ const waterBoats=createWaterBoats(scene)
+ const waterWake=createWaterWakeSystem(scene)
+ atmosphereClouds.setEnabled(model.video.cloudRibbons!==false)
+ cameraFeel.setRadialEnabled(model.video.radialBlur!==false)
  scene.userData.onBuildingDamage=(tower,pt,r,collapsed)=>{
-   if(!timesSquare||activeMap!=='city')return
-   if(collapsed)timesSquare.breakForBuilding(tower.id,{fx,sound})
-   else timesSquare.syncWithBuildings([tower],{fx,sound})
+   if(activeMap!=='city')return
+   if(collapsed){
+     timesSquare?.breakForBuilding?.(tower.id,{fx,sound})
+     cityLandmarks?.hideForTower?.(tower.id)
+   }else{
+     timesSquare?.syncWithBuildings?.([tower],{fx,sound})
+   }
  }
- scene.userData.onBuildingsReset=()=>timesSquare?.reset?.()
+ scene.userData.onBuildingsReset=()=>{
+   timesSquare?.reset?.()
+   cityLandmarks?.reset?.()
+ }
  view.weather.city(city,blocks)
  const port=harbor(scene)
  const works30=works(scene)
@@ -579,7 +599,10 @@ async function launch(){
      if(!skipInvasion&&invasion?.active)hit=invasion.ray(o,d,hit?.distance??max,r,body)??hit
    }
    if(bosses?.active)hit=bosses.ray(o,d,hit?.distance??max,r)??hit
-   if(activeMap==='city')hit=timesSquare.ray(o,d,hit?.distance??max,r)??hit
+   if(activeMap==='city'){
+     hit=timesSquare.ray(o,d,hit?.distance??max,r)??hit
+     hit=cityLandmarks.ray(o,d,hit?.distance??max,r)??hit
+   }
    if(worldExp)hit=worldExp.ray(o,d,hit?.distance??max,r)??hit
    if(terrain&&d.y<-.0001){
      const end=Math.min(hit?.distance??max,(-10.2+r-o.y)/d.y+.01)
@@ -846,6 +869,8 @@ async function launch(){
    lmbTapPending=false;tapRepulsorPulse=false
    resetWristLaserState(wristLaserState,true);wristLaserFx?.reset()
    restoreAllLimbs(limbState);towerLaunch.active=false;worldExp?.setLaunchWave?.(-1)
+   cameraFeel?.reset?.();waterWake?.reset?.();cityLandmarks?.reset?.()
+   scene.userData.radialBlurIntensity=0;scene.userData.waterThrusterIntensity=0
    resetSpecialty();lastHp=100
    if(jump){
      if(invade){
@@ -880,7 +905,7 @@ async function launch(){
    camera.fov=58;view.shadow()
    if(lighting==null&&(!view.dusk||view.night))view.setLightPhase('sunset')
    const bioEl=by('biomeTag');if(bioEl)setText(bioEl,biomeAt(pos,activeMap).label)
-   notify('STARK TOWER   /   Launch south off the balcony or press [G] at the Elevator for B1 Garage',3.4)
+   notify('STARK TOWER   /   Launch south off the balcony or take Glass Elevator [G] to Hangar & Garage',3.4)
    return true
  }
  function startFreeFlight(){
@@ -1323,6 +1348,11 @@ async function launch(){
    sound,
    onClose:()=>reclaimLockAfterOverlay()
  })
+ const starkChess=mountStarkChess({
+   sound,
+   notify:(title,sub)=>notify(`${title}   /   ${sub}`,2.2),
+   onClose:()=>reclaimLockAfterOverlay()
+ })
  bosses=createBossSystem(scene,{
    land,fx,sound,notify,voice:speakLine,
    hitPlayer:absorbIncomingHit,
@@ -1420,7 +1450,8 @@ async function launch(){
    }
  }
  if(worldExp?.tower){
-   optimizer.lod.register({target:worldExp.tower,center:{x:52,y:168,z:0},radius:185,map:'city',distances:{lod1:640,lod2:1800,cull:7200,shadow:190}})
+   const ph=WORLD_LANDMARKS.penthouse
+   optimizer.lod.register({target:worldExp.tower,center:{x:ph.x,y:168,z:ph.z},radius:185,map:'city',distances:{lod1:640,lod2:1800,cull:7200,shadow:190}})
  }
  if(worldExp?.batchStats){
    optimizer.recordQuantizedBytes(worldExp.batchStats.bytesSaved)
@@ -1451,12 +1482,13 @@ async function launch(){
  const radialWheel=createRadialWheel({sound,actions:[
    {group:'BIOME',label:'Manhattan',    color:'#5cecff',run:()=>{setActiveMap('city');recallTower()}},
    {group:'BIOME',label:'Penthouse',    color:'#5cecff',run:()=>visitPenthouse()},
-   {group:'BIOME',label:'B1 Garage',    color:'#ffc85a',run:()=>visitGarage()},
+   {group:'BIOME',label:'Hangar & Garage',color:'#ffc85a',run:()=>visitHangar()},
    {group:'BIOME',label:'F1 Grand Prix',color:'#ff5858',run:()=>visitGrandPrix(true)},
    {group:'SUIT', label:'Hulkbuster',   color:'#ff8833',run:()=>veronica?.deployOrEject(pos)},
    {group:'TOOL', label:'Stark Tech',   color:'#42ff9c',run:()=>progression.open()},
    {group:'TOOL', label:'Photo Mode',   color:'#c8a4ff',run:()=>photoMode.toggle()},
    {group:'TOOL', label:'Suit Forge',   color:'#5cecff',run:()=>suitForge.open()},
+   {group:'TOOL', label:'Stark Chess',  color:'#81b64c',run:()=>starkChess.open()},
    {group:'TOOL', label:'Keybinds',     color:'#d8e8ff',run:()=>keybinds.open()}
  ]})
  function getSkillCooldown(id){
@@ -1662,22 +1694,13 @@ async function launch(){
      else if(mode==='play'&&!actions.dead)requestLock()
    }
  })
- function syncGarageIsolation(inG){
+ function syncGarageIsolation(nearGantry){
    if(activeMap!=='city')return
-   if(inG===garageHidden)return
-   garageHidden=inG
-   for(const o of cityObjects)o.visible=!inG
-   if(carrier?.root)carrier.root.visible=!inG
-   if(scene.userData.rain?.root)scene.userData.rain.root.visible=!inG
-   if(worldExp?.cityGroup){
-     for(const ch of worldExp.cityGroup.children){
-       if(ch!==worldExp.garage?.root)ch.visible=!inG
-     }
-   }
-   if(typeof gantry!=='undefined'&&gantry?.root)gantry.root.visible=inG
+   garageHidden=false
+   if(typeof gantry!=='undefined'&&gantry?.root)gantry.root.visible=!!nearGantry
    if(typeof garageSuitUp!=='undefined'&&garageSuitUp){
-     garageSuitUp.setVisible(inG)
-     if(inG)garageSuitUp.preload()
+     garageSuitUp.setVisible(!!nearGantry)
+     if(nearGantry)garageSuitUp.preload()
    }
  }
  function setActiveMap(mapId){
@@ -1724,6 +1747,9 @@ async function launch(){
    notify('STARK TOWER PENTHOUSE   /   Armor restored · Take Glass Elevator [G] to Hangar & Garage!',3.0)
  }
  function visitGarage(){
+   visitHangar()
+ }
+ function visitHangar(){
    if(actions.dead)return
    if(pier.riding)leaveRide()
    if(f1.driving)exitF1Car()
@@ -1736,56 +1762,31 @@ async function launch(){
    stats.flush();clearKeys();gear.clear();clearMotion();f1.clear()
    restoreAllLimbs(limbState);towerLaunch.active=false;worldExp?.setLaunchWave?.(-1)
    visorOff()
-   pos.copy(worldExp.garagePos);vel.setScalar(0)
-   yaw=-Math.PI*.72;pitch=-.05;flying=false;landed=true;diving=false
-   heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
-   prehensile.stepOut({suit,pos,vel,yaw,silent:true,onStepOut:()=>{flying=false;landed=true;diving=false}})
-   if(worldExp?.garage){
-     worldExp.garage.root.visible=true
-     if(!worldExp.garage.realArmorsLoaded)worldExp.garage.stepPopulateArmors?.(i=>bay.statue?.(i)??null,1)
-   }
-   syncGarageIsolation(true)
-   hints=0;stats.anchor()
-   const bioEl=by('biomeTag');if(bioEl)setText(bioEl,biomeAt(pos,activeMap).label)
-   notify('STARK GARAGE B1   /   Armor restored · Center gantry for Suit Switcher · South Exit Bay to Launch Hangar',3.2)
- }
- function visitHangar(){
-   if(actions.dead)return
-   if(pier.riding)leaveRide()
-   if(f1.driving)exitF1Car()
-   gantry?.closeSwitcher?.(false)
-   worldExp?.garage?.closeElevator?.(false)
-   setActiveMap('city')
-   syncGarageIsolation(false)
-   if(veronica?.active||veronica?.dropping)veronica.reset()
-   if(prehensile?.active)prehensile.reset()
-   stats.flush();clearKeys();gear.clear();clearMotion();f1.clear()
-   restoreAllLimbs(limbState);towerLaunch.active=false;worldExp?.setLaunchWave?.(-1)
-   visorOff()
    pos.copy(worldExp.hangarPos);vel.setScalar(0)
    yaw=Math.PI;pitch=.01;flying=false;landed=true;diving=false
    launchAssist=true;deckLoad=0;tracking=1;opening=0
    heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
+   worldExp?.populateHangarArmors?.(i=>bay.statue?.(i)??null)
+   syncGarageIsolation(true)
    hints=0;stats.anchor();view.shadow()
    const bioEl=by('biomeTag');if(bioEl)setText(bioEl,biomeAt(pos,activeMap).label)
-   notify('STARK TOWER HANGAR   /   Hold W+Shift or press [G] on the launch rail to catapult out through the bay doors!',3.4)
+   notify('STARK LAUNCH HANGAR & GARAGE   /   Suit-Up Gantry [G] · Hall of Armor · Hold W+Shift on Launch Pad to catapult out!',3.4)
  }
  function launchFromHangarExit(){
    if(actions.dead)return
+   const ph=WORLD_LANDMARKS.penthouse
    const hgY=worldExp?.hangarY||146
-   const alreadyInHangar=activeMap==='city'&&!worldExp?.garage?.isInside?.(pos)&&Math.abs(pos.x-52)<34&&Math.abs(pos.y-hgY)<14&&pos.z>=-32&&pos.z<=34
+   const alreadyInHangar=activeMap==='city'&&Math.abs(pos.x-ph.x)<34&&Math.abs(pos.y-hgY)<14&&pos.z>=ph.z-32&&pos.z<=ph.z+34
    const savedX=pos.x,savedZ=pos.z
    gantry?.closeSwitcher?.(false)
    worldExp?.garage?.closeElevator?.(false)
    setActiveMap('city')
-   syncGarageIsolation(false)
-   if(worldExp?.garage)worldExp.garage.root.visible=false
    if(prehensile?.active)prehensile.reset()
    stats.flush();clearKeys();gear.clear();clearMotion();f1.clear()
    visorOff()
    // Real physical catapult launch straight down the illuminated runway out through the open diamond bay doors (no teleport out!)
-   const startZ=alreadyInHangar?clamp(savedZ,-22,22):-12
-   const startX=alreadyInHangar?clamp(savedX,46,58):52
+   const startZ=alreadyInHangar?clamp(savedZ,ph.z-22,ph.z+22):ph.z-12
+   const startX=alreadyInHangar?clamp(savedX,ph.x-6,ph.x+6):ph.x
    pos.set(startX,hgY+.22,startZ)
    yaw=Math.PI;pitch=.02;flying=true;landed=false;diving=false;opening=1;launchAge=0;launchAssist=false;deckLoad=0
    vel.set(0,.4,22)
@@ -1811,20 +1812,19 @@ async function launch(){
  function handleStarkElevatorFloor(floorId){
    sound.click?.()
    if(floorId==='penthouse'){visitPenthouse();reclaimLockAfterOverlay();return}
-   if(floorId==='hangar'){visitHangar();reclaimLockAfterOverlay();return}
-   if(floorId==='garage'){visitGarage();reclaimLockAfterOverlay();return}
+   if(floorId==='hangar'||floorId==='garage'){visitHangar();reclaimLockAfterOverlay();return}
    if(floorId==='lobby'){
+     const ph=WORLD_LANDMARKS.penthouse
      gantry?.closeSwitcher?.(false)
      worldExp?.garage?.closeElevator?.(false)
      setActiveMap('city')
      syncGarageIsolation(false)
-     if(worldExp?.garage)worldExp.garage.root.visible=false
      if(veronica?.active||veronica?.dropping)veronica.reset()
      if(prehensile?.active)prehensile.reset()
      stats.flush();clearKeys();gear.clear();clearMotion();f1.clear()
      visorOff()
-     pos.set(52,1.4,18);vel.setScalar(0)
-     yaw=0;pitch=-.02;flying=false;landed=true;diving=false
+     pos.set(ph.x,1.4,ph.z+18);vel.setScalar(0)
+     yaw=Math.PI;pitch=-.02;flying=false;landed=true;diving=false
      heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
      hints=0;stats.anchor();view.shadow()
      const bioEl=by('biomeTag');if(bioEl)setText(bioEl,biomeAt(pos,activeMap).label)
@@ -1841,6 +1841,10 @@ async function launch(){
      openArcade:(gameId='tetris')=>{
        penthouseActivity=null
        starkArcade?.open(gameId)
+     },
+     openChess:()=>{
+       penthouseActivity=null
+       starkChess?.open()
      },
      toggleLoungeSofa:(seat)=>{
        if(penthouseActivity?.kind==='sofa'){
@@ -2190,7 +2194,7 @@ async function launch(){
  }
  let lastLockObj=null
  function overlayOpen(){
-   return !!(skillWheel?.isOpen||radialWheel?.isOpen||progression?.isOpen||keybinds?.isOpen||suitForge?.isOpen||starkArcade?.isOpen||photoMode?.active||gantry?.isSwitcherOpen||garageSuitUp?.active||worldExp?.garage?.isElevatorOpen||hall?.active)
+   return !!(skillWheel?.isOpen||radialWheel?.isOpen||progression?.isOpen||keybinds?.isOpen||suitForge?.isOpen||starkArcade?.isOpen||starkChess?.isOpen||photoMode?.active||gantry?.isSwitcherOpen||garageSuitUp?.active||worldExp?.garage?.isElevatorOpen||hall?.active)
  }
  const lockGuard=createLockGuard({onPause:pause})
  document.addEventListener('pointerlockchange',()=>{
@@ -2261,8 +2265,7 @@ async function launch(){
      if(k==='Escape'||keybinds.matches('interact',e)){e.preventDefault();worldExp.garage.closeElevator(true);return}
      if(k==='Digit1'){e.preventDefault();worldExp.garage.closeElevator(false);handleStarkElevatorFloor('penthouse');return}
      if(k==='Digit2'){e.preventDefault();worldExp.garage.closeElevator(false);handleStarkElevatorFloor('hangar');return}
-     if(k==='Digit3'){e.preventDefault();worldExp.garage.closeElevator(false);handleStarkElevatorFloor('garage');return}
-     if(k==='Digit4'){e.preventDefault();worldExp.garage.closeElevator(false);handleStarkElevatorFloor('lobby');return}
+     if(k==='Digit3'){e.preventDefault();worldExp.garage.closeElevator(false);handleStarkElevatorFloor('lobby');return}
      return
    }
    if(gantry.isSwitcherOpen){
@@ -2414,6 +2417,10 @@ async function launch(){
      if(k==='Escape'){e.preventDefault();starkArcade.close()}
      return
    }
+   if(starkChess?.isOpen){
+     if(k==='Escape'){e.preventDefault();starkChess.close()}
+     return
+   }
    if(penthouseActivity&&(k==='Escape'||k==='Space'||k==='KeyW'||k==='KeyA'||k==='KeyS'||k==='KeyD')){
      const exited=penthouseActivity.kind
      penthouseActivity=null
@@ -2482,9 +2489,9 @@ async function launch(){
      if(gantry.occupied){e.preventDefault();gantry.toggleSwitcher();return}
      if(workshopNpcs?.interact(pos)){e.preventDefault();return}
      if(worldExp?.interact?.(pos,makeWorldInteractHandlers())){e.preventDefault();sound.click?.();return}
-     if(inStarkInterior||worldExp?.garage?.isInside?.(pos)){
+     if(inStarkInterior){
        e.preventDefault()
-       if(k==='KeyG')notify('STARK TOWER   /   Walk closer to Arcade, Sofa, Bar, Jukebox, Telescope, Holo-Table or Elevator',1.6)
+       if(k==='KeyG')notify('STARK TOWER   /   Walk closer to Suit-Up Gantry, Forge, Tech Terminal, Launch Pad, or Glass Elevator',1.6)
        return
      }
    }
@@ -3039,13 +3046,14 @@ async function launch(){
      return
    }
    if(towerLaunch.active){
+     const ph=WORLD_LANDMARKS.penthouse
      towerLaunch.t+=dt
      const u=clamp(towerLaunch.t/towerLaunch.dur,0,1)
      const smooth=u*u*(3-2*u)
      const spd=18+46*smooth
-     pos.x=damp(pos.x,52,10,dt)
+     pos.x=damp(pos.x,ph.x,10,dt)
      pos.z+=spd*dt
-     const clearPortal=pos.z>26
+     const clearPortal=pos.z>ph.z+26
      if(clearPortal)pos.y+=(4.5+5.5*u)*dt
      else pos.y=damp(pos.y,towerLaunch.startY+.42,8,dt)
      vel.set(0,clearPortal?6.8:.4,spd)
@@ -3055,7 +3063,7 @@ async function launch(){
      shake=Math.max(shake,.04*(1-u*.45))
      heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
      worldExp?.setLaunchWave?.(u)
-     if(u>=1||pos.z>=62){
+     if(u>=1||pos.z>=ph.z+62){
        towerLaunch.active=false
        worldExp?.setLaunchWave?.(-1)
        vel.set(0,7.2,Math.min(kit.boost,52))
@@ -3076,24 +3084,22 @@ async function launch(){
      const ctrl=model.controls,sens=ctrl.sensitivity||1,inv=ctrl.invertY?-1:1
      lookMove(mouseEdgeX*dt*820*sens,mouseEdgeY*dt*520*sens*inv)
    }
-   // Check active launch pad: Stark Tower Launch Hangar runway, B1 Garage launch tunnel, or legacy deck.
+   // Sole Stark Tower launch pad: fused Launch Hangar & Garage runway (legacy deck preserved as fallback).
+   const ph=WORLD_LANDMARKS.penthouse
    const hgY=worldExp?.hangarY||146
-   const onHangarPad=activeMap==='city'&&!flying&&Math.abs(pos.x-52)<6.5&&pos.z>=-24&&pos.z<=28&&Math.abs(pos.y-(hgY+.17))<.55
-   const onGaragePad=activeMap==='city'&&!flying&&!!worldExp?.garage?.isInside?.(pos)&&Math.abs(pos.x-52)<5.6&&pos.z>=10&&pos.z<=89&&Math.abs(pos.y+42)<.45
+   const onHangarPad=activeMap==='city'&&!flying&&Math.abs(pos.x-ph.x)<6.5&&pos.z>=ph.z-16&&pos.z<=ph.z+28&&Math.abs(pos.y-(hgY+.17))<.55
    const onLegacyDeck=!flying&&Math.abs(pos.x-deck.x)<4.4&&pos.z<=deck.apron&&pos.z>deck.exit&&Math.abs(pos.y-deck.top-.17)<.22
    if(onLegacyDeck&&hitCount&&time>=nextPadCheck)checkPad()
    const activePad=onHangarPad
-     ?{id:'hangar',x:52,dirX:0,dirZ:1,inEntryZone:true,padOpen:true}
-     :onGaragePad
-       ?{id:'garage',x:52,dirX:0,dirZ:1,inEntryZone:true,padOpen:true}
-       :{id:'legacy',x:deck.x,dirX:0,dirZ:-1,inEntryZone:pos.z>deck.lift,padOpen:padOpen&&checkPad()}
+     ?{id:'hangar',x:ph.x,dirX:0,dirZ:1,inEntryZone:true,padOpen:true}
+     :{id:'legacy',x:deck.x,dirX:0,dirZ:-1,inEntryZone:pos.z>deck.lift,padOpen:padOpen&&checkPad()}
    const padEval=evaluateLaunchPadState({
      pad:activePad,
      pos,
      yaw,
      pitch,
      dt,
-     onDeck:onHangarPad||onGaragePad||onLegacyDeck,
+     onDeck:onHangarPad||onLegacyDeck,
      padOpen:activePad.padOpen,
      launchAssist,
      deckLoad,
@@ -3626,10 +3632,6 @@ async function launch(){
        camera.up.copy(up)
        camera.lookAt(base.clone().addScaledVector(heading,7.5))
      }
-     if(shake>.001){
-       camera.rotation.x+=shake*Math.sin(shakeTime*83)*.03
-       camera.rotation.z+=shake*Math.cos(shakeTime*95)*.025
-     }
      camera.updateProjectionMatrix();camera.updateMatrixWorld()
      return
    }else{
@@ -3662,11 +3664,18 @@ async function launch(){
      const runwayLens=pushIn*(1-aim)*(1-orbit)
      const tunnel=launchChase*(1-aim)*(1-orbit)*(1-fire)
      const speedNow=vel.length()
+     const altNow=pos.y-land.ground(pos.x,pos.z)
      const camFeel=computeFlightCameraModifiers({
        flying,speed:speedNow,boost,aim,orbit,tracking,diving,
-       accel:cameraAccel,turn,bank,altitude:pos.y-land.ground(pos.x,pos.z),
+       accel:cameraAccel,turn,bank,altitude:altNow,
        airbraking:lastAirbraking,ignitionKick,proximity:proximityRush
      })
+     const boostedFlying=!!(flying&&wasBoost&&boost>.01)
+     const feel=cameraFeel.update({
+       dt,speedMs:speedNow,flying,boost,boosting:boostedFlying,aim,orbit,turn,bank,
+       accelMs2:cameraAccel,pitchRad:pitch,diving,altitude:altNow,inGarage:garageHidden
+     })
+     scene.userData.radialBlurIntensity=feel.radialIntensity
      const hbActive=!!veronica?.active
      const ultFocus=kit?.rivals&&rivals?.ultWindup>0?1-rivals.ultWindup/.56:kit?.model51&&model51?.ultWindup>0?1-model51.ultWindup/.62:0
      const unibeamOn=Math.max(core,kit?.rivals&&rivals?.unibeamActive?1:0,kit?.model51&&model51?.beamActive?1:0,atmosphere?.unibeamOverdrive?1:0,chargedBeamState.continuousActive?1:0)
@@ -3679,9 +3688,9 @@ async function launch(){
        sweepView,rollView,tracking,opening,tunnel,runwayLens,glide,plantView,orbit,melee:meleeView,
        fovBoost:camFeel.fovBoost,distLag:camFeel.distLag,turnLead:camFeel.turnLead,rollBoost:camFeel.rollBoost
      })
-     const desired=penthouseActivity?.kind==='telescope'?22:penthouseActivity?.kind==='sofa'?66:(rivalsCam.fov+4.2*aero.front.gain+Math.sin(aero.flip*.5)**2*6)
-     camera.fov=damp(camera.fov,desired,7.6,dt)
-     camDist=damp(camDist,penthouseActivity?.kind==='telescope'?0.2:penthouseActivity?.kind==='sofa'?3.6:rivalsCam.dist,7.2,dt)
+     const rawDesiredFov=penthouseActivity?.kind==='telescope'?22:penthouseActivity?.kind==='sofa'?66:Math.min(cameraFeel.config.maxFov,Math.max(rivalsCam.fov,feel.targetFov)+4.2*aero.front.gain+Math.sin(aero.flip*.5)**2*6)
+     const nextFov=damp(camera.fov,rawDesiredFov,7.6,dt)
+     camDist=damp(camDist,penthouseActivity?.kind==='telescope'?0.2:penthouseActivity?.kind==='sofa'?3.6:(rivalsCam.dist+feel.pullback),7.2,dt)
      offset=damp(offset,penthouseActivity?.kind==='telescope'?0:rivalsCam.lateralOffset,7.6,dt)
      const base=pos.clone().addScaledVector(up,rivalsCam.baseHeight)
      const vertical=new V().crossVectors(lateral,heading)
@@ -3721,21 +3730,27 @@ async function launch(){
      camera.position.y=Math.max(camera.position.y,land.ground(camera.position.x,camera.position.z)+.21)
      const speed=vel.length(),accel=dt>1e-4?(speed-cameraSpeed)/dt:0
      cameraSpeed=speed;cameraAccel=damp(cameraAccel,accel,5.5,dt)
-     const shakeTarget=flightShakeLoad({flying,speed,boost,drift:aero.drift,slip:aero.slip,roll:aero.roll,acceleration:cameraAccel,aim})
-     flightShake=damp(flightShake,shakeTarget,shakeTarget>flightShake?7.5:3.2,dt)
+     const shakeTarget=flightShakeLoad({flying,speed,maxSpeedMs:THRUSTER_MAX_FLIGHT_SPEED,boost,boosting:boostedFlying,drift:aero.drift,slip:aero.slip,roll:aero.roll,acceleration:cameraAccel,aim})
+     flightShake=boostedFlying?damp(flightShake,shakeTarget,shakeTarget>flightShake?7.5:3.2,dt):0
+     const activeShake=boostedFlying?shake:0
      const cameraDamp=1-aim*.68
-     const vibX=(Math.sin(shakeTime*4.2)+.28*Math.sin(shakeTime*7.1+1.7))*flightShake*.006*cameraDamp
-     const vibY=(Math.sin(shakeTime*5.1+2.1)+.22*Math.sin(shakeTime*8.2))*flightShake*.0045*cameraDamp
-     const vibZ=Math.sin(shakeTime*3.4+1.1)*flightShake*.003*cameraDamp
-     const rollAngle=rivalsCam.rollAngle+(.062*Math.sin(aero.roll)+shake*Math.cos(shakeTime*95)*.045+Math.sin(shakeTime*4.8)*flightShake*.012*cameraDamp)*(1-meleeView*.9)
+     const vibX=boostedFlying?((Math.sin(shakeTime*4.2)+.28*Math.sin(shakeTime*7.1+1.7))*flightShake*.006*cameraDamp+feel.shakeX):0
+     const vibY=boostedFlying?((Math.sin(shakeTime*5.1+2.1)+.22*Math.sin(shakeTime*8.2))*flightShake*.0045*cameraDamp+feel.shakeY):0
+     const vibZ=boostedFlying?(Math.sin(shakeTime*3.4+1.1)*flightShake*.003*cameraDamp+feel.shakeZ):0
+     const maxBankRad=cameraFeel.config.maxBankDeg*(Math.PI/180)
+     const rawBank=Math.abs(aero.roll)>0.02
+       ?(rivalsCam.rollAngle+(.062*Math.sin(aero.roll)+activeShake*Math.cos(shakeTime*95)*.045+Math.sin(shakeTime*4.8)*flightShake*.012*cameraDamp)*(1-meleeView*.9))
+       :clamp(rivalsCam.rollAngle*0.45+feel.bankRad+activeShake*Math.cos(shakeTime*95)*.035+Math.sin(shakeTime*4.8)*flightShake*.01*cameraDamp,-maxBankRad,maxBankRad)*(1-meleeView*.9)
+     const rollAngle=rawBank
      if(visor.fpv&&!pier.riding&&!actions.dead){
        hero.root.visible=false
+       cameraFeel.applyFovIfChanged(camera,nextFov)
        visor.applyCamera(pos,heading,lateral,up,yaw,pitch,rollAngle,boost,aim,vibX,vibY)
        return
      }
      camera.position.addScaledVector(lateral,vibX).addScaledVector(up,vibY).addScaledVector(heading,vibZ)
      hero.root.visible=d>.78&&(!prehensile?.active||prehensile.calling)
-     camera.rotation.set(pitch-rise-0.0405*runwayLens+shake*Math.sin(shakeTime*83)*.047+vibY*.72,yaw+vibX*.7,rollAngle,'YXZ')
+     camera.rotation.set(pitch+feel.pitchComp-rise-0.0405*runwayLens+activeShake*Math.sin(shakeTime*83)*.047+vibY*.72+(boostedFlying?feel.shakePitch:0),yaw+vibX*.7+(boostedFlying?feel.shakeYaw:0),rollAngle,'YXZ')
      if(pass>.001){
        const saved=camera.quaternion.clone()
        camera.lookAt(eye())
@@ -3758,6 +3773,9 @@ async function launch(){
        camera.lookAt(eye().addScaledVector(direction(yaw,0),.91))
        camera.quaternion.slerp(saved,1-orbit)
      }
+     cameraFeel.applyFovIfChanged(camera,nextFov)
+     camera.updateMatrixWorld()
+     return
    }
    camera.updateProjectionMatrix();camera.updateMatrixWorld()
  }
@@ -4138,6 +4156,8 @@ async function launch(){
    lastVideo=key
    scale=1;since=frameCount=recovery=0
    view.configure(v)
+   atmosphereClouds?.setEnabled?.(v.cloudRibbons!==false)
+   cameraFeel?.setRadialEnabled?.(v.radialBlur!==false)
    fx.quality(v.preset);hero.quality?.(v.preset)
    if(mode==='pause')view.render(time,pos,0,0,vel)
  }
@@ -4146,6 +4166,8 @@ async function launch(){
    before:()=>{if(mode==='play')pause();clearKeys()},
    onSettingChange:(grp,id,val)=>{
      if(grp==='video'&&id==='autoRepairCity')damageControl?.setEnabled?.(!!val)
+     if(grp==='video'&&id==='cloudRibbons')atmosphereClouds?.setEnabled?.(!!val)
+     if(grp==='video'&&id==='radialBlur')cameraFeel?.setRadialEnabled?.(!!val)
      if(grp==='audio'&&id==='adaptiveMusic')adaptiveMusic?.setEnabled?.(!!val)
    },
    onExportProfile:()=>({
@@ -4606,17 +4628,12 @@ async function launch(){
          })
          gantry.update(dt,time,pos,flying,landed)
        }
-       const inGarageNow=activeMap==='city'&&!!worldExp?.garage?.isInside?.(pos)
-       syncGarageIsolation(inGarageNow)
-       if(inGarageNow){
-         if(!worldExp.garage.realArmorsLoaded)worldExp.garage.stepPopulateArmors?.(i=>bay.statue?.(i)??null,1)
-         worldExp.garage.update(dt,time,pos,true)
+       const ph=WORLD_LANDMARKS.penthouse,hgY=worldExp?.hangarY||146
+       const nearHangarGantry=activeMap==='city'&&Math.hypot(pos.x-ph.x,pos.z-ph.z)<95&&Math.abs(pos.y-(hgY+6))<36
+       syncGarageIsolation(nearHangarGantry)
+       if(nearHangarGantry){
+         worldExp?.populateHangarArmors?.(i=>bay.statue?.(i)??null)
          garageSuitUp?.update?.(dt,null,{gantryOccupied:gantry.occupied})
-         if(worldExp.garage.atExitBay?.(pos)){
-           launchFromGarageExit()
-         }
-       }else if(worldExp?.garage?.root?.visible){
-         worldExp.garage.root.visible=false
        }
        if(externalFight()!==encounterVisible){
          encounterVisible=!encounterVisible
@@ -4680,6 +4697,21 @@ async function launch(){
        crowd.update(dt,pos,land.ground);pier.drawGuests(pos,camera)
        if(blocks.update(dt))view.shadow()
        debris.update(dt,camera)
+       atmosphereClouds.update(dt,scene.userData.climate,garageHidden,activeMap)
+       cityLandmarks.update(dt,camera.position.y,activeMap)
+       livingTraffic.update(dt,{activeMap,cameraY:camera.position.y,nightBoost:view.night?1:view.dusk?0.55:0})
+       const riverLevel=scene.userData.flood?.level??-5.02
+       waterBoats.update(dt,{waterY:riverLevel,activeMap})
+       const wakeState=waterWake.update(dt,{
+         pos,vel,camera,waterY:riverLevel,
+         isOverWater:!!land.ground.isWater?.(pos.x,pos.z),
+         boost,flying,activeMap
+       })
+       scene.userData.waterThrusterIntensity=wakeState.thrusterGlow
+       if(kit?.color!=null)scene.userData.waterThrusterColor=kit.color
+     }else{
+       atmosphereClouds.update(dt,scene.userData.climate,true,activeMap)
+       scene.userData.waterThrusterIntensity=0
      }
      stats.update(dt,flying,landed,port.carry)
      const soundM51Primary=resolveModel51PrimaryWeaponMode({isModel51:!!kit?.model51,model51Mode:model51?.mode,powerMode:powerRouter?.mode})
@@ -4692,7 +4724,7 @@ async function launch(){
    scheduleNext()
  }
  addEventListener('resize',()=>{if(mode==='pause')view.render(time,pos)})
- if(DEBUG)window.pilot={preflight,touch,carrier,deckFight,invasion,arena,hall,gantry,garageSuitUp,visor,bosses,heavyUnits,landmarks2,damageControl,workshopNpcs,adaptiveMusic,menuGroups,advancedCombat,prehensile,atmosphere,chargedBeam:chargedBeamState,chargedBeamFx,wristLaser:wristLaserState,wristLaserFx,rivals,model51,jarvisVoice,progression,dynamicEvents,suitSigs,keybinds,photoMode,radialWheel,skillWheel,visitMeridian,visitGrandPrix,visitPenthouse,visitHangar,visitGarage,visitArctic,setActiveMap,get activeMap(){return activeMap},get model51Skin(){return model51Skin},worldExp,veronica,suitForge,starkArcade,castWingman,grapple,powerRouter,f1,sound,options,pad,fx,projectiles,missiles,rounds,works30,pier,stats,acro,bay,port,actions,setSuit,applyModel51Skin,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,damageAll,play,pause,pose,motion,cameraFrame,shoot,shootButton,step(sec){frame(prev+sec*1000)},
+ if(DEBUG)window.pilot={preflight,touch,carrier,deckFight,invasion,arena,hall,gantry,garageSuitUp,visor,bosses,heavyUnits,landmarks2,damageControl,workshopNpcs,adaptiveMusic,menuGroups,advancedCombat,prehensile,atmosphere,atmosphereClouds,cameraFeel,cityLandmarks,livingTraffic,waterBoats,waterWake,chargedBeam:chargedBeamState,chargedBeamFx,wristLaser:wristLaserState,wristLaserFx,rivals,model51,jarvisVoice,progression,dynamicEvents,suitSigs,keybinds,photoMode,radialWheel,skillWheel,visitMeridian,visitGrandPrix,visitPenthouse,visitHangar,visitGarage,visitArctic,setActiveMap,get activeMap(){return activeMap},get model51Skin(){return model51Skin},worldExp,veronica,suitForge,starkArcade,starkChess,castWingman,grapple,powerRouter,f1,sound,options,pad,fx,projectiles,missiles,rounds,works30,pier,stats,acro,bay,port,actions,setSuit,applyModel51Skin,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,damageAll,play,pause,pose,motion,cameraFrame,shoot,shootButton,step(sec){frame(prev+sec*1000)},
   look(a,b){yaw=a;pitch=b}, setFly(v){flying=v},state:()=>({mode,suit,aim,fire,lmb,rmb,chargedBeam:{...chargedBeamState},cameraDist:camera.position.distanceTo(pos),cameraFov:camera.fov,dusk:view.dusk,night:view.night,wingCarry,launchAssist,kneel,flare,brace,glideAge,glidePose,glidePrep,glideSide,combat:actions.stats(),equipment:gear.stats(),hitCount,drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,maneuver:acro.name||aero.label,position:pos.toArray(),speed:vel.length(),flying,landed,power,boost,shockCD,time,yaw,pitch,scale,lastfps,render:{...scene.userData.frameInfo},mem:{...view.renderer.info.memory}})}
  scheduleNext()
 }

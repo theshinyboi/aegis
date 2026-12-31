@@ -873,8 +873,30 @@ export function createCrowd(scene,city) {
       if(!moved)break
     }
   }
+  let highAltCulled=false
   function update(dt,playerPosition,ground=city.ground){
     const camera=scene.userData.crowdCamera
+    const altY=Math.max(playerPosition.y,camera?camera.position.y*0.85:0)
+    // Altitude LOD/culling above ~120m: hide street crowds and skip sim cost at skyscraper altitude
+    if(altY>(highAltCulled?116:124)){
+      if(!highAltCulled){
+        highAltCulled=true
+        actors.begin()
+        active.length=0
+        visible=running=alerted=0
+        actors.budget(active)
+        for(const [ped,slot] of gtaAssigned.entries()){
+          slot.wrapper.visible=false
+          let bucket=gtaFreeByType.get(slot.archId)
+          if(!bucket){bucket=[];gtaFreeByType.set(slot.archId,bucket)}
+          bucket.push(slot)
+          gtaAssigned.delete(ped)
+        }
+        actors.end()
+      }
+      return
+    }
+    highAltCulled=false
     if(camera)frameView(camera)
     time+=dt;visible=running=alerted=0
     actors.begin()

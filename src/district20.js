@@ -114,6 +114,19 @@ function overlaps(point,radius){
   return false
 }
 
+// Subway / metro headhouses removed per user request; Horologium clocks & waterfront cranes remain.
+export const DISTRICT20_HEADHOUSES = []
+
+export const DISTRICT20_CLOCKS = [
+  { id: 'horologium-west', x: -24.65, z: 284.5, scale: 1, halfW: 2.0, halfD: 2.0 },
+  { id: 'horologium-east', x: 16.29, z: 313, scale: 0.68, halfW: 2.0 * 0.68, halfD: 2.0 * 0.68 },
+  { id: 'horologium-quay', x: -122, z: 107, scale: 1, halfW: 2.0, halfD: 2.0 }
+]
+
+export const DISTRICT20_STRUCTURES = [
+  ...DISTRICT20_CLOCKS.map(c => ({ ...c, kind: 'clock' }))
+]
+
 export function district20({pool,put,object,texture,rot,shade}){
   if(!enabled19('district20'))return
   const paint=new T.MeshLambertMaterial({vertexColors:true})
@@ -143,7 +156,7 @@ export function district20({pool,put,object,texture,rot,shade}){
     return {hull,label,o}
   }
 
-  for(const [x,z,id,s] of [[-20.1,269.8,0,1],[52,316.35,0,.865],[-122,126,1,1]]){
+  for(const {x,z,signId:id,scale:s} of DISTRICT20_HEADHOUSES){
     const {hull,label}=add(platform,x,z,s,9.5,9.4,14.8)
     hull(0,2.07,0,8.7,4.14,12.85)
     hull(0,4.86,0,9.34,2.12,14.03)
@@ -156,7 +169,7 @@ export function district20({pool,put,object,texture,rot,shade}){
       label(signs[id],4.51,7.003,8.59,.95,a)
     }
   }
-  for(const [x,z,s] of [[-24.65,284.5,1],[16.29,313,.68],[-122,107,1]]){
+  for(const {x,z,scale:s} of DISTRICT20_CLOCKS){
     const {hull,label,o}=add(tower,x,z,s,4,16.9,4)
     for(let i=0;i<4;i++){
       const a=i*Math.PI/2,dx=Math.sin(a),dz=Math.cos(a)

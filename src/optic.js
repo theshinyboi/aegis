@@ -1,5 +1,7 @@
 import {stratus} from './stratus.js'
 import {computeRayTraceParams,classifyMaterialReflectivity} from './engine-platform.js'
+import {evaluateAtmosphereMood,ATMOSPHERE_CONFIG} from './atmosphere-clouds.js'
+import {RADIAL_BLUR_CONFIG} from './camera-feel.js'
 import * as T from 'three'
 
 function detectSoftwareGl(renderer){
@@ -189,15 +191,31 @@ export function optics(renderer){
    rtStrength:{value:0},
    rtGiStrength:{value:0},
    rtMaxDist:{value:0},
-   sharpenAmt:{value:0}
+   sharpenAmt:{value:0},
+   // Dual-tone height + distance exponential atmospheric fog (Upgrade 1)
+   fogSunColor:{value:new T.Color(0xf7c589)},
+   fogHazeColor:{value:new T.Color(0x6e85a6)},
+   fogParams:{value:new T.Vector4(0.00048,0.0082,2.2,4.6)},
+   fogMaxAmt:{value:0.86},
+   // High-speed Radial Motion Blur & subtle corner RGB chromatic aberration (Upgrade 2)
+   uRadialEnabled:{value:true},
+   uRadialIntensity:{value:0},
+   uRadialCenter:{value:new T.Vector2(RADIAL_BLUR_CONFIG.centerX,RADIAL_BLUR_CONFIG.centerY)},
+   uAspect:{value:16/9},
+   uRadialSamples:{value:RADIAL_BLUR_CONFIG.samples},
+   uChromaticMaxPx:{value:RADIAL_BLUR_CONFIG.chromaticMaxPx}
  },vertexShader:vert,
  fragmentShader:`varying vec2 v;uniform sampler2D src,depth,lights,mist,reflectMask;
- uniform float weather,night,adapt,speedLines,cloudTime,sharpenAmt;
- uniform bool contactOn,bloomOn,cloudsOn,rtEnabled;
+ uniform float weather,night,adapt,speedLines,cloudTime,sharpenAmt,fogMaxAmt;
+ uniform float uRadialIntensity,uAspect,uChromaticMaxPx;
+ uniform int uRadialSamples;
+ uniform vec2 uRadialCenter;
+ uniform bool contactOn,bloomOn,cloudsOn,rtEnabled,uRadialEnabled;
  uniform int rtSsrSteps,rtRefineSteps,rtGiRays;
  uniform float rtStrength,rtGiStrength,rtMaxDist;
  uniform vec2 pixel;
- uniform mat4 rays,projMat,projInv;uniform vec3 origin,atmos,hazeColor,sunDir;
+ uniform mat4 rays,projMat,projInv;uniform vec3 origin,atmos,hazeColor,sunDir,fogSunColor,fogHazeColor;
+ uniform vec4 fogParams;
 
  // Exact depth linearization for camera near=0.2, far=9200
  float zAt(vec2 uv){float z=texture2D(depth,clamp(uv,0.001,0.999)).r;return .2/(1.-.99997826*z);}
@@ -230,6 +248,39 @@ export function optics(renderer){
  void main(){
    vec3 c=texture2D(src,v).rgb;
    float z=zAt(v);
+   // High-speed Radial Motion Blur + Subtle Corner RGB Chromatic Aberration
+   // Aspect-corrected radial mask protects center ~20% so suit & aiming reticle stay razor-sharp.
+   if(uRadialEnabled&&uRadialIntensity>0.004){
+     vec2 rel=v-uRadialCenter;
+     vec2 scaled=rel*vec2(uAspect,1.0);
+     float dist=length(scaled);
+     float rMask=smoothstep(0.18,0.72,dist);
+     if(rMask>0.002){
+       int sampleCount=clamp(uRadialSamples,4,14);
+       float blurWeight=rMask*uRadialIntensity;
+       // Pull radial blur samples inward along the viewport vector from edges toward center
+       vec2 stepUv=-rel*(blurWeight*0.088/float(sampleCount));
+       vec3 accum=c*1.45;
+       float wSum=1.45;
+       for(int i=1;i<14;i++){
+         if(i>=sampleCount)break;
+         float fi=float(i)/float(sampleCount);
+         float tapW=1.0-fi*0.62;
+         vec2 suv=clamp(v+stepUv*float(i),vec2(0.001),vec2(0.999));
+         accum+=texture2D(src,suv).rgb*tapW;
+         wSum+=tapW;
+       }
+       vec3 blurred=accum/wSum;
+       // Subtle 1-2px radial RGB chromatic aberration strictly gated to outer corners
+       float caPx=uChromaticMaxPx*blurWeight*smoothstep(0.32,0.88,dist);
+       vec2 caDir=(dist>0.0001?(rel/dist):vec2(0.0))*pixel*caPx;
+       float rCh=texture2D(src,clamp(v+caDir,vec2(0.001),vec2(0.999))).r;
+       float bCh=texture2D(src,clamp(v-caDir,vec2(0.001),vec2(0.999))).b;
+       blurred.r=mix(blurred.r,rCh,0.48);
+       blurred.b=mix(blurred.b,bCh,0.48);
+       c=mix(c,blurred,clamp(rMask*min(1.0,uRadialIntensity*1.35),0.0,0.94));
+     }
+   }
    float noiseJit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
    float angle=6.2831853*noiseJit;
 
@@ -365,13 +416,41 @@ export function optics(renderer){
        float w=smoothstep(-.26,.32,field)*(.94-abs(atmos.x-.52)*1.78);
        c*=1.-w*.24*(1.-smoothstep(680.,1500.,z))*(1.-smoothstep(205.,267.,surface.y));
      }
-     if(atmos.z>.004&&z<7500.){
-       vec3 ray=(rays*vec4(v*2.-1.,1.,1.)).xyz;
-       float span=min(2400.,z);
-       float from=clamp(1.16-origin.y*.009,0.,1.);
-       float to=clamp(1.16-(origin.y+ray.y*span)*.009,0.,1.);
-       float opticalDepth=span*.0026*atmos.z*(from+to)*.5;
-       c=mix(c,hazeColor*.93,.82*(1.-exp(-opticalDepth)));
+     // Dual-tone height + distance exponential atmospheric fog:
+     // streets & river canyons hold richer low-altitude haze while upper skyscraper spires remain crisp,
+     // and view-to-sun alignment blends warm horizon scatter with cooler slate/violet ambient haze.
+     if(z<8600.){
+       vec3 rayVec=(rays*vec4(v*2.-1.,1.,1.)).xyz;
+       float rayLen=max(0.0001,length(rayVec));
+       vec3 viewDir=rayVec/rayLen;
+       float worldDist=min(4200.,z*rayLen);
+       vec3 worldPos=origin+rayVec*z;
+       float fDensity=fogParams.x;
+       float fHeightFalloff=fogParams.y;
+       float fBaseHeight=fogParams.z;
+       float fScatterPow=fogParams.w;
+       // Integrate low-altitude density between camera and surface so canyons carry soft depth
+       float hSurf=exp(-max(0.,worldPos.y-fBaseHeight)*fHeightFalloff);
+       float hCam=exp(-max(0.,origin.y-fBaseHeight)*fHeightFalloff*0.65);
+       float heightAtten=mix(hSurf,0.5*(hSurf+hCam),0.32);
+       float horizFog=1.-exp(-max(0.,worldDist-24.)*fDensity);
+       // Subtle baseline far-distance aerial perspective keeps even upper spires blending gently into the horizon
+       float spireBlend=0.22*smoothstep(650.,3400.,worldDist);
+       float fogFactor=clamp(horizFog*clamp(heightAtten+spireBlend,0.,1.25),0.,fogMaxAmt);
+       float sunDot=max(dot(viewDir,normalize(sunDir)),0.);
+       float sunFactor=pow(sunDot,max(1.2,fScatterPow));
+       // Gently brighten near-horizon scatter toward the sky dome horizon so zero seam appears
+       float horizonLift=smoothstep(0.36,-0.04,viewDir.y);
+       vec3 dualFogCol=mix(fogHazeColor,fogSunColor,clamp(sunFactor*mix(0.68,1.0,horizonLift),0.,1.));
+       // Extra layered mist veil during Mist/Rain weather
+       if(atmos.z>.004){
+         float span=min(2400.,z);
+         float from=clamp(1.16-origin.y*.009,0.,1.);
+         float to=clamp(1.16-(origin.y+rayVec.y*span)*.009,0.,1.);
+         float opticalDepth=span*.0024*atmos.z*(from+to)*.5;
+         fogFactor=clamp(1.-(1.-fogFactor)*(1.-.78*(1.-exp(-opticalDepth))),0.,0.92);
+       }
+       c=mix(c,dualFogCol,fogFactor);
      }
    }
    float farGate=adapt*smoothstep(8.,34.,z);
@@ -423,6 +502,7 @@ export function optics(renderer){
  const lastCloudPos=new T.Vector3(1e6,0,0),lastCloudQuat=new T.Quaternion()
  const lastMaskPos=new T.Vector3(1e6,0,0),lastMaskQuat=new T.Quaternion()
  const frameInfo={calls:0,triangles:0,points:0,lines:0,frame:0}
+ const moodScratch={sunColor:[0,0,0],hazeColor:[0,0,0],cloudSun:[0,0,0],cloudShade:[0,0,0],density:0.00056,heightFalloff:0.0085,scatterPower:4.2,cloudOpacity:0.42}
  function configure(v,{isDesktop=false}={}){
   const u=lens.uniforms
   u.bloomOn.value=!!v.bloom
@@ -438,6 +518,7 @@ export function optics(renderer){
   u.rtGiStrength.value=rt.giStrength
   u.rtMaxDist.value=rt.maxDist
   u.sharpenAmt.value=isSoftwareGl?0:Math.max(0,Math.min(1,Number(v.sharpen)||0))
+  u.uRadialEnabled.value=v.radialBlur!==false
   const maxAa=isSoftwareGl?0:Math.min(renderer.capabilities.maxSamples||4,8)
   const samples=Math.max(0,Math.min(maxAa,Number(v.aa)||0))
   if(main.samples!==samples){
@@ -458,6 +539,7 @@ export function optics(renderer){
    glow.setSize(Math.max(1,Math.ceil(w/4)),Math.max(1,Math.ceil(h/4)))
    ping.setSize(glow.width,glow.height)
    texel.set(1/w,1/h)
+   lens.uniforms.uAspect.value=w/Math.max(1,h)
    lastCloudTime=-1
    lastMaskPos.set(1e6,0,0)
   }
@@ -469,6 +551,7 @@ export function optics(renderer){
   const ri=renderer.info.render
   frameInfo.calls=ri.calls;frameInfo.triangles=ri.triangles;frameInfo.points=ri.points;frameInfo.lines=ri.lines;frameInfo.frame=ri.frame
   const inGarage=!!scene.userData.inGarage
+  u.uRadialIntensity.value=inGarage?0:(scene.userData.radialBlurIntensity||0)
   if(u.rtEnabled.value&&!isSoftwareGl&&!inGarage){
     maskFrame++
     const movedMask=camera.position.distanceToSquared(lastMaskPos)>2.25||Math.abs(camera.quaternion.dot(lastMaskQuat))<0.9994
@@ -491,6 +574,17 @@ export function optics(renderer){
     u.origin.value.copy(camera.position)
     u.hazeColor.value.copy(scene.fog.color)
     u.atmos.value.set(climate.storm.value,climate.rain.value,climate.mist.value)
+    const mood=evaluateAtmosphereMood({
+      dusk:climate.dusk?.value??0,
+      night:climate.night?.value??0,
+      storm:climate.storm?.value??0,
+      rain:climate.rain?.value??0,
+      mist:climate.mist?.value??0
+    },moodScratch)
+    u.fogSunColor.value.setRGB(mood.sunColor[0],mood.sunColor[1],mood.sunColor[2])
+    u.fogHazeColor.value.setRGB(mood.hazeColor[0],mood.hazeColor[1],mood.hazeColor[2])
+    u.fogParams.value.set(mood.density,mood.heightFalloff,ATMOSPHERE_CONFIG.fog.baseHeight,mood.scatterPower)
+    u.fogMaxAmt.value=ATMOSPHERE_CONFIG.fog.maxFogAmount
     if(clouds){
       cloudFrame++
       const moved=camera.position.distanceToSquared(lastCloudPos)>.04||Math.abs(camera.quaternion.dot(lastCloudQuat))<0.99995

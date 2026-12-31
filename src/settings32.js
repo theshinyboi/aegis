@@ -30,7 +30,7 @@ export function computeBenchmarkStats(frameMsList){
 }
 
 const fresh=()=>({
- video:{...defaults('high'),adaptive:true,meter:false,autoRepairCity:true},
+ video:{...defaults('high'),adaptive:true,meter:false,autoRepairCity:true,radialBlur:true,cloudRibbons:true},
  audio:{master:1,ambience:1,flight:1,effects:1,ui:1,muted:false,adaptiveMusic:true},
  controls:{sensitivity:1,deadzone:.16,invertY:false,enabled:true,quadControls:true}
 })
@@ -99,6 +99,7 @@ export function makeOptions({model,sound,graphics,muted,meter,before,onBenchmark
      ${select('anisotropy','Texture filtering')}${select('reflections','Reflections')}
      ${select('clouds','Cloud detail')}${check('occlusion','Contact shadows')}
      ${check('bloom','Bloom')}${check('meter','FPS counter')}
+     ${check('radialBlur','Speed radial blur')}${check('cloudRibbons','Mid-altitude cloud ribbons')}
     </div>
     ${range('sharpen','Image sharpening (CAS)','Edge-aware sharpness for 4K & supersampling',0,100,5)}
     ${check('adaptive','Adaptive resolution','Lower render scale during sustained frame drops.')}
@@ -252,12 +253,13 @@ export function makeOptions({model,sound,graphics,muted,meter,before,onBenchmark
  })
  dlg.addEventListener('input',e=>{
    const el=e.target,id=el.id.slice(4)
-   if(!Object.hasOwn(model[tab],id))return
-   const val=el.type==='checkbox'?el.checked:el.type==='range'?+el.value/100:typeof model[tab][id]==='string'?el.value:+el.value
-   model[tab][id]=val
-   if(tab==='audio')applyAudio()
-   if(tab==='video')applyVideo()
-   onSettingChange?.(tab,id,val)
+   const group=el.closest('section[role="tabpanel"]')?.id?.slice(2)||tab
+   if(!group||!model[group]||!Object.hasOwn(model[group],id))return
+   const val=el.type==='checkbox'?el.checked:el.type==='range'?+el.value/100:typeof model[group][id]==='string'?el.value:+el.value
+   model[group][id]=val
+   if(group==='audio')applyAudio()
+   if(group==='video')applyVideo()
+   onSettingChange?.(group,id,val)
    sync();persist()
  })
  dlg.addEventListener('change',()=>sound.click())

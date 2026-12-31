@@ -54,6 +54,7 @@ async function loadFile(relPath, immutable = false, baseDir = '../dist/') {
 function resolveRoute(urlPath) {
   if (urlPath === '/' || urlPath === '/index.html') return { rel: 'web/index.html', immutable: false }
   if (urlPath === '/AEGIS.html') return { rel: 'AEGIS.html', immutable: false }
+  if (urlPath === '/diagnostics.html') return { rel: 'test/diagnostics.html', immutable: false, baseDir: '../' }
   if (urlPath === '/lab' || urlPath === '/lab/' || urlPath === '/Motion%20Lab.html') {
     return { rel: 'Motion Lab.html', immutable: false }
   }

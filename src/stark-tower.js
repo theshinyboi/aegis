@@ -347,7 +347,7 @@ export function buildStarkTower({
   phX=52,
   phY=188,
   hangarY=146,
-  phZ=0,
+  phZ=144,
   statue=null
 }={}){
   const tower=new T.Group()
@@ -432,12 +432,18 @@ export function buildStarkTower({
   }
 
   // =========================================================================
-  // 1. WATERFRONT STARK PLAZA & WALK-IN LOBBY BASE (y = 0 -> 14)
+  // 1. DRY-LAND STARK PLAZA & WALK-IN LOBBY BASE (y = 0 -> 14, Block 52, 144)
   // =========================================================================
-  addBox(86,2.4,86,0,0,0,titaniumDarkMat,{name:'Stark Plaza Foundation'})
-  addBox(84,.24,84,0,1.12,0,marbleLightMat,{name:'Stark Plaza Deck'})
-  for(const sx of [-38,38])addBox(.35,.26,80,sx,1.26,0,cyanGlow)
-  for(const sz of [-38,38])addBox(80,.26,.35,0,1.26,sz,cyanGlow)
+  // Seated solidly on Manhattan pavement (y = 0 -> 1.12) inside the 84m city block curbs
+  addBox(82,1.12,82,0,0.56,0,titaniumDarkMat,{name:'Stark Plaza Foundation'})
+  addBox(80,.18,80,0,1.21,0,marbleLightMat,{name:'Stark Plaza Deck'})
+  for(const sx of [-37.2,37.2])addBox(.35,.22,76,sx,1.32,0,cyanGlow)
+  for(const sz of [-37.2,37.2])addBox(76,.22,.35,0,1.32,sz,cyanGlow)
+  // Grand south granite entry steps bridging street sidewalk (y=0) up to plaza deck (y=1.2)
+  for(let st=0;st<4;st++){
+    const stepH=0.28
+    addBox(24,stepH,0.95,0,stepH*0.5+st*stepH,41.25-st*0.55,marbleLightMat,{name:`Stark Plaza Entry Step ${st+1}`})
+  }
 
   // Lobby structural columns & glass enclosure (y = 1.2 -> 14.0)
   addBox(64,1.2,64,0,14.0,0,titaniumDarkMat,{solid:true,name:'Lobby Ceiling Slab'})
@@ -577,9 +583,9 @@ export function buildStarkTower({
     runwayChevrons.push({mat:cMat,z:cz,idx:i})
   }
 
-  // --- CENTRAL ILLUMINATED CIRCULAR STARK TURNTABLE DAIS & DUM-E ARM (z = -21.5) ---
+  // --- CENTRAL ILLUMINATED CIRCULAR SUIT-UP GANTRY DAIS & ROBOT ARMS (z = -21.5) ---
   const turntable=new T.Group()
-  turntable.name='Stark Circular Workshop Turntable'
+  turntable.name='Stark Fused Hangar-Garage Suit-Up Gantry Dais'
   turntable.position.set(0,hangarY,-21.5)
   const ttBase=new T.Mesh(new T.CylinderGeometry(5.8,6.2,.24,36),titaniumDarkMat)
   ttBase.position.y=.12
@@ -590,7 +596,40 @@ export function buildStarkTower({
   turntable.add(ttBase,ttRingOuter,ttRingInner)
   tower.add(turntable)
 
-  // Dum-E Robotic Assistant Arm beside turntable
+  // Architectural North Garage Bulkhead Wall (eliminates dark exterior glass void behind Suit-Up Gantry)
+  const bulkheadMat=new T.MeshStandardMaterial({color:0x2a3545,metalness:.55,roughness:.44})
+  addBox(56,19.2,.6,0,hangarY+9.6,-29.8,bulkheadMat,{name:'Fused Hangar-Garage North Bulkhead'})
+  for(const rx of [-21,-13,-5,5,13,21]){
+    addBox(.55,18.8,.55,rx,hangarY+9.4,-29.35,titaniumLightMat)
+  }
+  for(const lx of [-8.8,8.8]){
+    addBox(.22,12.5,.22,lx,hangarY+6.6,-29.2,cyanGlow)
+  }
+  const bannerMesh=new T.Mesh(new T.PlaneGeometry(16.5,2.4),new T.MeshBasicMaterial({
+    map:makeHoloScreenTexture('STARK LAUNCH HANGAR  //  ARMOR GARAGE','#6cf2ff'),
+    transparent:true,opacity:.95,side:T.DoubleSide,toneMapped:false
+  }))
+  bannerMesh.position.set(0,hangarY+11.2,-29.15)
+  tower.add(bannerMesh)
+
+  // Workshop illumination so the 6-arm Suit-Up Gantry, 7-bay Hall of Armor & Supercars read crisply
+  const hangarFillLight=new T.PointLight(0xdcf4ff,2.1,72,1.35)
+  hangarFillLight.position.set(0,hangarY+12.2,-12)
+  const hallFillLight=new T.PointLight(0x88e8ff,1.9,44,1.4)
+  hallFillLight.position.set(17.5,hangarY+5.2,-1)
+  tower.add(hangarFillLight,hallFillLight)
+
+  // Overhead Industrial Bridge Crane & Gantry Hoist Truss framing the Suit-Up Gantry Dais
+  addBox(34,.75,1.4,0,hangarY+14.8,-21.5,titaniumDarkMat,{name:'Garage Overhead Bridge Crane'})
+  addBox(32,.18,.26,0,hangarY+14.35,-21.5,hazardYellowMat)
+  addBox(3.4,1.2,2.2,0,hangarY+13.9,-21.5,titaniumLightMat,{name:'Gantry Hoist Trolley'})
+  addBox(2.2,.16,1.6,0,hangarY+13.22,-21.5,cyanGlow)
+  for(const gx of [-16.5,16.5]){
+    addBox(.9,15.4,.9,gx,hangarY+7.7,-21.5,titaniumDarkMat)
+    addBox(.26,14.8,.26,gx-Math.sign(gx)*.52,hangarY+7.4,-21.5,cyanGlow)
+  }
+
+  // Dum-E Robotic Assistant Arm (west flank) & U Robotic Assistant Arm (east flank)
   const dume=new T.Group()
   dume.name='Dum-E Workshop Robotic Arm'
   dume.position.set(-7.6,hangarY,-19.8)
@@ -608,7 +647,13 @@ export function buildStarkTower({
   dume.add(dBase,dMast,dBoom)
   tower.add(dume)
 
-  // --- WEST WORKSHOP ZONE: CURVED BRUSHED-STEEL SUIT FORGE HOLO-DESK & RED TOOL CHESTS ---
+  const uArm=dume.clone()
+  uArm.name='U Secondary Workshop Arm'
+  uArm.position.set(7.6,hangarY,-19.8)
+  uArm.rotation.y=-PI*.35
+  tower.add(uArm)
+
+  // --- WEST WORKSHOP ZONE: SUIT FORGE HOLO-DESK, STARK TECH TERMINAL & RED TOOL CHESTS ---
   const forgeDesk=new T.Group()
   forgeDesk.name='Workshop Suit Forge Holo-Desk'
   forgeDesk.position.set(-16.8,hangarY,-4.5)
@@ -627,45 +672,108 @@ export function buildStarkTower({
   forgeDesk.add(deskSlab,deskTop,holoScreen,holoRing)
   tower.add(forgeDesk)
 
+  // Stark Tech Upgrade Terminal (West-South Garage Bay: x = -17.5, z = +10.5)
+  const techBay=new T.Group()
+  techBay.name='Stark Tech Upgrade Terminal'
+  techBay.position.set(-17.5,hangarY,10.5)
+  const techBase=new T.Mesh(new T.CylinderGeometry(2.2,2.4,.14,24),titaniumDarkMat)
+  techBase.position.y=.07
+  const techRing=new T.Mesh(new T.TorusGeometry(2.15,.06,8,28),amberGlow)
+  techRing.rotation.x=PI*.5;techRing.position.y=.16
+  const techDesk=new T.Mesh(new T.BoxGeometry(1.8,1.05,4.6),titaniumDarkMat)
+  techDesk.position.set(-.6,.58,0)
+  const techTop=new T.Mesh(new T.BoxGeometry(1.95,.1,4.8),titaniumLightMat)
+  techTop.position.set(-.6,1.14,0)
+  const techHoloMat=new T.MeshBasicMaterial({
+    map:makeHoloScreenTexture('STARK TECH // SYSTEMS','#ffb84d'),
+    transparent:true,opacity:.90,side:T.DoubleSide,toneMapped:false
+  })
+  const techScreen=new T.Mesh(new T.PlaneGeometry(3.6,2.0),techHoloMat)
+  techScreen.position.set(-.1,2.45,0);techScreen.rotation.y=PI*.5
+  techBay.add(techBase,techRing,techDesk,techTop,techScreen)
+  tower.add(techBay)
+
   // Industrial Red Stark Tool Chests & CNC Workbenches along West concrete wall
-  for(const tz of [-16.0,-11.5,6.5,12.5,18.5]){
+  for(const tz of [-16.0,-11.5,5.0,16.5,21.5]){
     addBox(1.8,1.55,3.2,-24.6,hangarY+.78,tz,redToolMat,{name:'Stark Red Tool Chest'})
     addBox(1.9,.12,3.3,-24.6,hangarY+1.60,tz,titaniumLightMat)
   }
-  for(const [bx,bz] of [[-14.5,10.5],[-21.0,2.2]]){
+  for(const [bx,bz] of [[-14.5,19.0],[-21.0,2.2]]){
     addBox(2.8,.12,1.3,bx,hangarY+.95,bz,titaniumLightMat)
     addBox(2.6,.55,1.1,bx,hangarY+.42,bz,hazardYellowMat)
   }
 
-  // --- EAST WORKSHOP ZONE: BACKLIT 7-BAY HALL OF ARMOR + 2 PARKED SUPERCARS ---
-  const hallBackX=25.8
-  addBox(3.8,6.6,34.0,hallBackX+1.4,hangarY+3.3,-1.0,titaniumDarkMat,{name:'Hall of Armor Recessed Housing'})
-  addBox(4.2,.52,34.6,hallBackX+1.2,hangarY+6.6,-1.0,titaniumLightMat)
-  addBox(4.2,.32,34.6,hallBackX+1.2,hangarY+.16,-1.0,titaniumLightMat)
+  // --- EAST WORKSHOP ZONE: DIAGNOSTIC RIG, BACKLIT 7-BAY HALL OF ARMOR & SUPERCAR SHOWROOM ---
+  // Diagnostic & Armor Overcharge Rig (North-East Garage Bay: x = +14.5, z = -17.5)
+  const diagRig=new T.Group()
+  diagRig.name='Stark Diagnostic & Overcharge Rig'
+  diagRig.position.set(14.5,hangarY,-17.5)
+  const diagPad=new T.Mesh(new T.CylinderGeometry(2.5,2.7,.16,24),titaniumDarkMat)
+  diagPad.position.y=.08
+  const diagRing=new T.Mesh(new T.TorusGeometry(2.35,.07,8,28),cyanGlow)
+  diagRing.rotation.x=PI*.5;diagRing.position.y=.18
+  for(const dx of [-2.35,2.35]){
+    const post=new T.Mesh(new T.BoxGeometry(.36,3.8,.55),titaniumLightMat)
+    post.position.set(dx,1.95,0)
+    const strip=new T.Mesh(new T.BoxGeometry(.12,3.2,.14),cyanGlow)
+    strip.position.set(dx-Math.sign(dx)*.22,1.95,0)
+    diagRig.add(post,strip)
+  }
+  const diagHeader=new T.Mesh(new T.BoxGeometry(5.2,.44,.65),titaniumDarkMat)
+  diagHeader.position.set(0,3.95,0)
+  const diagHolo=new T.Mesh(new T.PlaneGeometry(2.8,1.25),new T.MeshBasicMaterial({
+    map:makeHoloScreenTexture('DIAGNOSTIC // 100% ARC','#5cecff'),
+    transparent:true,opacity:.90,side:T.DoubleSide,toneMapped:false
+  }))
+  diagHolo.position.set(0,3.15,-1.55)
+  diagRig.add(diagPad,diagRing,diagHeader,diagHolo)
+  tower.add(diagRig)
 
+  const hallBackX=25.6
+  // Open-front recessed Hall of Armor housing: rear backplate strictly behind mounts (x = 27.55), top canopy & bottom step forward to x = 23.6
+  addBox(.55,6.6,34.4,hallBackX+2.0,hangarY+3.3,-1.0,bulkheadMat,{name:'Hall of Armor Rear Bulkhead'})
+  addBox(4.2,.48,34.8,hallBackX+.2,hangarY+6.55,-1.0,titaniumLightMat)
+  addBox(4.2,.28,34.8,hallBackX+.2,hangarY+.14,-1.0,titaniumLightMat)
+  addBox(.14,.14,34.4,hallBackX-1.82,hangarY+6.34,-1.0,cyanGlow)
+
+  const bayBacklightMat=new T.MeshBasicMaterial({color:0x4ce4ff,transparent:true,opacity:.32,toneMapped:false})
   const towerHangarPods=[]
   const hallSuitIds=[0,27,30,31,33,34,35]
   for(let i=0;i<hallSuitIds.length;i++){
     const pz=-14.4+i*4.8
-    const plinth=new T.Mesh(new T.CylinderGeometry(1.38,1.56,.22,20),titaniumDarkMat)
-    plinth.position.set(hallBackX-.2,hangarY+.24,pz)
-    const ring=new T.Mesh(new T.TorusGeometry(1.30,.06,8,24),cyanGlow)
-    ring.rotation.x=PI/2;ring.position.set(hallBackX-.2,hangarY+.36,pz)
-    addBox(.16,5.8,.18,hallBackX+1.05,hangarY+3.3,pz-2.25,whiteCoreGlow)
-    if(i===hallSuitIds.length-1)addBox(.16,5.8,.18,hallBackX+1.05,hangarY+3.3,pz+2.25,whiteCoreGlow)
+    // Backlit cyan alcove panel behind each armor bay
+    addBox(.08,5.2,3.4,hallBackX+1.65,hangarY+3.15,pz,bayBacklightMat)
+    // Sleek divider fins between adjacent alcoves
+    addBox(2.4,6.1,.22,hallBackX+.6,hangarY+3.3,pz-2.35,titaniumDarkMat)
+    addBox(.14,5.8,.16,hallBackX-.58,hangarY+3.3,pz-2.35,whiteCoreGlow)
+    if(i===hallSuitIds.length-1){
+      addBox(2.4,6.1,.22,hallBackX+.6,hangarY+3.3,pz+2.35,titaniumDarkMat)
+      addBox(.14,5.8,.16,hallBackX-.58,hangarY+3.3,pz+2.35,whiteCoreGlow)
+    }
+    const plinth=new T.Mesh(new T.CylinderGeometry(1.32,1.48,.22,20),titaniumLightMat)
+    plinth.position.set(hallBackX-.15,hangarY+.28,pz)
+    const ring=new T.Mesh(new T.TorusGeometry(1.26,.06,8,24),cyanGlow)
+    ring.rotation.x=PI/2;ring.position.set(hallBackX-.15,hangarY+.40,pz)
     const mount=new T.Group()
-    mount.position.set(hallBackX-.2,hangarY+.35,pz)
-    mount.rotation.y=-PI/2 // Face inward (-X) toward the workshop & turntable
+    mount.position.set(hallBackX-.15,hangarY+.39,pz)
+    mount.rotation.y=-PI/2 // Face inward (-X) toward the workshop & gantry
     tower.add(plinth,ring,mount)
     towerHangarPods.push({mount,suitIdx:hallSuitIds[i],populated:false})
   }
 
-  // Two sleek supercars parked in the South-East Workshop Bay
-  const carA=buildWorkshopSupercar(0x181e28,titaniumDarkMat,glassAtriumMat,cyanGlow)
-  carA.position.set(17.0,hangarY,17.5);carA.rotation.y=-PI*.22
-  const carB=buildWorkshopSupercar(0x9a1d22,titaniumDarkMat,glassAtriumMat,warmGlow)
-  carB.position.set(17.2,hangarY,24.2);carB.rotation.y=-PI*.30
-  tower.add(carA,carB)
+  // Two sleek supercars parked on illuminated circular showroom plinths in the South-East Garage Bay
+  for(const [cx,cz,rotY,hex,glowMat] of [
+    [17.0,17.5,-PI*.22,0x181e28,cyanGlow],
+    [17.2,24.2,-PI*.30,0x9a1d22,warmGlow]
+  ]){
+    const carPad=new T.Mesh(new T.CylinderGeometry(3.2,3.4,.12,28),titaniumDarkMat)
+    carPad.position.set(cx,hangarY+.06,cz)
+    const carPadRing=new T.Mesh(new T.TorusGeometry(3.12,.05,8,32),glowMat)
+    carPadRing.rotation.x=PI*.5;carPadRing.position.set(cx,hangarY+.14,cz)
+    const car=buildWorkshopSupercar(hex,titaniumDarkMat,glassAtriumMat,glowMat)
+    car.position.set(cx,hangarY+.12,cz);car.rotation.y=rotY
+    tower.add(carPad,carPadRing,car)
+  }
 
   function populateHangarArmors(getStatue){
     if(typeof getStatue!=='function')return 0
@@ -738,226 +846,755 @@ export function buildStarkTower({
   }
 
   // =========================================================================
-  // 5B. STARK PENTHOUSE INTERACTIVE FURNITURE, ARCADE, LOUNGE, BAR & DECOR
+  // 5B. STARK PENTHOUSE LUXURY FURNITURE, CHESS LOUNGE, PIANO, DINING, BAR & DECOR
   // =========================================================================
-  const leatherDarkMat=new T.MeshStandardMaterial({color:0x1b212a,metalness:.14,roughness:.68})
+  const leatherDarkMat=new T.MeshStandardMaterial({color:0x1b212a,metalness:.14,roughness:.62})
+  const leatherCognacMat=new T.MeshStandardMaterial({color:0x6e3a20,metalness:.12,roughness:.58})
+  const velvetNavyMat=new T.MeshStandardMaterial({color:0x1e3552,metalness:.08,roughness:.84})
+  const fabricIvoryMat=new T.MeshStandardMaterial({color:0xe5dfd2,metalness:.04,roughness:.88})
   const fabricRugMat=new T.MeshStandardMaterial({
     map:rugTex,color:0xffffff,metalness:.04,roughness:.92,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4
   })
-  const walnutMat=new T.MeshStandardMaterial({color:0x4a2f1d,metalness:.12,roughness:.58})
-  const brassMat=new T.MeshStandardMaterial({color:0xc9a04e,metalness:.86,roughness:.24})
-  const plantLeafMat=new T.MeshStandardMaterial({color:0x255c3c,metalness:.05,roughness:.78})
+  const walnutMat=new T.MeshStandardMaterial({color:0x4a2f1d,metalness:.14,roughness:.52})
+  const ebonyGlossMat=new T.MeshStandardMaterial({color:0x101318,metalness:.55,roughness:.16})
+  const brassMat=new T.MeshStandardMaterial({color:0xcfa652,metalness:.88,roughness:.22})
+  const barkMat=new T.MeshStandardMaterial({color:0x523928,metalness:.04,roughness:.88})
+  const soilMat=new T.MeshStandardMaterial({color:0x2b1e16,metalness:.02,roughness:.95})
+  const plantLeafMat=new T.MeshStandardMaterial({color:0x265f3d,metalness:.05,roughness:.74})
+  const plantLeafBrightMat=new T.MeshStandardMaterial({color:0x36794f,metalness:.05,roughness:.70})
   const smokedGlassMat=new T.MeshStandardMaterial({color:0x26394a,metalness:.45,roughness:.12,transparent:true,opacity:.50,depthWrite:false})
+  const ceramicWhiteMat=new T.MeshStandardMaterial({color:0xdcd7cd,metalness:.10,roughness:.36})
+  const chessGreenMat=new T.MeshStandardMaterial({color:0x5c8040,metalness:.16,roughness:.38})
+  const chessCreamMat=new T.MeshStandardMaterial({color:0xeae9cd,metalness:.12,roughness:.34})
+  const chessPieceWMat=new T.MeshStandardMaterial({color:0xf7f7f2,metalness:.18,roughness:.26})
+  const chessPieceBMat=new T.MeshStandardMaterial({color:0x2d2b2a,metalness:.28,roughness:.30})
+  const bookMats=[
+    new T.MeshStandardMaterial({color:0x8c2424,roughness:.72,metalness:.06}),
+    new T.MeshStandardMaterial({color:0x1d406b,roughness:.72,metalness:.06}),
+    new T.MeshStandardMaterial({color:0x29593e,roughness:.72,metalness:.06}),
+    new T.MeshStandardMaterial({color:0xc49538,roughness:.64,metalness:.18}),
+    new T.MeshStandardMaterial({color:0xded8cc,roughness:.76,metalness:.04})
+  ]
+  const bottleColors=[0x2c6e49,0xb5651d,0x7a1c24,0x3c78a8,0xd9a441]
+  const bottleMats=bottleColors.map(c=>new T.MeshStandardMaterial({color:c,metalness:.32,roughness:.16}))
   const phMoodMat=new T.MeshBasicMaterial({color:0x38ecff,toneMapped:false})
 
+  // Warm Penthouse architectural fill lights so brass, walnut, marble & leather details read crisply
+  const phMainLight=new T.PointLight(0xfff1dc,1.9,66,1.35)
+  phMainLight.position.set(0,phY+9.6,0)
+  const phEastLight=new T.PointLight(0xffe7c4,1.35,44,1.45)
+  phEastLight.position.set(13.5,phY+7.4,2.5)
+  const phWestLight=new T.PointLight(0xdcefff,1.35,44,1.45)
+  phWestLight.position.set(-13.5,phY+7.4,2.0)
+  tower.add(phMainLight,phEastLight,phWestLight)
+
   // --- 1. CENTER HOLOGRAPHIC MANHATTAN COMMAND TABLE (0, phY, -4.0) ---
-  const phHoloBase=new T.Mesh(new T.CylinderGeometry(2.35,2.75,.95,28),titaniumDarkMat)
-  phHoloBase.position.set(0,phY+.48,-4.0)
-  const phHoloRim=new T.Mesh(new T.CylinderGeometry(2.45,2.45,.12,28),titaniumLightMat)
-  phHoloRim.position.set(0,phY+.98,-4.0)
-  const phHoloRing=new T.Mesh(new T.TorusGeometry(2.25,.08,8,32),phMoodMat)
-  phHoloRing.rotation.x=PI*.5;phHoloRing.position.set(0,phY+1.08,-4.0)
+  const phHoloGroup=new T.Group()
+  phHoloGroup.name='Penthouse Holographic Command Table'
+  phHoloGroup.position.set(0,phY,-4.0)
+  const phHoloPlinth=new T.Mesh(new T.CylinderGeometry(2.95,3.15,.16,32),titaniumDarkMat)
+  phHoloPlinth.position.y=.08
+  const phHoloBaseRing=new T.Mesh(new T.TorusGeometry(2.96,.045,8,36),brassMat)
+  phHoloBaseRing.rotation.x=PI*.5;phHoloBaseRing.position.y=.18
+  const phHoloBase=new T.Mesh(new T.CylinderGeometry(2.25,2.68,.84,28),titaniumDarkMat)
+  phHoloBase.position.y=.54
+  for(let i=0;i<8;i++){
+    const a=(i/8)*PI*2
+    const fin=new T.Mesh(new T.BoxGeometry(.14,.76,.46),brassMat)
+    fin.position.set(sin(a)*2.42,.54,cos(a)*2.42);fin.rotation.y=a
+    phHoloGroup.add(fin)
+  }
+  const phHoloRim=new T.Mesh(new T.CylinderGeometry(2.58,2.50,.14,32),titaniumLightMat)
+  phHoloRim.position.y=1.02
+  const phHoloGlassTop=new T.Mesh(new T.CylinderGeometry(2.34,2.34,.04,32),smokedGlassMat)
+  phHoloGlassTop.position.y=1.10
+  const phHoloRing=new T.Mesh(new T.TorusGeometry(2.32,.075,8,36),phMoodMat)
+  phHoloRing.rotation.x=PI*.5;phHoloRing.position.y=1.11
+  for(let i=0;i<4;i++){
+    const a=(i/4)*PI*2+PI*.25
+    const pad=new T.Mesh(new T.BoxGeometry(.74,.05,.38),obsidianFacetMat)
+    pad.position.set(sin(a)*2.48,1.10,cos(a)*2.48);pad.rotation.y=a;pad.rotation.x=.22
+    const padGlow=new T.Mesh(new T.BoxGeometry(.58,.02,.22),phMoodMat)
+    padGlow.position.set(sin(a)*2.48,1.13,cos(a)*2.48);padGlow.rotation.y=a;padGlow.rotation.x=.22
+    phHoloGroup.add(pad,padGlow)
+  }
   const phHoloCity=new T.Group()
   phHoloCity.name='Penthouse Holographic City Model'
-  phHoloCity.position.set(0,phY+1.16,-4.0)
-  const holoCityMat=new T.MeshBasicMaterial({color:0x5cecff,transparent:true,opacity:.52,wireframe:false,toneMapped:false})
-  for(const [bx,bz,bh,bw] of [[0,0,1.45,.34],[-.7,-.4,.85,.28],[.65,-.35,1.05,.26],[-.45,.6,.72,.30],[.55,.55,.92,.25],[0,-.85,.65,.32],[-1.05,.15,.55,.26],[1.05,-.05,.62,.24]]){
+  phHoloCity.position.set(0,1.18,0)
+  const holoCityMat=new T.MeshBasicMaterial({color:0x5cecff,transparent:true,opacity:.56,toneMapped:false})
+  for(const [bx,bz,bh,bw] of [
+    [0,0,1.58,.34],[-.7,-.4,.92,.26],[.65,-.35,1.12,.26],[-.45,.6,.78,.28],[.55,.55,.98,.24],
+    [0,-.85,.70,.30],[-1.05,.15,.60,.24],[1.05,-.05,.68,.24],[-.28,-.52,.84,.22],[.35,.22,.76,.20],
+    [-.86,-.86,.52,.22],[.88,.84,.58,.22],[-.96,.72,.64,.22],[.96,-.76,.62,.20],[0,.98,.54,.26],
+    [-1.35,-.22,.44,.20],[1.32,.28,.48,.20],[.18,-1.28,.46,.22]
+  ]){
     const b=new T.Mesh(new T.BoxGeometry(bw,bh,bw),holoCityMat)
     b.position.set(bx,bh*.5,bz)
     phHoloCity.add(b)
   }
-  const phHoloOrbit=new T.Mesh(new T.TorusGeometry(1.45,.03,8,32),phMoodMat)
-  phHoloOrbit.rotation.x=PI*.42;phHoloOrbit.position.y=.95
-  phHoloCity.add(phHoloOrbit)
-  tower.add(phHoloBase,phHoloRim,phHoloRing,phHoloCity)
+  const phHoloOrbit=new T.Mesh(new T.TorusGeometry(1.52,.03,8,36),phMoodMat)
+  phHoloOrbit.rotation.x=PI*.42;phHoloOrbit.position.y=.98
+  const phHoloOrbit2=new T.Mesh(new T.TorusGeometry(1.78,.02,8,36),amberGlow)
+  phHoloOrbit2.rotation.x=PI*.56;phHoloOrbit2.rotation.z=.35;phHoloOrbit2.position.y=.72
+  phHoloCity.add(phHoloOrbit,phHoloOrbit2)
+  phHoloGroup.add(phHoloPlinth,phHoloBaseRing,phHoloBase,phHoloRim,phHoloGlassTop,phHoloRing,phHoloCity)
+  tower.add(phHoloGroup)
 
-  // --- 2. STARK ARCADE CABINET & HOLO-GAMING CORNER (-14.8, phY, -10.5) ---
+  // --- 2. STARK ARCADE CABINET & GAMING ALCOVE (-14.8, phY, -10.5) ---
   const arcadeCabinet=new T.Group()
   arcadeCabinet.name='Stark Penthouse Arcade Cabinet'
   arcadeCabinet.position.set(-14.8,phY,-10.5)
   arcadeCabinet.rotation.y=PI*.26
-  // Thick raised pad (top = 0.09) completely clears marble floor to prevent distant depth z-fighting
-  const arcMat=new T.Mesh(new T.BoxGeometry(2.6,.08,2.9),fabricRugMat)
+  const arcMat=new T.Mesh(new T.BoxGeometry(2.9,.08,3.2),fabricRugMat)
   arcMat.position.set(0,.05,.45)
-  const arcBody=new T.Mesh(new T.BoxGeometry(1.45,2.40,1.15),obsidianFacetMat)
-  arcBody.position.set(0,1.29,0)
-  const arcMarquee=new T.Mesh(new T.BoxGeometry(1.42,.36,.52),phMoodMat)
-  arcMarquee.position.set(0,2.35,.38)
-  const arcDeck=new T.Mesh(new T.BoxGeometry(1.46,.16,.78),titaniumLightMat)
-  arcDeck.position.set(0,1.12,.60);arcDeck.rotation.x=.18
-  const arcStickBase=new T.Mesh(new T.CylinderGeometry(.07,.09,.06,12),titaniumDarkMat)
-  arcStickBase.position.set(-.34,1.23,.66)
-  const arcStick=new T.Mesh(new T.CylinderGeometry(.02,.02,.16,8),titaniumLightMat)
-  arcStick.position.set(-.34,1.31,.66)
-  const arcKnob=new T.Mesh(new T.SphereGeometry(.055,10,8),amberGlow)
-  arcKnob.position.set(-.34,1.40,.66)
-  const arcBtnA=new T.Mesh(new T.CylinderGeometry(.045,.045,.04,10),cyanGlow)
-  arcBtnA.position.set(.14,1.22,.66)
-  const arcBtnB=new T.Mesh(new T.CylinderGeometry(.045,.045,.04,10),warmGlow)
-  arcBtnB.position.set(.32,1.22,.62)
-  const arcScreen=new T.Mesh(new T.PlaneGeometry(1.12,1.14),new T.MeshBasicMaterial({
+  const arcBody=new T.Mesh(new T.BoxGeometry(1.48,2.42,1.18),obsidianFacetMat)
+  arcBody.position.set(0,1.30,0)
+  const arcSideL=new T.Mesh(new T.BoxGeometry(.08,2.44,1.24),titaniumDarkMat)
+  arcSideL.position.set(-.76,1.30,.02)
+  const arcSideR=arcSideL.clone();arcSideR.position.x=.76
+  const arcMarquee=new T.Mesh(new T.BoxGeometry(1.42,.38,.52),phMoodMat)
+  arcMarquee.position.set(0,2.36,.38)
+  const arcDeck=new T.Mesh(new T.BoxGeometry(1.48,.16,.82),titaniumLightMat)
+  arcDeck.position.set(0,1.12,.62);arcDeck.rotation.x=.18
+  for(const jx of [-.38,.08]){
+    const sb=new T.Mesh(new T.CylinderGeometry(.065,.085,.055,12),titaniumDarkMat)
+    sb.position.set(jx,1.23,.68)
+    const st=new T.Mesh(new T.CylinderGeometry(.018,.018,.16,8),titaniumLightMat)
+    st.position.set(jx,1.31,.68)
+    const kn=new T.Mesh(new T.SphereGeometry(.052,10,8),jx<0?amberGlow:cyanGlow)
+    kn.position.set(jx,1.40,.68)
+    arcadeCabinet.add(sb,st,kn)
+  }
+  for(const [bx,bz,bm] of [[.30,.66,cyanGlow],[.44,.62,warmGlow],[.34,.52,amberGlow],[.48,.48,phMoodMat]]){
+    const btn=new T.Mesh(new T.CylinderGeometry(.04,.04,.04,10),bm)
+    btn.position.set(bx,1.22,bz)
+    arcadeCabinet.add(btn)
+  }
+  const arcCoinDoor=new T.Mesh(new T.BoxGeometry(.52,.56,.06),titaniumDarkMat)
+  arcCoinDoor.position.set(0,.56,.60)
+  const arcCoinSlot1=new T.Mesh(new T.BoxGeometry(.09,.12,.04),amberGlow)
+  arcCoinSlot1.position.set(-.11,.62,.63)
+  const arcCoinSlot2=arcCoinSlot1.clone();arcCoinSlot2.position.x=.11
+  const arcScreen=new T.Mesh(new T.PlaneGeometry(1.16,1.16),new T.MeshBasicMaterial({
     map:makeArcadeScreenTexture(),toneMapped:false
   }))
-  arcScreen.position.set(0,1.74,.68);arcScreen.rotation.x=-.12
-  for(const sx of [-.755,.755]){
-    const trim=new T.Mesh(new T.BoxGeometry(.05,2.32,.08),phMoodMat)
-    trim.position.set(sx,1.28,.56)
+  arcScreen.position.set(0,1.76,.68);arcScreen.rotation.x=-.12
+  for(const sx of [-.78,.78]){
+    const trim=new T.Mesh(new T.BoxGeometry(.05,2.34,.08),phMoodMat)
+    trim.position.set(sx,1.28,.60)
     arcadeCabinet.add(trim)
   }
-  const arcStoolPed=new T.Mesh(new T.CylinderGeometry(.07,.28,.64,12),titaniumLightMat)
-  arcStoolPed.position.set(0,.41,1.48)
-  const arcStoolSeat=new T.Mesh(new T.CylinderGeometry(.34,.32,.11,16),leatherDarkMat)
-  arcStoolSeat.position.set(0,.77,1.48)
-  arcadeCabinet.add(arcMat,arcBody,arcMarquee,arcDeck,arcStickBase,arcStick,arcKnob,arcBtnA,arcBtnB,arcScreen,arcStoolPed,arcStoolSeat)
+  const arcStoolFoot=new T.Mesh(new T.CylinderGeometry(.28,.32,.05,16),brassMat)
+  arcStoolFoot.position.set(0,.12,1.52)
+  const arcStoolPed=new T.Mesh(new T.CylinderGeometry(.06,.07,.64,12),titaniumLightMat)
+  arcStoolPed.position.set(0,.44,1.52)
+  const arcStoolRing=new T.Mesh(new T.TorusGeometry(.22,.02,8,16),brassMat)
+  arcStoolRing.rotation.x=PI*.5;arcStoolRing.position.set(0,.32,1.52)
+  const arcStoolSeat=new T.Mesh(new T.CylinderGeometry(.35,.33,.13,18),leatherCognacMat)
+  arcStoolSeat.position.set(0,.80,1.52)
+  arcadeCabinet.add(arcMat,arcBody,arcSideL,arcSideR,arcMarquee,arcDeck,arcCoinDoor,arcCoinSlot1,arcCoinSlot2,arcScreen,arcStoolFoot,arcStoolPed,arcStoolRing,arcStoolSeat)
   tower.add(arcadeCabinet)
 
-  // --- 3. LUXURY SECTIONAL LOUNGE SOFA, RUG & EMBER COFFEE TABLE (-14.0, phY, 2.0) ---
+  // --- 3. HIGH-DETAIL SECTIONAL LOUNGE SOFA, ARMCHAIRS, HEARTH COFFEE TABLE & ARC LAMP (-14.0, phY, 2.0) ---
   const loungeGroup=new T.Group()
   loungeGroup.name='Stark Penthouse Luxury Lounge Sofa'
   loungeGroup.position.set(-14.0,phY,2.0)
-  // Raised architectural carpet plinth (0.01 -> 0.11m) eliminates all 24-bit depth z-fighting at 193m altitude
-  const loungeRug=new T.Mesh(new T.BoxGeometry(9.6,.10,8.2),fabricRugMat)
+  const loungeRug=new T.Mesh(new T.BoxGeometry(10.6,.10,9.0),fabricRugMat)
   loungeRug.position.set(1.2,.06,0)
-  const rugTrim=new T.Mesh(new T.BoxGeometry(9.8,.07,.10),phMoodMat)
-  rugTrim.position.set(1.2,.045,4.16)
-  const rugTrimN=rugTrim.clone();rugTrimN.position.z=-4.16
-  // Main L-Sectional Sofa with non-overlapping L-junction resting cleanly atop rug (y = 0.11)
-  const sofaBaseW=new T.Mesh(new T.BoxGeometry(1.55,.46,6.4),leatherDarkMat)
-  sofaBaseW.position.set(-2.3,.34,0)
-  const sofaBackW=new T.Mesh(new T.BoxGeometry(.42,.92,6.46),leatherDarkMat)
-  sofaBackW.position.set(-2.88,.84,0)
-  const sofaBaseN=new T.Mesh(new T.BoxGeometry(3.25,.46,1.55),leatherDarkMat)
-  sofaBaseN.position.set(.10,.34,-2.42)
-  const sofaBackN=new T.Mesh(new T.BoxGeometry(3.29,.92,.42),leatherDarkMat)
-  sofaBackN.position.set(.10,.84,-3.0)
-  const sofaArmS=new T.Mesh(new T.BoxGeometry(1.55,.68,.38),leatherDarkMat)
-  sofaArmS.position.set(-2.3,.54,3.42)
-  const sofaArmE=new T.Mesh(new T.BoxGeometry(.38,.68,1.55),leatherDarkMat)
-  sofaArmE.position.set(1.94,.54,-2.42)
-  for(const pz of [-1.6,0,1.6]){
-    const pillow=new T.Mesh(new T.BoxGeometry(.26,.42,.58),pz===0?brassMat:titaniumLightMat)
-    pillow.position.set(-2.50,.80,pz);pillow.rotation.z=-.24
+  const rugBorderW=new T.Mesh(new T.BoxGeometry(10.8,.07,.10),brassMat)
+  rugBorderW.position.set(1.2,.045,4.55)
+  const rugBorderN=rugBorderW.clone();rugBorderN.position.z=-4.55
+  const rugTrimGlow=new T.Mesh(new T.BoxGeometry(10.4,.04,.06),phMoodMat)
+  rugTrimGlow.position.set(1.2,.06,4.46)
+  const rugTrimGlowN=rugTrimGlow.clone();rugTrimGlowN.position.z=-4.46
+  loungeGroup.add(loungeRug,rugBorderW,rugBorderN,rugTrimGlow,rugTrimGlowN)
+
+  // Sculpted walnut plinth & brushed brass legs under L-Sectional
+  const sofaPlinthW=new T.Mesh(new T.BoxGeometry(1.62,.16,6.8),walnutMat)
+  sofaPlinthW.position.set(-2.3,.22,0)
+  const sofaPlinthN=new T.Mesh(new T.BoxGeometry(3.45,.16,1.62),walnutMat)
+  sofaPlinthN.position.set(.18,.22,-2.59)
+  loungeGroup.add(sofaPlinthW,sofaPlinthN)
+  for(const [lx,lz] of [[-2.95,-3.2],[-1.65,-3.2],[-2.95,0],[-1.65,0],[-2.95,3.2],[-1.65,3.2],[1.75,-3.2],[1.75,-1.9]]){
+    const foot=new T.Mesh(new T.CylinderGeometry(.045,.032,.14,8),brassMat)
+    foot.position.set(lx,.12,lz)
+    loungeGroup.add(foot)
+  }
+  // 4 distinct plush tufted seat cushions & 4 angled back cushions along West run
+  for(let i=0;i<4;i++){
+    const cz=-2.48+i*1.64
+    const seatCush=new T.Mesh(new T.BoxGeometry(1.38,.26,1.56),leatherDarkMat)
+    seatCush.position.set(-2.18,.43,cz)
+    const seatWelt=new T.Mesh(new T.BoxGeometry(1.40,.03,1.58),brassMat)
+    seatWelt.position.set(-2.18,.31,cz)
+    const backFrame=new T.Mesh(new T.BoxGeometry(.32,.86,1.64),walnutMat)
+    backFrame.position.set(-3.00,.72,cz)
+    const backCush=new T.Mesh(new T.BoxGeometry(.34,.66,1.54),leatherDarkMat)
+    backCush.position.set(-2.72,.84,cz);backCush.rotation.z=-.14
+    loungeGroup.add(seatCush,seatWelt,backFrame,backCush)
+  }
+  // 2 plush tufted seat & back cushions along North return
+  for(let i=0;i<2;i++){
+    const cx=-.62+i*1.62
+    const seatCush=new T.Mesh(new T.BoxGeometry(1.54,.26,1.38),leatherDarkMat)
+    seatCush.position.set(cx,.43,-2.48)
+    const backFrame=new T.Mesh(new T.BoxGeometry(1.62,.86,.32),walnutMat)
+    backFrame.position.set(cx,.72,-3.28)
+    const backCush=new T.Mesh(new T.BoxGeometry(1.52,.66,.34),leatherDarkMat)
+    backCush.position.set(cx,.84,-3.02);backCush.rotation.x=.14
+    loungeGroup.add(seatCush,backFrame,backCush)
+  }
+  // Sculpted padded armrests + walnut side tray tables
+  const sofaArmS=new T.Mesh(new T.BoxGeometry(1.58,.64,.36),leatherDarkMat)
+  sofaArmS.position.set(-2.3,.52,3.52)
+  const sofaArmCapS=new T.Mesh(new T.BoxGeometry(1.62,.07,.40),walnutMat)
+  sofaArmCapS.position.set(-2.3,.86,3.52)
+  const sofaArmE=new T.Mesh(new T.BoxGeometry(.36,.64,1.58),leatherDarkMat)
+  sofaArmE.position.set(2.04,.52,-2.59)
+  const sofaArmCapE=new T.Mesh(new T.BoxGeometry(.40,.07,1.62),walnutMat)
+  sofaArmCapE.position.set(2.04,.86,-2.59)
+  // Draped ivory cashmere throw blanket over south chaise cushion
+  const throwTop=new T.Mesh(new T.BoxGeometry(1.12,.06,.78),fabricIvoryMat)
+  throwTop.position.set(-2.12,.58,2.24);throwTop.rotation.y=.08
+  const throwDrape=new T.Mesh(new T.BoxGeometry(.07,.38,.76),fabricIvoryMat)
+  throwDrape.position.set(-1.54,.40,2.24)
+  loungeGroup.add(sofaArmS,sofaArmCapS,sofaArmE,sofaArmCapE,throwTop,throwDrape)
+  // 5 designer accent pillows in contrasting textures
+  for(const [px,pz,rotY,mat] of [
+    [-2.42,-2.0,.28,brassMat],[-2.46,-.35,-.18,velvetNavyMat],[-2.44,1.18,.22,fabricIvoryMat],
+    [-2.42,2.68,-.24,leatherCognacMat],[.96,-2.72,.34,brassMat]
+  ]){
+    const pillow=new T.Mesh(new T.BoxGeometry(.22,.44,.48),mat)
+    pillow.position.set(px,.78,pz);pillow.rotation.y=rotY;pillow.rotation.z=-.24
     loungeGroup.add(pillow)
   }
-  // Low Glass & Titanium Ember Hearth Coffee Table (zero overlap between base, ember bar, and smoked glass)
-  const cTableBase=new T.Mesh(new T.BoxGeometry(2.6,.34,3.6),titaniumDarkMat)
-  cTableBase.position.set(1.1,.28,.55)
-  const cTableEmber=new T.Mesh(new T.BoxGeometry(.28,.04,2.4),amberGlow)
-  cTableEmber.position.set(1.1,.475,.55)
-  const cTableGlass=new T.Mesh(new T.BoxGeometry(2.9,.06,3.9),smokedGlassMat)
-  cTableGlass.position.set(1.1,.54,.55)
-  loungeGroup.add(loungeRug,rugTrim,rugTrimN,sofaBaseW,sofaBackW,sofaBaseN,sofaBackN,sofaArmS,sofaArmE,cTableBase,cTableEmber,cTableGlass)
+
+  // Two Opposite Mid-Century Sculpted Lounge Armchairs + Ottoman facing coffee table
+  function buildClubChair(seatMat,shellMat){
+    const ch=new T.Group()
+    for(const [lx,lz] of [[-.44,-.40],[.44,-.40],[-.44,.40],[.44,.40]]){
+      const leg=new T.Mesh(new T.CylinderGeometry(.032,.024,.36,8),brassMat)
+      leg.position.set(lx,.18,lz);leg.rotation.z=lx>0?-.10:.10;leg.rotation.x=lz>0?.10:-.10
+      ch.add(leg)
+    }
+    const shell=new T.Mesh(new T.BoxGeometry(1.06,.16,1.02),shellMat)
+    shell.position.y=.38
+    const seat=new T.Mesh(new T.BoxGeometry(.96,.22,.94),seatMat)
+    seat.position.set(0,.54,.02)
+    const backShell=new T.Mesh(new T.BoxGeometry(1.06,.82,.14),shellMat)
+    backShell.position.set(0,.84,-.46);backShell.rotation.x=-.16
+    const backPad=new T.Mesh(new T.BoxGeometry(.94,.72,.20),seatMat)
+    backPad.position.set(0,.86,-.34);backPad.rotation.x=-.16
+    for(const ax of [-.52,.52]){
+      const arm=new T.Mesh(new T.BoxGeometry(.14,.32,.90),shellMat)
+      arm.position.set(ax,.62,-.02)
+      const armPad=new T.Mesh(new T.BoxGeometry(.15,.08,.82),seatMat)
+      armPad.position.set(ax,.80,-.02)
+      ch.add(arm,armPad)
+    }
+    ch.add(shell,seat,backShell,backPad)
+    return ch
+  }
+  const loungeChair1=buildClubChair(leatherCognacMat,walnutMat)
+  loungeChair1.position.set(4.1,.10,1.75);loungeChair1.rotation.y=-PI*.62
+  const loungeChair2=buildClubChair(leatherCognacMat,walnutMat)
+  loungeChair2.position.set(3.8,.10,-1.05);loungeChair2.rotation.y=-PI*.38
+  loungeGroup.add(loungeChair1,loungeChair2)
+
+  // Upgraded 2-Tier Sculpted Hearth Coffee Table with books, decanter, glasses & sculpture
+  const cTableGroup=new T.Group()
+  cTableGroup.position.set(1.05,.11,.65)
+  for(const [lx,lz] of [[-1.18,-1.65],[1.18,-1.65],[-1.18,1.65],[1.18,1.65]]){
+    const leg=new T.Mesh(new T.CylinderGeometry(.045,.035,.44,8),brassMat)
+    leg.position.set(lx,.22,lz)
+    cTableGroup.add(leg)
+  }
+  const cTableLower=new T.Mesh(new T.BoxGeometry(2.55,.09,3.55),walnutMat)
+  cTableLower.position.y=.14
+  const cTableBase=new T.Mesh(new T.BoxGeometry(2.42,.18,3.42),titaniumDarkMat)
+  cTableBase.position.y=.32
+  const cTableEmber=new T.Mesh(new T.BoxGeometry(.32,.05,2.2),amberGlow)
+  cTableEmber.position.y=.42
+  for(const wx of [-.24,.24]){
+    const guard=new T.Mesh(new T.BoxGeometry(.025,.16,2.3),smokedGlassMat)
+    guard.position.set(wx,.50,0)
+    cTableGroup.add(guard)
+  }
+  const cTableGlass=new T.Mesh(new T.BoxGeometry(2.88,.06,3.88),smokedGlassMat)
+  cTableGlass.position.y=.48
+  // Hardcover art books stack + whiskey decanter + crystal tumblers + brass knot sculpture
+  const artBook1=new T.Mesh(new T.BoxGeometry(.56,.07,.74),bookMats[1])
+  artBook1.position.set(-.78,.545,1.02);artBook1.rotation.y=.12
+  const artBook2=new T.Mesh(new T.BoxGeometry(.48,.06,.66),bookMats[4])
+  artBook2.position.set(-.76,.608,1.00);artBook2.rotation.y=-.08
+  const decanter=new T.Mesh(new T.BoxGeometry(.20,.26,.20),bottleMats[1])
+  decanter.position.set(.74,.64,.72)
+  const decStopper=new T.Mesh(new T.SphereGeometry(.055,10,8),smokedGlassMat)
+  decStopper.position.set(.74,.81,.72)
+  const tumbler1=new T.Mesh(new T.CylinderGeometry(.055,.048,.12,10),smokedGlassMat)
+  tumbler1.position.set(.68,.57,1.08)
+  const tumbler2=tumbler1.clone();tumbler2.position.set(.88,.57,.98)
+  const knot=new T.Mesh(new T.TorusKnotGeometry(.16,.042,40,8),brassMat)
+  knot.position.set(.72,.68,-.96)
+  cTableGroup.add(cTableLower,cTableBase,cTableEmber,cTableGlass,artBook1,artBook2,decanter,decStopper,tumbler1,tumbler2,knot)
+  loungeGroup.add(cTableGroup)
+
+  // Designer Brass Arco Floor Lamp arching over the sectional lounge
+  const arcoLamp=new T.Group()
+  arcoLamp.position.set(-3.45,.10,3.85)
+  const arcoBase=new T.Mesh(new T.BoxGeometry(.42,.62,.42),marbleLightMat)
+  arcoBase.position.y=.31
+  const arcoStem=new T.Mesh(new T.CylinderGeometry(.026,.032,2.45,10),brassMat)
+  arcoStem.position.set(0,1.72,0)
+  const arcoArm=new T.Mesh(new T.CylinderGeometry(.022,.024,1.75,10),brassMat)
+  arcoArm.position.set(.62,3.12,-.52);arcoArm.rotation.z=-.72;arcoArm.rotation.y=.58
+  const arcoShade=new T.Mesh(new T.SphereGeometry(.26,16,12,0,PI*2,0,PI*.55),brassMat)
+  arcoShade.position.set(1.26,3.18,-1.04)
+  const arcoBulb=new T.Mesh(new T.SphereGeometry(.12,10,8),warmGlow)
+  arcoBulb.position.set(1.26,3.06,-1.04)
+  arcoLamp.add(arcoBase,arcoStem,arcoArm,arcoShade,arcoBulb)
+  loungeGroup.add(arcoLamp)
   tower.add(loungeGroup)
 
-  // --- 4. UPGRADED ILLUMINATED STARK WET BAR, BOTTLE WALL & BARSTOOLS (13.5, phY, -5.5) ---
+  // --- 4. NEW STARK LUXURY CHESS LOUNGE TABLE & CLUB CHAIRS (+6.8, phY, +2.2) ---
+  const chessGroup=new T.Group()
+  chessGroup.name='Stark Penthouse Luxury Chess Lounge'
+  chessGroup.position.set(6.8,phY,2.2)
+  const chessRug=new T.Mesh(new T.CylinderGeometry(3.15,3.20,.08,36),fabricRugMat)
+  chessRug.position.y=.04
+  const chessRugRing=new T.Mesh(new T.TorusGeometry(3.12,.045,8,36),brassMat)
+  chessRugRing.rotation.x=PI*.5;chessRugRing.position.y=.07
+  // Octagonal walnut & brass pedestal table
+  const chessFoot=new T.Mesh(new T.CylinderGeometry(.56,.78,.14,8),brassMat)
+  chessFoot.position.y=.14
+  const chessCol=new T.Mesh(new T.CylinderGeometry(.22,.34,.68,12),walnutMat)
+  chessCol.position.y=.54
+  const chessTrim=new T.Mesh(new T.TorusGeometry(.28,.035,8,16),brassMat)
+  chessTrim.rotation.x=PI*.5;chessTrim.position.y=.84
+  const chessTableFrame=new T.Mesh(new T.BoxGeometry(1.76,.12,1.76),walnutMat)
+  chessTableFrame.position.y=.94
+  const chessBrassTrim=new T.Mesh(new T.BoxGeometry(1.80,.04,1.80),brassMat)
+  chessBrassTrim.position.y=.90
+  chessGroup.add(chessRug,chessRugRing,chessFoot,chessCol,chessTrim,chessTableFrame,chessBrassTrim)
+  // Inlaid 8x8 Chess.com-style green & cream board squares
+  const sqSize=0.165
+  const sqGeo=new T.BoxGeometry(sqSize,.02,sqSize)
+  const boardOff=-3.5*sqSize
+  for(let r=0;r<8;r++){
+    for(let c=0;c<8;c++){
+      const sq=new T.Mesh(sqGeo,(r+c)%2===0?chessCreamMat:chessGreenMat)
+      sq.position.set(boardOff+c*sqSize,1.01,boardOff+r*sqSize)
+      chessGroup.add(sq)
+    }
+  }
+  // 20 carved miniature 3D chess pieces in a lively opening position
+  function addMiniPiece(col,row,isWhite,kind){
+    const mat=isWhite?chessPieceWMat:chessPieceBMat
+    const px=boardOff+col*sqSize,pz=boardOff+row*sqSize
+    const base=new T.Mesh(new T.CylinderGeometry(.045,.058,.04,10),mat)
+    base.position.set(px,1.04,pz)
+    const h=kind==='K'?.17:kind==='Q'?.15:kind==='R'||kind==='B'||kind==='N'?.12:.09
+    const body=new T.Mesh(new T.CylinderGeometry(.024,.044,h,10),mat)
+    body.position.set(px,1.06+h*.5,pz)
+    const top=new T.Mesh(kind==='R'?new T.BoxGeometry(.058,.04,.058):new T.SphereGeometry(kind==='P'?.030:.036,8,8),mat)
+    top.position.set(px,1.06+h+.018,pz)
+    chessGroup.add(base,body,top)
+  }
+  for(const [c,r,w,k] of [
+    [0,7,true,'R'],[4,7,true,'K'],[3,7,true,'Q'],[7,7,true,'R'],[2,4,true,'B'],[5,5,true,'N'],[2,5,true,'N'],
+    [0,6,true,'P'],[1,6,true,'P'],[3,6,true,'P'],[4,4,true,'P'],[5,6,true,'P'],[6,6,true,'P'],[7,6,true,'P'],
+    [0,0,false,'R'],[4,0,false,'K'],[3,0,false,'Q'],[7,0,false,'R'],[2,3,false,'B'],[2,2,false,'N'],[5,2,false,'N'],
+    [0,1,false,'P'],[1,1,false,'P'],[3,2,false,'P'],[4,3,false,'P'],[5,1,false,'P'],[6,1,false,'P'],[7,1,false,'P']
+  ])addMiniPiece(c,r,w,k)
+  // Two facing leather & brass club chairs + side brass table with chess clock
+  const chessChairW=buildClubChair(velvetNavyMat,walnutMat)
+  chessChairW.position.set(0,.08,1.72);chessChairW.rotation.y=PI
+  const chessChairB=buildClubChair(velvetNavyMat,walnutMat)
+  chessChairB.position.set(0,.08,-1.72);chessChairB.rotation.y=0
+  const chessClock=new T.Mesh(new T.BoxGeometry(.16,.11,.32),ebonyGlossMat)
+  chessClock.position.set(.78,1.06,0)
+  const clockDial1=new T.Mesh(new T.CylinderGeometry(.032,.032,.02,10),cyanGlow)
+  clockDial1.rotation.z=PI*.5;clockDial1.position.set(.69,1.06,-.07)
+  const clockDial2=clockDial1.clone();clockDial2.position.z=.07
+  // Subtle floating holographic chess crown marker above table
+  const chessHoloRing=new T.Mesh(new T.TorusGeometry(.42,.018,8,24),phMoodMat)
+  chessHoloRing.rotation.x=PI*.5;chessHoloRing.position.set(0,1.62,0)
+  chessGroup.add(chessChairW,chessChairB,chessClock,clockDial1,clockDial2,chessHoloRing)
+  tower.add(chessGroup)
+
+  // --- 5. UPGRADED ILLUMINATED ONYX & WALNUT SKY BAR, STEMWARE RACK & BARSTOOLS (13.5, phY, -5.5) ---
   const barGroup=new T.Group()
   barGroup.name='Stark Penthouse Illuminated Wet Bar'
   barGroup.position.set(13.5,phY,-5.5)
   const barCounter=new T.Mesh(new T.BoxGeometry(2.0,1.12,7.6),titaniumDarkMat)
   barCounter.position.set(0,.56,0)
-  const barTop=new T.Mesh(new T.BoxGeometry(2.28,.12,7.85),marbleLightMat)
+  // Fluted architectural brass & walnut front paneling + brass footrest rail
+  for(let fz=-3.55;fz<=3.55;fz+=.28){
+    const slat=new T.Mesh(new T.BoxGeometry(.09,1.02,.12),walnutMat)
+    slat.position.set(-1.02,.55,fz)
+    barGroup.add(slat)
+  }
+  const footRail=new T.Mesh(new T.CylinderGeometry(.035,.035,7.4,10),brassMat)
+  footRail.rotation.x=PI*.5;footRail.position.set(-1.24,.20,0)
+  for(const bz of [-3.0,-1.0,1.0,3.0]){
+    const brk=new T.Mesh(new T.BoxGeometry(.26,.04,.06),brassMat)
+    brk.position.set(-1.12,.20,bz)
+    barGroup.add(brk)
+  }
+  const barTop=new T.Mesh(new T.BoxGeometry(2.36,.12,7.92),marbleLightMat)
   barTop.position.set(0,1.18,0)
-  const barGlow=new T.Mesh(new T.BoxGeometry(.08,.10,7.5),phMoodMat)
-  barGlow.position.set(-1.06,1.04,0)
+  const barGlow=new T.Mesh(new T.BoxGeometry(.08,.09,7.55),phMoodMat)
+  barGlow.position.set(-1.10,1.07,0)
   const barReturn=new T.Mesh(new T.BoxGeometry(2.4,1.12,1.65),titaniumDarkMat)
   barReturn.position.set(2.22,.56,-3.0)
-  const barReturnTop=new T.Mesh(new T.BoxGeometry(2.46,.12,1.85),marbleLightMat)
+  const barReturnTop=new T.Mesh(new T.BoxGeometry(2.50,.12,1.88),marbleLightMat)
   barReturnTop.position.set(2.38,1.18,-3.0)
-  barGroup.add(barCounter,barTop,barGlow,barReturn,barReturnTop)
-  // 4 Swivel Chrome Barstools on West side of bar
-  for(const sz of [-2.4,-.8,.8,2.4]){
-    const stem=new T.Mesh(new T.CylinderGeometry(.06,.26,.76,12),titaniumLightMat)
-    stem.position.set(-1.68,.38,sz)
-    const seat=new T.Mesh(new T.CylinderGeometry(.34,.32,.12,16),leatherDarkMat)
-    seat.position.set(-1.68,.80,sz)
-    const back=new T.Mesh(new T.BoxGeometry(.08,.26,.46),titaniumLightMat)
-    back.position.set(-1.98,.96,sz)
-    barGroup.add(stem,seat,back)
+  // Overhead hanging brass stemware & wine glass rack
+  const rackFrame=new T.Mesh(new T.BoxGeometry(1.1,0.08,5.8),brassMat)
+  rackFrame.position.set(.25,3.75,0)
+  for(const rz of [-2.5,2.5]){
+    const rod=new T.Mesh(new T.CylinderGeometry(.03,.03,2.5,8),brassMat)
+    rod.position.set(.25,5.0,rz)
+    barGroup.add(rod)
   }
-  // Backlit Bottle Wall & Espresso Machine behind bar (East, crisp separation)
-  const bottleWall=new T.Mesh(new T.BoxGeometry(.9,3.8,6.8),walnutMat)
-  bottleWall.position.set(3.45,1.9,0)
-  const bottleBacklight=new T.Mesh(new T.BoxGeometry(.04,2.6,6.1),warmGlow)
-  bottleBacklight.position.set(2.94,2.1,0)
+  for(let gz=-2.2;gz<=2.2;gz+=.55){
+    const stem=new T.Mesh(new T.CylinderGeometry(.014,.014,.16,6),smokedGlassMat)
+    stem.position.set(.25,3.62,gz)
+    const bowl=new T.Mesh(new T.CylinderGeometry(.07,.03,.12,10),smokedGlassMat)
+    bowl.position.set(.25,3.49,gz)
+    barGroup.add(stem,bowl)
+  }
+  barGroup.add(barCounter,footRail,barTop,barGlow,barReturn,barReturnTop,rackFrame)
+  // 4 Contoured Swivel Brass & Leather Barstools with footrings
+  for(const sz of [-2.4,-.8,.8,2.4]){
+    const base=new T.Mesh(new T.CylinderGeometry(.24,.28,.05,16),brassMat)
+    base.position.set(-1.74,.03,sz)
+    const stem=new T.Mesh(new T.CylinderGeometry(.048,.058,.74,12),titaniumLightMat)
+    stem.position.set(-1.74,.41,sz)
+    const fRing=new T.Mesh(new T.TorusGeometry(.20,.02,8,16),brassMat)
+    fRing.rotation.x=PI*.5;fRing.position.set(-1.74,.30,sz)
+    const seat=new T.Mesh(new T.CylinderGeometry(.35,.32,.12,18),leatherCognacMat)
+    seat.position.set(-1.74,.82,sz)
+    const back=new T.Mesh(new T.BoxGeometry(.10,.30,.50),leatherCognacMat)
+    back.position.set(-2.05,1.02,sz)
+    const backRim=new T.Mesh(new T.BoxGeometry(.05,.32,.52),brassMat)
+    backRim.position.set(-2.11,1.02,sz)
+    barGroup.add(base,stem,fRing,seat,back,backRim)
+  }
+  // Backlit Liquor Wall with multi-colored bottles, necks & brass shelf edges
+  const bottleWall=new T.Mesh(new T.BoxGeometry(.92,4.1,7.0),walnutMat)
+  bottleWall.position.set(3.48,2.05,0)
+  const bottleBacklight=new T.Mesh(new T.BoxGeometry(.05,2.8,6.2),warmGlow)
+  bottleBacklight.position.set(2.96,2.22,0)
   barGroup.add(bottleWall,bottleBacklight)
-  for(const sy of [1.45,2.2,2.95]){
-    const shelf=new T.Mesh(new T.BoxGeometry(.56,.06,6.0),titaniumLightMat)
+  let bIdx=0
+  for(const sy of [1.42,2.16,2.90,3.52]){
+    const shelf=new T.Mesh(new T.BoxGeometry(.62,.06,6.1),titaniumLightMat)
     shelf.position.set(2.60,sy,0)
-    barGroup.add(shelf)
-    for(let b=-2.4;b<=2.4;b+=.68){
-      const bottle=new T.Mesh(new T.CylinderGeometry(.08,.10,.42,8),b%1.36===0?amberGlow:smokedGlassMat)
-      bottle.position.set(2.58,sy+.24,b)
-      barGroup.add(bottle)
+    const shelfLip=new T.Mesh(new T.BoxGeometry(.04,.07,6.12),brassMat)
+    shelfLip.position.set(2.30,sy,0)
+    barGroup.add(shelf,shelfLip)
+    for(let b=-2.5;b<=2.5;b+=.52){
+      const bm=bottleMats[bIdx%bottleMats.length]
+      const bh=.34+(bIdx%3)*.08
+      const body=new T.Mesh(new T.CylinderGeometry(.075,.088,bh,10),bm)
+      body.position.set(2.58,sy+bh*.5+.03,b)
+      const neck=new T.Mesh(new T.CylinderGeometry(.026,.042,.12,8),bm)
+      neck.position.set(2.58,sy+bh+.08,b)
+      const cap=new T.Mesh(new T.CylinderGeometry(.03,.03,.03,8),brassMat)
+      cap.position.set(2.58,sy+bh+.15,b)
+      barGroup.add(body,neck,cap)
+      bIdx++
     }
   }
-  // Cocktail Glasses & Espresso Maker on bar top
-  const espresso=new T.Mesh(new T.BoxGeometry(.55,.58,.65),titaniumLightMat)
-  espresso.position.set(.2,1.53,-2.6)
-  barGroup.add(espresso)
-  for(const gz of [-1.0,.6,1.9]){
-    const glass=new T.Mesh(new T.CylinderGeometry(.08,.06,.22,10),cyanGlow)
-    glass.position.set(-.35,1.35,gz)
+  // Chrome Espresso Machine, Cocktail Shaker, Ice Bucket & Glasses on bar top
+  const espresso=new T.Mesh(new T.BoxGeometry(.58,.62,.68),titaniumLightMat)
+  espresso.position.set(.2,1.55,-2.65)
+  const espGroupHead=new T.Mesh(new T.BoxGeometry(.16,.14,.42),titaniumDarkMat)
+  espGroupHead.position.set(-.12,1.62,-2.65)
+  const shaker=new T.Mesh(new T.CylinderGeometry(.065,.052,.28,12),brassMat)
+  shaker.position.set(.18,1.38,.20)
+  const iceBucket=new T.Mesh(new T.CylinderGeometry(.14,.11,.22,14),titaniumLightMat)
+  iceBucket.position.set(.24,1.35,-.55)
+  barGroup.add(espresso,espGroupHead,shaker,iceBucket)
+  for(const gz of [-1.25,.55,1.85,2.55]){
+    const glass=new T.Mesh(new T.CylinderGeometry(.075,.055,.22,10),gz===.55?cyanGlow:smokedGlassMat)
+    glass.position.set(-.45,1.35,gz)
     barGroup.add(glass)
   }
   tower.add(barGroup)
 
-  // --- 5. HI-FI VINYL JUKEBOX & TWIN SPEAKER TOWERS (14.5, phY, 7.5) ---
+  // --- 6. NEW GRAND CONCERT PIANO & BENCH (+13.8, phY, +15.2) ---
+  const pianoGroup=new T.Group()
+  pianoGroup.name='Stark Penthouse Grand Concert Piano'
+  pianoGroup.position.set(13.8,phY,15.2)
+  pianoGroup.rotation.y=-PI*.72
+  const pianoRug=new T.Mesh(new T.CylinderGeometry(3.2,3.2,.07,32),fabricRugMat)
+  pianoRug.position.y=.035
+  // Sculpted grand piano rim & curved tail wing
+  const pFrontBody=new T.Mesh(new T.BoxGeometry(2.05,.38,1.45),ebonyGlossMat)
+  pFrontBody.position.set(0,.98,.36)
+  const pTailWing=new T.Mesh(new T.CylinderGeometry(.92,.92,.38,20),ebonyGlossMat)
+  pTailWing.position.set(-.22,.98,-.58)
+  const pHarp=new T.Mesh(new T.BoxGeometry(1.72,.04,1.58),brassMat)
+  pHarp.position.set(-.08,1.16,-.06)
+  // Raised open glossy lid + brass prop stick
+  const pLid=new T.Mesh(new T.BoxGeometry(2.02,.06,2.32),ebonyGlossMat)
+  pLid.position.set(.42,1.62,-.12);pLid.rotation.z=-.52
+  const pProp=new T.Mesh(new T.CylinderGeometry(.02,.02,1.02,8),brassMat)
+  pProp.position.set(-.48,1.52,.22);pProp.rotation.z=.22
+  // Recessed keyboard bed + white keys + 16 black sharp keys
+  const pKeybed=new T.Mesh(new T.BoxGeometry(1.94,.10,.46),ebonyGlossMat)
+  pKeybed.position.set(0,.82,1.16)
+  const pWhiteKeys=new T.Mesh(new T.BoxGeometry(1.76,.05,.34),fabricIvoryMat)
+  pWhiteKeys.position.set(0,.88,1.18)
+  for(let k=0;k<18;k++){
+    if(k%7===2||k%7===6)continue
+    const bk=new T.Mesh(new T.BoxGeometry(.045,.045,.20),ebonyGlossMat)
+    bk.position.set(-.80+k*.094,.91,1.12)
+    pianoGroup.add(bk)
+  }
+  const pMusicStand=new T.Mesh(new T.BoxGeometry(.76,.34,.03),ebonyGlossMat)
+  pMusicStand.position.set(0,1.26,.78);pMusicStand.rotation.x=-.22
+  const pSheet=new T.Mesh(new T.BoxGeometry(.56,.26,.015),fabricIvoryMat)
+  pSheet.position.set(0,1.26,.80);pSheet.rotation.x=-.22
+  // 3 tapered piano legs with brass casters + triple-pedal lyre
+  for(const [lx,lz] of [[-.82,.88],[.82,.88],[-.22,-1.28]]){
+    const leg=new T.Mesh(new T.CylinderGeometry(.075,.048,.76,10),ebonyGlossMat)
+    leg.position.set(lx,.44,lz)
+    const caster=new T.Mesh(new T.CylinderGeometry(.04,.04,.07,8),brassMat)
+    caster.position.set(lx,.07,lz)
+    pianoGroup.add(leg,caster)
+  }
+  const lyreBox=new T.Mesh(new T.BoxGeometry(.36,.12,.14),ebonyGlossMat)
+  lyreBox.position.set(0,.22,.62)
+  for(const px of [-.10,0,.10]){
+    const ped=new T.Mesh(new T.BoxGeometry(.04,.03,.16),brassMat)
+    ped.position.set(px,.18,.74)
+    pianoGroup.add(ped)
+  }
+  // Tufted leather piano bench
+  const benchTop=new T.Mesh(new T.BoxGeometry(1.14,.14,.46),leatherDarkMat)
+  benchTop.position.set(0,.56,1.88)
+  for(const [bx,bz] of [[-.48,1.70],[.48,1.70],[-.48,2.06],[.48,2.06]]){
+    const bl=new T.Mesh(new T.CylinderGeometry(.034,.026,.48,8),ebonyGlossMat)
+    bl.position.set(bx,.28,bz)
+    pianoGroup.add(bl)
+  }
+  pianoGroup.add(pianoRug,pFrontBody,pTailWing,pHarp,pLid,pProp,pKeybed,pWhiteKeys,pMusicStand,pSheet,lyreBox,benchTop)
+  tower.add(pianoGroup)
+
+  // --- 7. NEW EXECUTIVE DINING SALON (+14.2, phY, -15.2) ---
+  const diningGroup=new T.Group()
+  diningGroup.name='Stark Penthouse Executive Dining Salon'
+  diningGroup.position.set(14.2,phY,-15.2)
+  const dRug=new T.Mesh(new T.BoxGeometry(6.8,.08,4.2),fabricRugMat)
+  dRug.position.y=.04
+  const dTop=new T.Mesh(new T.BoxGeometry(4.8,.11,1.85),walnutMat)
+  dTop.position.y=.86
+  const dGlass=new T.Mesh(new T.BoxGeometry(4.92,.04,1.94),smokedGlassMat)
+  dGlass.position.y=.94
+  for(const tx of [-1.55,1.55]){
+    const legA=new T.Mesh(new T.BoxGeometry(.12,.84,1.25),brassMat)
+    legA.position.set(tx,.44,0);legA.rotation.z=.22
+    const legB=new T.Mesh(new T.BoxGeometry(.12,.84,1.25),brassMat)
+    legB.position.set(tx,.44,0);legB.rotation.z=-.22
+    diningGroup.add(legA,legB)
+  }
+  // Centerpiece vessel, warm table lanterns & 6 dinnerware place settings
+  const dVase=new T.Mesh(new T.CylinderGeometry(.14,.20,.38,14),ceramicWhiteMat)
+  dVase.position.set(0,1.15,0)
+  const dFoliage=new T.Mesh(new T.DodecahedronGeometry(.24,1),plantLeafBrightMat)
+  dFoliage.position.set(0,1.44,0)
+  for(const lx of [-.78,.78]){
+    const lampBase=new T.Mesh(new T.CylinderGeometry(.07,.09,.12,10),brassMat)
+    lampBase.position.set(lx,1.02,0)
+    const lampGlow=new T.Mesh(new T.CylinderGeometry(.055,.055,.16,10),warmGlow)
+    lampGlow.position.set(lx,1.15,0)
+    diningGroup.add(lampBase,lampGlow)
+  }
+  // 6 sculpted high-back dining chairs (3 north, 3 south)
+  for(const side of [-1,1]){
+    for(const cx of [-1.55,0,1.55]){
+      const ch=new T.Group()
+      ch.position.set(cx,.08,side*1.28)
+      ch.rotation.y=side>0?PI:0
+      for(const [lx,lz] of [[-.22,-.22],[.22,-.22],[-.22,.22],[.22,.22]]){
+        const l=new T.Mesh(new T.CylinderGeometry(.024,.018,.48,8),walnutMat)
+        l.position.set(lx,.24,lz)
+        ch.add(l)
+      }
+      const st=new T.Mesh(new T.BoxGeometry(.52,.09,.50),fabricIvoryMat)
+      st.position.set(0,.50,0)
+      const bk=new T.Mesh(new T.BoxGeometry(.50,.56,.09),fabricIvoryMat)
+      bk.position.set(0,.82,-.22);bk.rotation.x=-.08
+      const bkFrame=new T.Mesh(new T.BoxGeometry(.54,.58,.05),walnutMat)
+      bkFrame.position.set(0,.82,-.26);bkFrame.rotation.x=-.08
+      ch.add(st,bk,bkFrame)
+      diningGroup.add(ch)
+      const plate=new T.Mesh(new T.CylinderGeometry(.17,.14,.02,14),ceramicWhiteMat)
+      plate.position.set(cx,.975,side*.60)
+      diningGroup.add(plate)
+    }
+  }
+  diningGroup.add(dRug,dTop,dGlass,dVase,dFoliage)
+  tower.add(diningGroup)
+
+  // --- 8. ARCHITECTURAL DISPLAY CURIO CABINETS & ARC REACTOR TROPHY WALL ---
+  function buildCurioShowcase(x,z,rotY,hasArcReactor){
+    const curio=new T.Group()
+    curio.position.set(x,phY,z);curio.rotation.y=rotY
+    const back=new T.Mesh(new T.BoxGeometry(.22,4.4,5.4),walnutMat)
+    back.position.set(-.34,2.2,0)
+    const baseCab=new T.Mesh(new T.BoxGeometry(.96,.92,5.5),walnutMat)
+    baseCab.position.set(0,.46,0)
+    const topCap=new T.Mesh(new T.BoxGeometry(.96,.14,5.5),brassMat)
+    topCap.position.set(0,4.46,0)
+    curio.add(back,baseCab,topCap)
+    for(const sz of [-2.65,-.90,.90,2.65]){
+      const stile=new T.Mesh(new T.BoxGeometry(.88,4.4,.12),walnutMat)
+      stile.position.set(0,2.2,sz)
+      const brassEdge=new T.Mesh(new T.BoxGeometry(.05,4.3,.05),brassMat)
+      brassEdge.position.set(.44,2.2,sz)
+      curio.add(stile,brassEdge)
+    }
+    for(const sy of [1.62,2.48,3.34]){
+      const sh=new T.Mesh(new T.BoxGeometry(.82,.07,5.3),titaniumLightMat)
+      sh.position.set(0,sy,0)
+      const shLight=new T.Mesh(new T.BoxGeometry(.05,.04,5.1),warmGlow)
+      shLight.position.set(.36,sy-.04,0)
+      curio.add(sh,shLight)
+    }
+    // Colorful hardcover book rows on outer bays
+    for(const bayZ of [-1.78,1.78]){
+      for(const sy of [1.66,2.52,3.38]){
+        for(let bi=0;bi<6;bi++){
+          const bh=.34+((bi*3)%4)*.06
+          const bk=new T.Mesh(new T.BoxGeometry(.34,bh,.095),bookMats[(bi+Math.round(sy*3))%bookMats.length])
+          bk.position.set(.04,sy+bh*.5,bayZ-.56+bi*.22)
+          curio.add(bk)
+        }
+      }
+    }
+    if(hasArcReactor){
+      // Iconic "Proof That Tony Stark Has a Heart" glass case + Mark III Gold Helmet display
+      const glassCase=new T.Mesh(new T.BoxGeometry(.52,.56,.52),smokedGlassMat)
+      glassCase.position.set(.08,2.0,0)
+      const arcCore=new T.Mesh(new T.TorusGeometry(.14,.035,8,20),cyanGlow)
+      arcCore.rotation.y=PI*.5;arcCore.position.set(.12,2.0,0)
+      const arcCenter=new T.Mesh(new T.CylinderGeometry(.08,.08,.05,12),whiteCoreGlow)
+      arcCenter.rotation.z=PI*.5;arcCenter.position.set(.12,2.0,0)
+      const helmetPlinth=new T.Mesh(new T.CylinderGeometry(.18,.22,.10,12),titaniumDarkMat)
+      helmetPlinth.position.set(.08,2.58,0)
+      const helmetDome=new T.Mesh(new T.SphereGeometry(.20,14,12),redToolMat)
+      helmetDome.position.set(.08,2.82,0)
+      const helmetFace=new T.Mesh(new T.BoxGeometry(.16,.24,.22),brassMat)
+      helmetFace.position.set(.20,2.80,0)
+      const eyeL=new T.Mesh(new T.BoxGeometry(.03,.03,.06),cyanGlow)
+      eyeL.position.set(.29,2.84,-.05)
+      const eyeR=eyeL.clone();eyeR.position.z=.05
+      const trophy=new T.Mesh(new T.CylinderGeometry(.06,.16,.48,12),brassMat)
+      trophy.position.set(.08,3.62,0)
+      curio.add(glassCase,arcCore,arcCenter,helmetPlinth,helmetDome,helmetFace,eyeL,eyeR,trophy)
+    }else{
+      // Ceramic art vessels & sculptural gold orb in East showcase
+      const urn=new T.Mesh(new T.CylinderGeometry(.18,.12,.52,14),ceramicWhiteMat)
+      urn.position.set(.08,1.94,0)
+      const orbRing=new T.Mesh(new T.TorusGeometry(.22,.028,8,20),brassMat)
+      orbRing.position.set(.08,2.84,0)
+      const orbCore=new T.Mesh(new T.SphereGeometry(.12,12,10),cyanGlow)
+      orbCore.position.set(.08,2.84,0)
+      const award=new T.Mesh(new T.OctahedronGeometry(.22,0),brassMat)
+      award.position.set(.08,3.66,0)
+      curio.add(urn,orbRing,orbCore,award)
+    }
+    tower.add(curio)
+  }
+  buildCurioShowcase(-23.2,-3.6,0,true)
+  buildCurioShowcase(23.2,2.2,PI,false)
+
+  // --- 9. HI-FI VINYL JUKEBOX, RECORD CRATE & TWIN SPEAKER TOWERS (14.5, phY, 7.5) ---
   const jukeboxGroup=new T.Group()
   jukeboxGroup.name='Stark Penthouse Vinyl Jukebox & Hi-Fi'
   jukeboxGroup.position.set(14.5,phY,7.5)
   jukeboxGroup.rotation.y=-PI*.24
-  const jbConsole=new T.Mesh(new T.BoxGeometry(3.2,1.05,1.25),walnutMat)
-  jbConsole.position.set(0,.525,0)
-  const jbTop=new T.Mesh(new T.BoxGeometry(3.3,.08,1.32),titaniumLightMat)
-  jbTop.position.set(0,1.09,0)
+  const jbConsole=new T.Mesh(new T.BoxGeometry(3.2,1.02,1.25),walnutMat)
+  jbConsole.position.set(0,.56,0)
+  for(const [lx,lz] of [[-1.42,-.48],[1.42,-.48],[-1.42,.48],[1.42,.48]]){
+    const jl=new T.Mesh(new T.CylinderGeometry(.04,.025,.14,8),brassMat)
+    jl.position.set(lx,.07,lz)
+    jukeboxGroup.add(jl)
+  }
+  const jbTop=new T.Mesh(new T.BoxGeometry(3.32,.08,1.34),titaniumLightMat)
+  jbTop.position.set(0,1.10,0)
   const penthouseVinyl=new T.Group()
-  penthouseVinyl.position.set(-.45,1.15,0)
+  penthouseVinyl.position.set(-.45,1.16,0)
   const vinylDisc=new T.Mesh(new T.CylinderGeometry(.42,.42,.03,24),obsidianFacetMat)
   const vinylLabel=new T.Mesh(new T.CylinderGeometry(.15,.15,.025,16),phMoodMat)
   vinylLabel.position.y=.028
   const vinylStripe=new T.Mesh(new T.BoxGeometry(.34,.016,.04),whiteCoreGlow)
   vinylStripe.position.set(.16,.044,0)
-  penthouseVinyl.add(vinylDisc,vinylLabel,vinylStripe)
-  const jbEqBar=new T.Mesh(new T.BoxGeometry(1.1,.28,.08),phMoodMat)
-  jbEqBar.position.set(.85,1.28,-.22)
-  jukeboxGroup.add(jbConsole,jbTop,penthouseVinyl,jbEqBar)
-  for(const sx of [-2.25,2.25]){
-    const spk=new T.Mesh(new T.BoxGeometry(.78,2.35,.82),obsidianFacetMat)
-    spk.position.set(sx,1.18,0)
+  const toneArm=new T.Mesh(new T.CylinderGeometry(.014,.014,.48,6),brassMat)
+  toneArm.rotation.z=PI*.5;toneArm.rotation.y=.32;toneArm.position.set(.26,.06,-.24)
+  penthouseVinyl.add(vinylDisc,vinylLabel,vinylStripe,toneArm)
+  const jbEqBar=new T.Mesh(new T.BoxGeometry(1.18,.30,.08),phMoodMat)
+  jbEqBar.position.set(.85,1.30,-.22)
+  // Vinyl record crate beside console
+  const crate=new T.Mesh(new T.BoxGeometry(.56,.44,.48),walnutMat)
+  crate.position.set(0,.22,.98)
+  for(let r=0;r<5;r++){
+    const sleeve=new T.Mesh(new T.BoxGeometry(.48,.46,.03),bookMats[r%bookMats.length])
+    sleeve.position.set(0,.34,.82+r*.07)
+    jukeboxGroup.add(sleeve)
+  }
+  jukeboxGroup.add(jbConsole,jbTop,penthouseVinyl,jbEqBar,crate)
+  for(const sx of [-2.28,2.28]){
+    const spk=new T.Mesh(new T.BoxGeometry(.80,2.42,.86),obsidianFacetMat)
+    spk.position.set(sx,1.22,0)
+    const spkSide=new T.Mesh(new T.BoxGeometry(.84,2.38,.78),walnutMat)
+    spkSide.position.set(sx,1.22,-.04)
     const woof1=new T.Mesh(new T.TorusGeometry(.24,.04,8,20),phMoodMat)
-    woof1.position.set(sx,.82,.45)
+    woof1.position.set(sx,.82,.46)
     const woof2=new T.Mesh(new T.TorusGeometry(.18,.035,8,20),phMoodMat)
-    woof2.position.set(sx,1.58,.45)
-    jukeboxGroup.add(spk,woof1,woof2)
+    woof2.position.set(sx,1.58,.46)
+    const tweet=new T.Mesh(new T.CylinderGeometry(.07,.07,.04,12),brassMat)
+    tweet.rotation.x=PI*.5;tweet.position.set(sx,2.06,.45)
+    jukeboxGroup.add(spkSide,spk,woof1,woof2,tweet)
   }
   tower.add(jukeboxGroup)
 
-  // --- 6. PANORAMIC SKYLINE OBSERVATORY TELESCOPE (-16.5, phY, 13.5) ---
+  // --- 10. PANORAMIC SKYLINE OBSERVATORY TELESCOPE & STAR CHART STAND (-16.5, phY, 13.5) ---
   const scopeGroup=new T.Group()
   scopeGroup.name='Stark Penthouse Skyline Telescope'
   scopeGroup.position.set(-16.5,phY,13.5)
   scopeGroup.rotation.y=-PI*.18
   for(let i=0;i<3;i++){
     const ang=(i/3)*PI*2
-    const leg=new T.Mesh(new T.CylinderGeometry(.045,.055,1.52,8),titaniumLightMat)
+    const leg=new T.Mesh(new T.CylinderGeometry(.042,.052,1.54,10),walnutMat)
     leg.position.set(cos(ang)*.34,.70,sin(ang)*.34)
-    leg.rotation.z=cos(ang)*.30
-    leg.rotation.x=-sin(ang)*.30
-    scopeGroup.add(leg)
+    leg.rotation.z=cos(ang)*.30;leg.rotation.x=-sin(ang)*.30
+    const foot=new T.Mesh(new T.CylinderGeometry(.032,.038,.12,8),brassMat)
+    foot.position.set(cos(ang)*.54,.06,sin(ang)*.54)
+    scopeGroup.add(leg,foot)
   }
-  const scopeMount=new T.Mesh(new T.CylinderGeometry(.16,.20,.26,12),titaniumDarkMat)
+  const scopeMount=new T.Mesh(new T.CylinderGeometry(.16,.20,.28,14),titaniumDarkMat)
   scopeMount.position.set(0,1.42,0)
-  const scopeBarrel=new T.Mesh(new T.CylinderGeometry(.14,.10,1.95,16),brassMat)
-  scopeBarrel.position.set(0,1.68,.18)
-  scopeBarrel.rotation.x=PI*.44
+  const scopeBarrel=new T.Mesh(new T.CylinderGeometry(.14,.10,2.02,18),brassMat)
+  scopeBarrel.position.set(0,1.68,.18);scopeBarrel.rotation.x=PI*.44
+  const scopeFinder=new T.Mesh(new T.CylinderGeometry(.036,.032,.72,10),titaniumLightMat)
+  scopeFinder.position.set(.16,1.84,.16);scopeFinder.rotation.x=PI*.44
   const scopeLens=new T.Mesh(new T.CylinderGeometry(.13,.13,.06,16),cyanGlow)
-  scopeLens.position.set(0,1.88,1.12)
-  scopeLens.rotation.x=PI*.44
-  scopeGroup.add(scopeMount,scopeBarrel,scopeLens)
+  scopeLens.position.set(0,1.88,1.16);scopeLens.rotation.x=PI*.44
+  // Side brass reading stand with star chart
+  const chartStand=new T.Mesh(new T.CylinderGeometry(.03,.16,.95,10),brassMat)
+  chartStand.position.set(1.05,.48,.22)
+  const chartBoard=new T.Mesh(new T.BoxGeometry(.64,.04,.46),walnutMat)
+  chartBoard.position.set(1.05,.98,.22);chartBoard.rotation.x=.32
+  scopeGroup.add(scopeMount,scopeBarrel,scopeFinder,scopeLens,chartStand,chartBoard)
   tower.add(scopeGroup)
 
-  // --- 7. NORTH GLASS WEATHER & SKY COMMAND CONSOLE (0, phY, -17.5) ---
+  // --- 11. NORTH GLASS WEATHER & SKY COMMAND CONSOLE (0, phY, -17.5) ---
   const skyWallGroup=new T.Group()
   skyWallGroup.name='Stark Penthouse Sky & Weather Console'
   skyWallGroup.position.set(0,phY,-17.5)
@@ -965,44 +1602,105 @@ export function buildStarkTower({
   skyDesk.position.set(0,.51,0)
   const skyDeskTop=new T.Mesh(new T.BoxGeometry(7.0,.09,1.35),titaniumLightMat)
   skyDeskTop.position.set(0,1.05,0)
+  const skyDeskTrim=new T.Mesh(new T.BoxGeometry(6.9,.05,.06),phMoodMat)
+  skyDeskTrim.position.set(0,.94,.66)
   const skyHoloTex=makeHoloScreenTexture('MANHATTAN SKYLINE // WEATHER & TIME','#5cecff')
-  const skyHoloMat=new T.MeshBasicMaterial({map:skyHoloTex,transparent:true,opacity:.88,side:T.DoubleSide,toneMapped:false})
+  const skyHoloMat=new T.MeshBasicMaterial({map:skyHoloTex,transparent:true,opacity:.90,side:T.DoubleSide,toneMapped:false})
   const skyScrC=new T.Mesh(new T.PlaneGeometry(3.2,1.75),skyHoloMat)
   skyScrC.position.set(0,2.25,-.12)
   const skyScrL=new T.Mesh(new T.PlaneGeometry(1.9,1.45),skyHoloMat)
   skyScrL.position.set(-2.55,2.15,.22);skyScrL.rotation.y=.32
   const skyScrR=new T.Mesh(new T.PlaneGeometry(1.9,1.45),skyHoloMat)
   skyScrR.position.set(2.55,2.15,.22);skyScrR.rotation.y=-.32
-  skyWallGroup.add(skyDesk,skyDeskTop,skyScrC,skyScrL,skyScrR)
+  skyWallGroup.add(skyDesk,skyDeskTop,skyDeskTrim,skyScrC,skyScrL,skyScrR)
   tower.add(skyWallGroup)
 
-  // --- 8. EXECUTIVE COMMAND DESK (-9.6, phY, 9.8) & ARCHITECTURAL PENDANTS / PLANTERS ---
+  // --- 12. UPGRADED EXECUTIVE COMMAND DESK & LEATHER SWIVEL CHAIR (-9.6, phY, 9.8) ---
   const cmdDesk=new T.Group()
   cmdDesk.name='Stark Penthouse Command Desk'
   cmdDesk.position.set(-9.6,phY,9.8)
-  const cmdSlab=new T.Mesh(new T.BoxGeometry(4.2,1.0,1.55),titaniumDarkMat)
-  cmdSlab.position.y=.50
-  const cmdTop=new T.Mesh(new T.BoxGeometry(4.4,.10,1.7),titaniumLightMat)
-  cmdTop.position.y=1.04
+  const cmdLegL=new T.Mesh(new T.BoxGeometry(.42,.98,1.52),walnutMat)
+  cmdLegL.position.set(-1.95,.49,0)
+  const cmdLegR=cmdLegL.clone();cmdLegR.position.x=1.95
+  const cmdModesty=new T.Mesh(new T.BoxGeometry(3.6,.82,.16),titaniumDarkMat)
+  cmdModesty.position.set(0,.52,-.56)
+  const cmdTop=new T.Mesh(new T.BoxGeometry(4.48,.10,1.74),walnutMat)
+  cmdTop.position.y=1.03
+  const cmdBlotter=new T.Mesh(new T.BoxGeometry(1.6,.02,.76),leatherDarkMat)
+  cmdBlotter.position.set(0,1.09,.15)
+  const cmdLampBase=new T.Mesh(new T.CylinderGeometry(.11,.13,.06,12),brassMat)
+  cmdLampBase.position.set(-1.55,1.11,-.32)
+  const cmdLampArm=new T.Mesh(new T.CylinderGeometry(.02,.02,.52,8),brassMat)
+  cmdLampArm.position.set(-1.55,1.38,-.32)
+  const cmdLampShade=new T.Mesh(new T.ConeGeometry(.20,.16,12),brassMat)
+  cmdLampShade.position.set(-1.42,1.62,-.24)
   const cmdHolo=new T.Mesh(new T.PlaneGeometry(2.4,1.2),holoMat)
-  cmdHolo.position.set(0,1.88,.1)
-  cmdDesk.add(cmdSlab,cmdTop,cmdHolo)
+  cmdHolo.position.set(0,1.88,-.12)
+  const cmdHoloSide=new T.Mesh(new T.PlaneGeometry(1.15,.85),holoMat)
+  cmdHoloSide.position.set(1.52,1.72,.08);cmdHoloSide.rotation.y=-.36
+  // Executive high-back leather swivel chair behind desk
+  const exBase=new T.Mesh(new T.CylinderGeometry(.05,.38,.28,10),brassMat)
+  exBase.position.set(0,.16,1.18)
+  const exSeat=new T.Mesh(new T.BoxGeometry(.74,.14,.70),leatherDarkMat)
+  exSeat.position.set(0,.52,1.18)
+  const exBack=new T.Mesh(new T.BoxGeometry(.72,.96,.14),leatherDarkMat)
+  exBack.position.set(0,1.04,1.48);exBack.rotation.x=.10
+  cmdDesk.add(cmdLegL,cmdLegR,cmdModesty,cmdTop,cmdBlotter,cmdLampBase,cmdLampArm,cmdLampShade,cmdHolo,cmdHoloSide,exBase,exSeat,exBack)
   tower.add(cmdDesk)
 
-  // Sculptural Architectural Planters & Warm Penthouse Pendant Lights
-  for(const [px,pz] of [[-22.5,-17.5],[22.5,-17.5],[22.5,14.5],[-22.5,14.5]]){
-    const pot=new T.Mesh(new T.BoxGeometry(1.6,1.05,1.6),titaniumDarkMat)
-    pot.position.set(px,phY+.52,pz)
-    const bush=new T.Mesh(new T.DodecahedronGeometry(1.05,1),plantLeafMat)
-    bush.position.set(px,phY+1.62,pz)
-    tower.add(pot,bush)
+  // --- 13. MULTI-MESH ARCHITECTURAL INDOOR OLIVE & FICUS TREES (6 PLANTERS) ---
+  for(const [px,pz,scale] of [
+    [-22.5,-17.5,1.12],[22.5,-17.5,1.12],[22.5,14.5,1.06],[-22.5,14.5,1.06],[-6.8,-17.5,.88],[7.2,-17.5,.88]
+  ]){
+    const tree=new T.Group()
+    tree.position.set(px,phY,pz)
+    const pot=new T.Mesh(new T.CylinderGeometry(.82*scale,.64*scale,1.05*scale,16),ceramicWhiteMat)
+    pot.position.y=.52*scale
+    const potRim=new T.Mesh(new T.TorusGeometry(.82*scale,.05*scale,8,20),brassMat)
+    potRim.rotation.x=PI*.5;potRim.position.y=1.04*scale
+    const soil=new T.Mesh(new T.CylinderGeometry(.76*scale,.76*scale,.08*scale,14),soilMat)
+    soil.position.y=.99*scale
+    const trunk=new T.Mesh(new T.CylinderGeometry(.09*scale,.16*scale,1.45*scale,8),barkMat)
+    trunk.position.y=1.68*scale
+    tree.add(pot,potRim,soil,trunk)
+    for(const [bx,by,bz,rad,mat] of [
+      [0,2.75,0,.78,plantLeafMat],[-.48,2.42,.32,.56,plantLeafBrightMat],[.46,2.52,-.26,.58,plantLeafMat],
+      [.22,2.98,.38,.52,plantLeafBrightMat],[-.32,2.92,-.36,.50,plantLeafMat],[0,3.26,0,.46,plantLeafBrightMat]
+    ]){
+      const crown=new T.Mesh(new T.DodecahedronGeometry(rad*scale,1),mat)
+      crown.position.set(bx*scale,by*scale,bz*scale)
+      tree.add(crown)
+    }
+    tower.add(tree)
   }
-  for(const [lx,lz] of [[-12,-6],[0,-4],[12,-6],[-10,6],[10,6],[0,10]]){
-    const rod=new T.Mesh(new T.CylinderGeometry(.04,.04,2.8,6),titaniumDarkMat)
+
+  // --- 14. GRAND SCULPTURAL BRASS ATRIUM CHANDELIER & WARM PENDANT HALOS ---
+  const chandelier=new T.Group()
+  chandelier.name='Stark Penthouse Sculptural Atrium Chandelier'
+  chandelier.position.set(0,phY+12.0,-4.0)
+  for(const [rad,drop,tiltX,tiltZ] of [[2.8,-2.2,.08,-.05],[2.0,-3.2,-.10,.08],[1.2,-4.0,.06,.06]]){
+    const ring=new T.Mesh(new T.TorusGeometry(rad,.055,10,36),brassMat)
+    ring.rotation.set(PI*.5+tiltX,0,tiltZ);ring.position.y=drop
+    const glow=new T.Mesh(new T.TorusGeometry(rad-.04,.025,8,36),warmGlow)
+    glow.rotation.set(PI*.5+tiltX,0,tiltZ);glow.position.y=drop-.04
+    chandelier.add(ring,glow)
+    for(let c=0;c<3;c++){
+      const ca=(c/3)*PI*2
+      const cable=new T.Mesh(new T.CylinderGeometry(.012,.012,-drop,6),titaniumDarkMat)
+      cable.position.set(cos(ca)*rad,drop*.5,sin(ca)*rad)
+      chandelier.add(cable)
+    }
+  }
+  tower.add(chandelier)
+
+  for(const [lx,lz] of [[-12,-6],[12,-6],[-11,6],[11,6],[6.8,2.2],[14.2,-15.2]]){
+    const rod=new T.Mesh(new T.CylinderGeometry(.035,.035,2.8,6),brassMat)
     rod.position.set(lx,phY+10.8,lz)
-    const ring=new T.Mesh(new T.TorusGeometry(.95,.07,8,20),warmGlow)
-    ring.rotation.x=PI*.5;ring.position.set(lx,phY+9.35,lz)
-    tower.add(rod,ring)
+    const ring=new T.Mesh(new T.TorusGeometry(.88,.06,8,24),brassMat)
+    ring.rotation.x=PI*.5;ring.position.set(lx,phY+9.38,lz)
+    const innerGlow=new T.Mesh(new T.TorusGeometry(.82,.03,8,24),warmGlow)
+    innerGlow.rotation.x=PI*.5;innerGlow.position.set(lx,phY+9.34,lz)
+    tower.add(rod,ring,innerGlow)
   }
 
   const PENTHOUSE_MOODS=[
