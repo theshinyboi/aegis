@@ -223,6 +223,10 @@ export function hasCharacterTemplate(id) {
   return templates.has(id)
 }
 
+export function getCharacterTemplate(id) {
+  return templates.get(id) || null
+}
+
 export function getLoadedNpcIds() {
   return GTA_NPC_CATALOG.map(m => m.id).filter(id => templates.has(id))
 }

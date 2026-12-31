@@ -189,7 +189,7 @@ function ensureSwitcherStyles() {
 // Landing on the pad repairs Armor HP, recharges Boost, enables instant ← / →
 // hot-swap, and lets players press [G] (or click the prompt) to open the full
 // Stark Gantry Suit Switcher with search, categories, stats, and live equip.
-export function createGantry(scene, {suits, finishes, padPos, isInterior = false, checkIntact, heal, recharge, getPower, getHp, getSuit, onSwap, onReleaseLock, onClose, notify, sound, fx} = {}) {
+export function createGantry(scene, {suits, finishes, padPos, isInterior = false, omitArms = isInterior, isBusy, checkIntact, heal, recharge, getPower, getHp, getSuit, onSwap, onReleaseLock, onClose, notify, sound, fx} = {}) {
   const padX = padPos ? padPos.x : runway.x
   const padY = padPos ? padPos.y : runway.top + 0.185
   const padZ = padPos ? padPos.z : 184.5
@@ -226,26 +226,28 @@ export function createGantry(scene, {suits, finishes, padPos, isInterior = false
   haloRing.rotation.x = Math.PI / 2; haloRing.position.y = 2.9; root.add(haloRing)
 
   const arms = []
-  for (let i = 0; i < 4; i++) {
-    const angle = Math.PI / 4 + i * Math.PI / 2
-    const post = new T.Group()
-    post.position.set(Math.sin(angle) * 3.45, 0.12, Math.cos(angle) * 3.45)
-    post.rotation.y = angle + Math.PI
-    post.updateMatrix(); post.matrixAutoUpdate = false
-    const baseBox = new T.Mesh(new T.BoxGeometry(0.36, 0.28, 0.42), steel)
-    baseBox.position.y = 0.14; baseBox.updateMatrix(); baseBox.matrixAutoUpdate = false; post.add(baseBox)
-    const lower = new T.Group(); lower.position.y = 0.26; post.add(lower)
-    const strut = new T.Mesh(new T.BoxGeometry(0.16, 1.45, 0.18), steel)
-    strut.position.y = 0.72; strut.castShadow = true; strut.updateMatrix(); strut.matrixAutoUpdate = false; lower.add(strut)
-    const trim = new T.Mesh(new T.BoxGeometry(0.18, 0.22, 0.2), gold)
-    trim.position.y = 1.35; trim.updateMatrix(); trim.matrixAutoUpdate = false; lower.add(trim)
-    const upper = new T.Group(); upper.position.y = 1.42; lower.add(upper)
-    const boom = new T.Mesh(new T.BoxGeometry(0.12, 0.12, 1.15), steel)
-    boom.position.z = 0.52; boom.updateMatrix(); boom.matrixAutoUpdate = false; upper.add(boom)
-    const head = new T.Mesh(new T.CylinderGeometry(0.075, 0.095, 0.16, 10), cyan)
-    head.rotation.x = Math.PI / 2; head.position.z = 1.1; head.updateMatrix(); head.matrixAutoUpdate = false; upper.add(head)
-    root.add(post)
-    arms.push({post, lower, upper, head})
+  if (!omitArms) {
+    for (let i = 0; i < 4; i++) {
+      const angle = Math.PI / 4 + i * Math.PI / 2
+      const post = new T.Group()
+      post.position.set(Math.sin(angle) * 3.45, 0.12, Math.cos(angle) * 3.45)
+      post.rotation.y = angle + Math.PI
+      post.updateMatrix(); post.matrixAutoUpdate = false
+      const baseBox = new T.Mesh(new T.BoxGeometry(0.36, 0.28, 0.42), steel)
+      baseBox.position.y = 0.14; baseBox.updateMatrix(); baseBox.matrixAutoUpdate = false; post.add(baseBox)
+      const lower = new T.Group(); lower.position.y = 0.26; post.add(lower)
+      const strut = new T.Mesh(new T.BoxGeometry(0.16, 1.45, 0.18), steel)
+      strut.position.y = 0.72; strut.castShadow = true; strut.updateMatrix(); strut.matrixAutoUpdate = false; lower.add(strut)
+      const trim = new T.Mesh(new T.BoxGeometry(0.18, 0.22, 0.2), gold)
+      trim.position.y = 1.35; trim.updateMatrix(); trim.matrixAutoUpdate = false; lower.add(trim)
+      const upper = new T.Group(); upper.position.y = 1.42; lower.add(upper)
+      const boom = new T.Mesh(new T.BoxGeometry(0.12, 0.12, 1.15), steel)
+      boom.position.z = 0.52; boom.updateMatrix(); boom.matrixAutoUpdate = false; upper.add(boom)
+      const head = new T.Mesh(new T.CylinderGeometry(0.075, 0.095, 0.16, 10), cyan)
+      head.rotation.x = Math.PI / 2; head.position.z = 1.1; head.updateMatrix(); head.matrixAutoUpdate = false; upper.add(head)
+      root.add(post)
+      arms.push({post, lower, upper, head})
+    }
   }
 
   let occupied = false, deploy = 0, sparkTimer = 0, intactTimer = 0, intact = true, announced = false
@@ -393,10 +395,7 @@ export function createGantry(scene, {suits, finishes, padPos, isInterior = false
     promptBtn.className = 'sg-prompt-btn'
     promptBtn.textContent = '[G] Suit Switcher'
     promptBtn.onclick = () => openSwitcher()
-    const promptHint = document.createElement('span')
-    promptHint.className = 'sg-prompt-meta'
-    promptHint.textContent = '← / → Swap'
-    prompt.append(promptSwatch, promptSuit, promptMeta, promptBtn, promptHint)
+    prompt.append(promptSwatch, promptSuit, promptMeta, promptBtn)
 
     const drawer = document.createElement('aside')
     drawer.className = 'sg-drawer'
@@ -483,8 +482,8 @@ export function createGantry(scene, {suits, finishes, padPos, isInterior = false
 
     const foot = document.createElement('div')
     foot.className = 'sg-foot'
-    const f1 = document.createElement('span'); f1.textContent = 'Click suit to deploy live'
-    const f2 = document.createElement('span'); f2.textContent = '← / → Quick swap'
+    const f1 = document.createElement('span'); f1.textContent = 'Click a suit to equip'
+    const f2 = document.createElement('span'); f2.textContent = '[G] / [Esc] Close'
     foot.append(f1, f2)
 
     drawer.append(head, controls, list, foot)
@@ -501,12 +500,13 @@ export function createGantry(scene, {suits, finishes, padPos, isInterior = false
 
   function syncOverlayVisibility() {
     if (!ui) return
-    ui.prompt.classList.toggle('is-open', occupied && !switcherOpen)
-    ui.drawer.classList.toggle('is-open', occupied && switcherOpen)
+    const busy = !!isBusy?.()
+    ui.prompt.classList.toggle('is-open', !busy && occupied && !switcherOpen)
+    ui.drawer.classList.toggle('is-open', !busy && occupied && switcherOpen)
   }
 
   function openSwitcher() {
-    if (!occupied || !intact) return false
+    if (!occupied || !intact || isBusy?.()) return false
     switcherOpen = true
     const panel = ensureUI()
     if (panel) {
@@ -584,14 +584,18 @@ export function createGantry(scene, {suits, finishes, padPos, isInterior = false
       a.upper.rotation.x = 0.78 * (1 - deploy) + (0.18 + 0.08 * Math.sin(time * 3.2 + i)) * deploy
     }
 
-    scanRing.visible = deploy > 0.08
+    const busy = !!isBusy?.()
+    if (ui) syncOverlayVisibility()
+
+    beacon.visible = !busy
+    scanRing.visible = !busy && deploy > 0.08
     if (scanRing.visible) {
       const sweep = 0.5 + 0.5 * Math.sin(time * 3.4)
       scanRing.position.y = 0.24 + sweep * 1.65 * deploy
       scanRing.scale.setScalar(0.72 + 0.34 * deploy)
     }
 
-    if (occupied) {
+    if (occupied && !busy) {
       const healed = heal ? heal(32 * dt) : 0
       recharge?.(0.9 * dt)
       const hp = getHp ? getHp() : 100, pwr = getPower ? getPower() : 1
@@ -612,17 +616,22 @@ export function createGantry(scene, {suits, finishes, padPos, isInterior = false
       if (!switcherOpen && (!announced || repairing)) {
         announced = true
         const stateText = hp < 99.5 ? `Repairing armor ${Math.ceil(hp)}%` : 'Systems 100%'
-        notify?.(`Stark Gantry · ${title} · ${stateText} · [G] Suit Switcher · ← / → Swap`, 0.45)
+        notify?.(`Stark Gantry · ${title} · ${stateText} · [G] Suit Switcher`, 0.45)
       }
     }
     return occupied
   }
 
   function swapTo(index) {
-    if (!occupied || !suits?.length) return false
+    if (!occupied || !suits?.length || isBusy?.()) return false
     const len = suits.length
     const next = ((Math.trunc(Number(index) || 0) % len) + len) % len
-    onSwap?.(next)
+    const cinematicHandled = onSwap?.(next)
+    if (cinematicHandled === true) {
+      if (switcherOpen) closeSwitcher(false)
+      else syncOverlayVisibility()
+      return true
+    }
     sparkPos.set(padX, padY + 1.1, padZ)
     fx?.flash?.(sparkPos, 0xffcf6e, 2.4, 0.14)
     fx?.wave?.(sparkPos, 4.2)
@@ -633,7 +642,7 @@ export function createGantry(scene, {suits, finishes, padPos, isInterior = false
   }
 
   function swap(delta) {
-    if (!occupied || !suits?.length) return false
+    if (!occupied || !suits?.length || isBusy?.()) return false
     const cur = getSuit ? getSuit() : 0
     return swapTo(cur + delta)
   }

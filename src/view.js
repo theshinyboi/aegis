@@ -58,6 +58,7 @@ export async function makeView(canvas,video) {
   scene.userData.isDesktop=platform.isDesktop
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.toneMappingExposure=1.08
+  renderer.localClippingEnabled=true
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   renderer.shadowMap.autoUpdate=false

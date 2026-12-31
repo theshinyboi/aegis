@@ -69,6 +69,7 @@ import {pickLockTarget,SKILL_TARGET_LOCK_RANGE} from './target-lock.js'
 import {pilotActions} from './pilot-actions.js'
 import {createHall} from './hall.js'
 import {createGantry} from './gantry.js'
+import {createGarageSuitUp} from './garage-suitup.js'
 import {STARK_GARAGE_GANTRY_POS} from './stark-garage.js'
 import {createJarvisVisor} from './jarvis-visor.js'
 import {createRivalsSystem} from './rivals.js'
@@ -1674,6 +1675,10 @@ async function launch(){
      }
    }
    if(typeof gantry!=='undefined'&&gantry?.root)gantry.root.visible=inG
+   if(typeof garageSuitUp!=='undefined'&&garageSuitUp){
+     garageSuitUp.setVisible(inG)
+     if(inG)garageSuitUp.preload()
+   }
  }
  function setActiveMap(mapId){
    const next=mapId==='arctic'?'arctic':'city'
@@ -1685,6 +1690,7 @@ async function launch(){
    for(const o of cityObjects)o.visible=inCity
    if(carrier?.root)carrier.root.visible=inCity
    if(typeof gantry!=='undefined'&&gantry?.root)gantry.root.visible=false
+   if(typeof garageSuitUp!=='undefined'&&garageSuitUp)garageSuitUp.setVisible(false)
    if(scene.userData.rain?.root)scene.userData.rain.root.visible=inCity
    if(worldExp?.cityGroup){
      for(const ch of worldExp.cityGroup.children)ch.visible=true
@@ -1721,6 +1727,7 @@ async function launch(){
    if(actions.dead)return
    if(pier.riding)leaveRide()
    if(f1.driving)exitF1Car()
+   garageSuitUp?.cancel?.()
    gantry?.closeSwitcher?.(false)
    worldExp?.garage?.closeElevator?.(false)
    setActiveMap('city')
@@ -2048,10 +2055,21 @@ async function launch(){
    if(target==='boss')launchBossFight();else by(target)?.click()
  }
  // Stark Tower B1 Garage & Hall of Armor centerpiece Suit Switcher gantry.
+ let garageSuitUp=null
  const gantry=createGantry(scene,{suits,finishes,padPos:STARK_GARAGE_GANTRY_POS,isInterior:true,
+   omitArms:true,
+   isBusy:()=>!!garageSuitUp?.active,
    checkIntact:()=>true,
    heal:n=>actions.heal(n),recharge:inc=>{power=Math.min(1,power+inc)},getPower:()=>power,
-   getHp:()=>actions.stats().hp,getSuit:()=>suit,onSwap:i=>setSuit(i,false,true),
+   getHp:()=>actions.stats().hp,getSuit:()=>suit,
+   onSwap:i=>{
+     if(garageSuitUp){
+       garageSuitUp.start(i)
+       return true
+     }
+     setSuit(i,false,true)
+     return false
+   },
    onReleaseLock:()=>{
      lmb=rmb=false
      lockGuard.markIntentionalExit(document.pointerLockElement===canvas)
@@ -2061,6 +2079,50 @@ async function launch(){
    },
    notify,sound,fx})
  if(gantry?.root)gantry.root.visible=false
+ garageSuitUp=createGarageSuitUp(scene,{
+   padPos:STARK_GARAGE_GANTRY_POS,
+   deckOffsetY:0.16,
+   suits,
+   finishes,
+   getMaxAnisotropy:()=>view.renderer.capabilities.getMaxAnisotropy(),
+   getMuted:()=>!!(model.audio.muted||model.audio.master<=0),
+   fx,
+   onStart:()=>{
+     gantry.closeSwitcher(false)
+     worldExp?.garage?.closeElevator?.(false)
+     if(veronica?.active||veronica?.dropping)veronica.reset()
+     if(prehensile?.active)prehensile.reset()
+     visorOff()
+     clearKeys();lmb=rmb=winding=queuedShot=lmbTapPending=tapRepulsorPulse=false
+     resetWristLaserState(wristLaserState,false);wristLaserFx?.reset()
+     if(document.pointerLockElement===canvas){
+       lockGuard.markIntentionalExit(true)
+       document.exitPointerLock?.()
+     }
+     pos.set(STARK_GARAGE_GANTRY_POS.x,STARK_GARAGE_GANTRY_POS.y+0.16,STARK_GARAGE_GANTRY_POS.z)
+     vel.setScalar(0)
+     flying=false;landed=true;diving=false
+     yaw=Math.PI;pitch=-0.05
+     heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
+     hero.root.visible=false
+     shade.visible=false
+   },
+   onComplete:(completedSuit)=>{
+     setSuit(completedSuit,false,true)
+     if(prehensile?.active)prehensile.reset()
+     actions.setHp(100);power=1
+     restoreAllLimbs(limbState)
+     pos.set(STARK_GARAGE_GANTRY_POS.x,STARK_GARAGE_GANTRY_POS.y+0.16,STARK_GARAGE_GANTRY_POS.z)
+     vel.setScalar(0)
+     flying=false;landed=true;diving=false
+     yaw=Math.PI;pitch=-0.05
+     heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
+     hero.root.visible=true
+     camera.fov=56;camera.updateProjectionMatrix()
+     notify(`Stark Gantry   /   Equipped ${suits[completedSuit]?.title||'Armor'} · Systems 100%`,1.9)
+     reclaimLockAfterOverlay()
+   }
+ })
  const visor=createJarvisVisor({camera,sound,notify})
  function visorOff(){if(visor.active){visor.set(false,true);if(!prehensile?.active)hero.root.visible=true}}
  by('retry').onclick=()=>{
@@ -2128,7 +2190,7 @@ async function launch(){
  }
  let lastLockObj=null
  function overlayOpen(){
-   return !!(skillWheel?.isOpen||radialWheel?.isOpen||progression?.isOpen||keybinds?.isOpen||suitForge?.isOpen||starkArcade?.isOpen||photoMode?.active||gantry?.isSwitcherOpen||worldExp?.garage?.isElevatorOpen||hall?.active)
+   return !!(skillWheel?.isOpen||radialWheel?.isOpen||progression?.isOpen||keybinds?.isOpen||suitForge?.isOpen||starkArcade?.isOpen||photoMode?.active||gantry?.isSwitcherOpen||garageSuitUp?.active||worldExp?.garage?.isElevatorOpen||hall?.active)
  }
  const lockGuard=createLockGuard({onPause:pause})
  document.addEventListener('pointerlockchange',()=>{
@@ -2189,6 +2251,11 @@ async function launch(){
  addEventListener('keydown',e=>{
    let k=e.code
    if(hall.active)return
+   if(garageSuitUp?.active){
+     if(k==='Space'||k==='Escape'){e.preventDefault();garageSuitUp.skip();return}
+     if(k==='KeyM'){e.preventDefault();mute();return}
+     return
+   }
    if(options.visible){if(k==='Escape'){e.preventDefault();options.close()}return}
    if(worldExp?.garage?.isElevatorOpen){
      if(k==='Escape'||keybinds.matches('interact',e)){e.preventDefault();worldExp.garage.closeElevator(true);return}
@@ -2203,7 +2270,6 @@ async function launch(){
      if(k==='Escape'){e.preventDefault();gantry.closeSwitcher(true);return}
      if(typing)return
      if(keybinds.matches('interact',e)){e.preventDefault();gantry.closeSwitcher(true);return}
-     if(k==='ArrowLeft'||k==='ArrowRight'){e.preventDefault();gantry.swap(k==='ArrowRight'?1:-1);return}
      return
    }
    if(k==='Comma'&&!e.shiftKey&&e.key!=='<'&&!stats.open&&!by('guide').open&&!e.repeat&&!e.ctrlKey&&!e.metaKey){
@@ -2328,7 +2394,10 @@ async function launch(){
      if(k==='KeyX'){
        e.preventDefault()
        if(pier.riding||invasion.active)return
-       if(prehensile.active)prehensile.callArmor(pos,yaw)
+       if(prehensile.active){
+         if(gantry.occupied&&garageSuitUp)garageSuitUp.start(suit)
+         else prehensile.callArmor(pos,yaw)
+       }
        else{
          if(veronica?.active||veronica?.dropping)veronica.reset()
          visorOff()
@@ -2392,17 +2461,16 @@ async function launch(){
          sound.click?.()
        }
      }
-     else if(k==='ArrowLeft'||k==='ArrowRight'){
-       if(gantry.occupied)gantry.swap(k==='ArrowRight'?1:-1)
-     }
      else if(k==='Enter'){
        if(prehensile.broken){
          let nextSuit=Math.floor(Math.random()*suits.length)
          if(suits.length>1&&nextSuit===suit)nextSuit=(nextSuit+1)%suits.length
          actions.setHp(100);power=1
-         prehensile.callArmor(pos,yaw,{suitIndex:nextSuit})
+         if(gantry.occupied&&garageSuitUp)garageSuitUp.start(nextSuit)
+         else prehensile.callArmor(pos,yaw,{suitIndex:nextSuit})
        }else{
-         prehensile.callArmor(pos,yaw)
+         if(gantry.occupied&&garageSuitUp)garageSuitUp.start(suit)
+         else prehensile.callArmor(pos,yaw)
        }
      }
      else if(k==='KeyR'){prehensile.reset();reset()}
@@ -2420,7 +2488,6 @@ async function launch(){
        return
      }
    }
-   if(gantry.occupied&&(k==='ArrowLeft'||k==='ArrowRight')){gantry.swap(k==='ArrowRight'?1:-1);return}
    if(k==='Backspace'||k==='Home'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
      e.preventDefault();recallTower();return
    }
@@ -4268,6 +4335,18 @@ async function launch(){
        scheduleNext()
        return
      }
+     if(mode==='play'&&garageSuitUp?.active){
+       hero.root.visible=false;shade.visible=false
+       worldExp?.garage?.update?.(dt,time,pos,true)
+       gantry.update(dt,time,pos,false,true)
+       garageSuitUp.update(dt,camera,{gantryOccupied:true})
+       fx.update(dt,camera,0)
+       adaptiveMusic?.update?.(dt)
+       sound.update(false,0,0,false)
+       view.render(time,pos,0,0,vel)
+       scheduleNext()
+       return
+     }
      if(mode==='play'){
        const stepState={kit,flying,beam:false,yaw,pitch}
        gear.tick(dt);updateNanoWeapons(dt);projectiles.update(dt);missiles.update(dt);rounds.update(dt)
@@ -4532,6 +4611,7 @@ async function launch(){
        if(inGarageNow){
          if(!worldExp.garage.realArmorsLoaded)worldExp.garage.stepPopulateArmors?.(i=>bay.statue?.(i)??null,1)
          worldExp.garage.update(dt,time,pos,true)
+         garageSuitUp?.update?.(dt,null,{gantryOccupied:gantry.occupied})
          if(worldExp.garage.atExitBay?.(pos)){
            launchFromGarageExit()
          }
@@ -4612,7 +4692,7 @@ async function launch(){
    scheduleNext()
  }
  addEventListener('resize',()=>{if(mode==='pause')view.render(time,pos)})
- if(DEBUG)window.pilot={preflight,touch,carrier,deckFight,invasion,arena,hall,gantry,visor,bosses,heavyUnits,landmarks2,damageControl,workshopNpcs,adaptiveMusic,menuGroups,advancedCombat,prehensile,atmosphere,chargedBeam:chargedBeamState,chargedBeamFx,wristLaser:wristLaserState,wristLaserFx,rivals,model51,jarvisVoice,progression,dynamicEvents,suitSigs,keybinds,photoMode,radialWheel,skillWheel,visitMeridian,visitGrandPrix,visitPenthouse,visitHangar,visitGarage,visitArctic,setActiveMap,get activeMap(){return activeMap},get model51Skin(){return model51Skin},worldExp,veronica,suitForge,starkArcade,castWingman,grapple,powerRouter,f1,sound,options,pad,fx,projectiles,missiles,rounds,works30,pier,stats,acro,bay,port,actions,setSuit,applyModel51Skin,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,damageAll,play,pause,pose,motion,cameraFrame,shoot,shootButton,step(sec){frame(prev+sec*1000)},
+ if(DEBUG)window.pilot={preflight,touch,carrier,deckFight,invasion,arena,hall,gantry,garageSuitUp,visor,bosses,heavyUnits,landmarks2,damageControl,workshopNpcs,adaptiveMusic,menuGroups,advancedCombat,prehensile,atmosphere,chargedBeam:chargedBeamState,chargedBeamFx,wristLaser:wristLaserState,wristLaserFx,rivals,model51,jarvisVoice,progression,dynamicEvents,suitSigs,keybinds,photoMode,radialWheel,skillWheel,visitMeridian,visitGrandPrix,visitPenthouse,visitHangar,visitGarage,visitArctic,setActiveMap,get activeMap(){return activeMap},get model51Skin(){return model51Skin},worldExp,veronica,suitForge,starkArcade,castWingman,grapple,powerRouter,f1,sound,options,pad,fx,projectiles,missiles,rounds,works30,pier,stats,acro,bay,port,actions,setSuit,applyModel51Skin,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,damageAll,play,pause,pose,motion,cameraFrame,shoot,shootButton,step(sec){frame(prev+sec*1000)},
   look(a,b){yaw=a;pitch=b}, setFly(v){flying=v},state:()=>({mode,suit,aim,fire,lmb,rmb,chargedBeam:{...chargedBeamState},cameraDist:camera.position.distanceTo(pos),cameraFov:camera.fov,dusk:view.dusk,night:view.night,wingCarry,launchAssist,kneel,flare,brace,glideAge,glidePose,glidePrep,glideSide,combat:actions.stats(),equipment:gear.stats(),hitCount,drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,maneuver:acro.name||aero.label,position:pos.toArray(),speed:vel.length(),flying,landed,power,boost,shockCD,time,yaw,pitch,scale,lastfps,render:{...scene.userData.frameInfo},mem:{...view.renderer.info.memory}})}
  scheduleNext()
 }
