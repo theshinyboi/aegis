@@ -187,7 +187,7 @@ export function buildProceduralInstancing({
   let arcticForestLod0=[]
 
   // ----- ARCTIC INSTANCED PROPS -----
-  const arcticData=generateArcticPlacements({heightFn:arcticTerrainHeight})
+  const arcticData=arcticMapGroup?generateArcticPlacements({heightFn:arcticTerrainHeight}):{trees:[],boulders:[],crystals:[],pylons:[]}
   if(arcticMapGroup){
     // 1. Multi-tier alpine pine trees (trunk + lower bough + upper bough = 3 crisp instanced draws)
     const tn=arcticData.trees.length
@@ -387,35 +387,37 @@ export function buildProceduralInstancing({
     // Lightly animate bobbing buoys & drifting atmospheric motes (skipped outside city)
     if(inArctic||!cityGroup)return
     buoyTimer+=1
-    if(buoyBase&&buoyLamp&&buoyTimer%2===0){
+    if(buoyBase&&buoyLamp&&buoyTimer%3===0){
       const bn=cityData.buoys.length
+      const ba=buoyBase.instanceMatrix.array,la=buoyLamp.instanceMatrix.array
       for(let i=0;i<bn;i++){
         const p=cityData.buoys[i]
         const bob=Math.sin(time*1.6+p.phase)*0.22
         const tilt=Math.sin(time*1.2+p.phase)*0.08
-        dummy.position.set(p.x,p.y+bob,p.z)
-        dummy.rotation.set(tilt,0,tilt*.7)
-        dummy.scale.setScalar(1)
-        dummy.updateMatrix()
-        buoyBase.setMatrixAt(i,dummy.matrix)
-        buoyLamp.setMatrixAt(i,dummy.matrix)
+        const cx=Math.cos(tilt),sx=Math.sin(tilt),cz=Math.cos(tilt*.7),sz=Math.sin(tilt*.7)
+        const o=i*16
+        ba[o]=la[o]=cz;      ba[o+1]=la[o+1]=sz;      ba[o+2]=la[o+2]=0;     ba[o+3]=la[o+3]=0
+        ba[o+4]=la[o+4]=-sz*cx; ba[o+5]=la[o+5]=cz*cx; ba[o+6]=la[o+6]=sx;   ba[o+7]=la[o+7]=0
+        ba[o+8]=la[o+8]=sz*sx;  ba[o+9]=la[o+9]=-cz*sx;ba[o+10]=la[o+10]=cx; ba[o+11]=la[o+11]=0
+        ba[o+12]=la[o+12]=p.x;  ba[o+13]=la[o+13]=p.y+bob; ba[o+14]=la[o+14]=p.z; ba[o+15]=la[o+15]=1
       }
       buoyBase.instanceMatrix.needsUpdate=true
       buoyLamp.instanceMatrix.needsUpdate=true
     }
-    if(moteMesh&&buoyTimer%2===1){
+    if(moteMesh&&buoyTimer%3===1){
       const mn=cityData.motes.length
+      const ma=moteMesh.instanceMatrix.array
       for(let i=0;i<mn;i++){
         const p=cityData.motes[i]
-        dummy.position.set(
-          phX+p.x+Math.sin(time*0.35*p.speed+p.phase)*4.5,
-          p.y+Math.cos(time*0.42*p.speed+p.phase)*3.2,
-          phZ+p.z+Math.cos(time*0.30*p.speed+p.phase*1.3)*4.5
-        )
-        dummy.rotation.set(time*0.5+p.phase,time*0.3,0)
-        dummy.scale.setScalar(p.scale*(0.75+0.35*Math.sin(time*2.2+p.phase)))
-        dummy.updateMatrix()
-        moteMesh.setMatrixAt(i,dummy.matrix)
+        const sc=p.scale*(0.75+0.35*Math.sin(time*2.2+p.phase))
+        const o=i*16
+        ma[o]=sc; ma[o+1]=0; ma[o+2]=0; ma[o+3]=0
+        ma[o+4]=0; ma[o+5]=sc; ma[o+6]=0; ma[o+7]=0
+        ma[o+8]=0; ma[o+9]=0; ma[o+10]=sc; ma[o+11]=0
+        ma[o+12]=phX+p.x+Math.sin(time*0.35*p.speed+p.phase)*4.5
+        ma[o+13]=p.y+Math.cos(time*0.42*p.speed+p.phase)*3.2
+        ma[o+14]=phZ+p.z+Math.cos(time*0.30*p.speed+p.phase*1.3)*4.5
+        ma[o+15]=1
       }
       moteMesh.instanceMatrix.needsUpdate=true
     }

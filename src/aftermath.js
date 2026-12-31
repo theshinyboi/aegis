@@ -104,6 +104,8 @@ function haze(scene,land){
    e.origin=p;e.speed=speed;e.age=-delay
    movingDust++
  }
+ const _flamePos=new V()
+ const compareCamDist=(u,v)=>v._camDistSq-u._camDistSq
  function update(dt,t,camera,flames){
    mat.uniforms.time.value=t
    let count=0
@@ -112,7 +114,9 @@ function haze(scene,land){
      axis.setXY(count,x,z)
      a.setXYZW(count,p.x,p.y,p.z,s);b.setXYZW(count++,angle,alpha,type,seed)
    }
-   list.sort((u,v)=>v.p.distanceToSquared(camera.position)-u.p.distanceToSquared(camera.position))
+   const cp=camera.position
+   for(let i=0;i<list.length;i++){const e=list[i];e._camDistSq=e.p.distanceToSquared(cp)}
+   list.sort(compareCamDist)
    for(let i=0;i<list.length;i++){
     let e=list[i];e.age+=dt
     const f=e.age/e.life
@@ -148,8 +152,9 @@ function haze(scene,land){
    }
    for(const e of flames){
      for(let i=0;i<3;i++){
-       let size=e.scale*(1.9+.5*Math.sin(t*14.1+i*3.1))*(i?1:1.45)
-       put(e.p.clone().add(new V(Math.sin(e.seed+i*2.1)*.39,size*.24,Math.cos(e.seed+i*2.1)*.39)),size,.1*Math.sin(t*5+i),Math.min(1,e.life*2),2,e.seed+i)
+       const size=e.scale*(1.9+.5*Math.sin(t*14.1+i*3.1))*(i?1:1.45)
+       _flamePos.set(e.p.x+Math.sin(e.seed+i*2.1)*.39,e.p.y+size*.24,e.p.z+Math.cos(e.seed+i*2.1)*.39)
+       put(_flamePos,size,.1*Math.sin(t*5+i),Math.min(1,e.life*2),2,e.seed+i)
      }
    }
    geo.instanceCount=count;a.needsUpdate=b.needsUpdate=axis.needsUpdate=true

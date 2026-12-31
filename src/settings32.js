@@ -30,7 +30,7 @@ export function computeBenchmarkStats(frameMsList){
 }
 
 const fresh=()=>({
- video:{...defaults('high'),adaptive:true,meter:false,autoRepairCity:true,radialBlur:true,cloudRibbons:true},
+ video:{...defaults('high'),adaptive:true,meter:false,frameGen:true,autoRepairCity:true,radialBlur:true,cloudRibbons:true},
  audio:{master:1,ambience:1,flight:1,effects:1,ui:1,muted:false,adaptiveMusic:true},
  controls:{sensitivity:1,deadzone:.16,invertY:false,enabled:true,quadControls:true}
 })
@@ -99,6 +99,7 @@ export function makeOptions({model,sound,graphics,muted,meter,before,onBenchmark
      ${select('anisotropy','Texture filtering')}${select('reflections','Reflections')}
      ${select('clouds','Cloud detail')}${check('occlusion','Contact shadows')}
      ${check('bloom','Bloom')}${check('meter','FPS counter')}
+     ${check('frameGen','Frame Generation (2×)','Alternating depth-reprojected frames for smoother motion & lower GPU load.')}
      ${check('radialBlur','Speed radial blur')}${check('cloudRibbons','Mid-altitude cloud ribbons')}
     </div>
     ${range('sharpen','Image sharpening (CAS)','Edge-aware sharpness for 4K & supersampling',0,100,5)}

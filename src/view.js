@@ -4,6 +4,7 @@ import {seasonalLight} from './weather21.js'
 import {lightProbes} from './lighting.js'
 import {evaluateAtmosphereMood} from './atmosphere-clouds.js'
 import {detectPlatform,computeRenderTargetSize,computeShadowMapSize} from './engine-platform.js'
+import {createFrameGenState,shouldGenerateFrame,recordRealFrame,recordGeneratedFrame,resetFrameGen} from './frame-gen.js'
 
 // Direct sun, sky tint and haze vary in play. Rebuild PMREM only when
 // the sky or the studio lamps change (test/bake-lighting.mjs).
@@ -382,49 +383,71 @@ export async function makeView(canvas,video) {
         float travel=length(w.xz-vec2(858.,-1116.));
         if(w.y<=0.||travel>floodFront+1.4*noise(w.xz*.19+t*.44))discard;
       }
-      vec3 v=cameraPosition-w;float dist=length(v);v/=dist;
+      vec3 v=cameraPosition-w;float dist=length(v);v/=max(dist,.0001);
+      vec3 sunN=normalize(sunDir);
+      vec3 viewRay=-v;
+      vec3 dualHaze=dualHorizonColor(normalize(vec3(viewRay.x,max(0.02,viewRay.y),viewRay.z)),sunN);
+      if(dist>=5200.){
+        gl_FragColor=vec4(dualHaze,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        return;
+      }
       vec2 p=w.xz;
+      float detailFade=1.-smoothstep(180.,2200.,dist);
       // Dual-scrolling offset river ripples + multi-octave directional swell for crisp moving water normals
       vec2 uvA=p*vec2(.21,.44)+vec2(t*.34,-t*.18);
-      vec2 uvB=p*vec2(.62,1.24)+vec2(-t*.42,t*.31);
-      vec2 uvC=p*vec2(2.15,3.55)+vec2(t*.56,t*.44);
       float w1=noise(uvA);
-      float w2=noise(uvB);
-      float w3=noise(uvC);
-      float n=w1*.48+w2*.34+w3*.18;
-      float nx=(noise(uvA+vec2(.16,0.))-w1)*.52
-              +(noise(uvB+vec2(.14,0.))-w2)*.42
-              +(noise(uvC+vec2(.12,0.))-w3)*.24;
-      float nz=(noise(uvA+vec2(0.,.16))-w1)*.52
-              +(noise(uvB+vec2(0.,.14))-w2)*.42
-              +(noise(uvC+vec2(0.,.12))-w3)*.24;
-      float detailFade=1.-smoothstep(180.,2200.,dist);
+      float n=w1;
+      float nx=0.;
+      float nz=0.;
+      if(dist<2600.){
+        vec2 uvB=p*vec2(.62,1.24)+vec2(-t*.42,t*.31);
+        float w2=noise(uvB);
+        nx=(noise(uvA+vec2(.16,0.))-w1)*.52+(noise(uvB+vec2(.14,0.))-w2)*.42;
+        nz=(noise(uvA+vec2(0.,.16))-w1)*.52+(noise(uvB+vec2(0.,.14))-w2)*.42;
+        if(dist<1200.){
+          vec2 uvC=p*vec2(2.15,3.55)+vec2(t*.56,t*.44);
+          float w3=noise(uvC);
+          n=w1*.48+w2*.34+w3*.18;
+          nx+=(noise(uvC+vec2(.12,0.))-w3)*.24;
+          nz+=(noise(uvC+vec2(0.,.12))-w3)*.24;
+        }else{
+          n=w1*.58+w2*.42;
+        }
+      }
       vec3 norm=normalize(vec3(nx*(.44+.38*detailFade),1.,nz*(.48+.40*detailFade)));
       // Low passes leave two diverging crests and an expanding downwash ripple ring.
-      vec2 s=w.xz-pilot.xz;
-      float radius=length(s),fall=1.-smoothstep(2.5,18.,pilot.y-w.y);
-      float trail=-dot(wake.xy,s),across=abs(wake.x*s.y-wake.y*s.x);
-      float radial=sin(radius*6.4-t*13.5)*exp(-radius*.42);
-      float crest=across-.22*trail-.36;
-      float wedge=exp(-abs(crest)*1.42)*smoothstep(0.,2.2,trail)*(1.-smoothstep(6.,30.,trail))*wake.z;
-      float wash=fall*(.16*radial+.32*wedge*cos(crest*4.8-t*5.4));
-      norm=normalize(norm+vec3(s.x,0.,s.y)*wash/max(.01,radius));
+      float fall=1.-smoothstep(2.5,18.,pilot.y-w.y);
+      float radial=0.,wedge=0.;
+      if(fall>0.001){
+        vec2 s=w.xz-pilot.xz;
+        float radius=length(s);
+        if(radius<42.){
+          float trail=-dot(wake.xy,s),across=abs(wake.x*s.y-wake.y*s.x);
+          radial=sin(radius*6.4-t*13.5)*exp(-radius*.42);
+          float crest=across-.22*trail-.36;
+          wedge=exp(-abs(crest)*1.42)*smoothstep(0.,2.2,trail)*(1.-smoothstep(6.,30.,trail))*wake.z;
+          float wash=fall*(.16*radial+.32*wedge*cos(crest*4.8-t*5.4));
+          norm=normalize(norm+vec3(s.x,0.,s.y)*wash/max(.01,radius));
+        }
+      }
       if(rain>.01) {
         float chop=noise(p*vec2(4.4,6.7)+t*2.35)-.5;
         norm=normalize(norm+rain*vec3(chop*.24,0.,chop*.16));
       }
-      vec3 sunN=normalize(sunDir);
-      vec3 viewRay=-v;
-      vec3 dualHaze=dualHorizonColor(normalize(vec3(viewRay.x,max(0.02,viewRay.y),viewRay.z)),sunN);
       vec3 d=reflect(-v,norm);
       d.y=max(.01,d.y);
       // Seam-free fast procedural sky reflection matching the dual-tone horizon sky dome
       vec3 env=waterSkyColor(normalize(d),sunN,dusk,night,storm,rain,mist,clock,dualHaze);
-      vec4 clip=transform*vec4(w,1.);
-      vec2 uv=.5+.5*clip.xy/clip.w;
-      uv+=norm.xz*vec2(.16,.34)*smoothstep(0.,12.,dist);
-      vec2 edge=smoothstep(vec2(.0),vec2(.085),min(uv,1.-uv));
-      env=mix(env,texture2D(ref,uv).rgb,edge.x*edge.y*amount);
+      if(amount>0.005){
+        vec4 clip=transform*vec4(w,1.);
+        vec2 uv=.5+.5*clip.xy/clip.w;
+        uv+=norm.xz*vec2(.16,.34)*smoothstep(0.,12.,dist);
+        vec2 edge=smoothstep(vec2(.0),vec2(.085),min(uv,1.-uv));
+        float rw=edge.x*edge.y*amount;
+        if(rw>0.002)env=mix(env,texture2D(ref,uv).rgb,rw);
+      }
 
       // Urban river channel murky teal-green / dark-slate blending into Atlantic cobalt offshore
       float inRiver=(1.-smoothstep(68.,135.,abs(w.z)))*(1.-smoothstep(740.,980.,abs(w.x)));
@@ -466,10 +489,12 @@ export async function makeView(canvas,video) {
       }
 
       // Crisp sea-foam lace along highest wave crests + jet wake wash
-      float foamNoise=noise(p*vec2(2.6,3.4)+vec2(t*.38,-t*.22));
-      float crestFoam=smoothstep(.68,.88,n)*smoothstep(.52,.78,foamNoise)*detailFade*(.22+.28*storm);
-      vec3 foamCol=mix(mix(vec3(.88,.96,1.0),vec3(.95,.82,.76),dusk),vec3(.24,.36,.52),night);
-      c=mix(c,foamCol,clamp(crestFoam,0.,.42));
+      if(detailFade>0.01){
+        float foamNoise=noise(p*vec2(2.6,3.4)+vec2(t*.38,-t*.22));
+        float crestFoam=smoothstep(.68,.88,n)*smoothstep(.52,.78,foamNoise)*detailFade*(.22+.28*storm);
+        vec3 foamCol=mix(mix(vec3(.88,.96,1.0),vec3(.95,.82,.76),dusk),vec3(.24,.36,.52),night);
+        c=mix(c,foamCol,clamp(crestFoam,0.,.42));
+      }
       c+=mix(vec3(.78,.94,1.0),vec3(.36,.58,.78),night)*fall*(wedge*.92+abs(radial)*.22)*(.36+n*.76);
 
       // Seamless distant blend into dual-tone horizon color (zero flat seam at ocean edge)
@@ -484,6 +509,8 @@ export async function makeView(canvas,video) {
   water.rotation.x=-Math.PI/2;water.position.y=-5.02;water.updateMatrix();water.matrixAutoUpdate=false;scene.add(water)
   const last=new V(1e5,0,0)
   let ratio=1,resolutionSetting=90,reflections=1,reflectionHz=12,shadowInterval=.14,dirty=true,lastShadow=-Infinity,lastAniso=-1
+  const fgState=createFrameGenState()
+  const fgQuery={isSoftwareGl,allow:false,width:0,height:0,activeMap:'city',inGarage:false,time:0,pos:[0,0,0],quat:[0,0,0,1],fov:56}
   function applyAnisotropy(requested){
     const maxA=isSoftwareGl?1:Math.min(renderer.capabilities.getMaxAnisotropy?.()||8,Math.max(1,Number(requested)||8))
     if(maxA===lastAniso)return
@@ -503,6 +530,7 @@ export async function makeView(canvas,video) {
     dusk.value=p==='sunset'?1:0
     night.value=p==='night'?1:0
     weather.apply()
+    resetFrameGen(fgState)
     dirty=true
   }
   function sunset(value){
@@ -521,6 +549,7 @@ export async function makeView(canvas,video) {
     })
     renderer.setPixelRatio(target.pixelRatio)
     renderer.setSize(innerWidth,innerHeight,false)
+    resetFrameGen(fgState)
     scene.userData.renderTargetInfo=target
   }
   function configure(v){
@@ -544,6 +573,8 @@ export async function makeView(canvas,video) {
     reflected.setSize(rw,rh)
     applyAnisotropy(v.anisotropy??4)
     fx.configure(v,{isDesktop:platform.isDesktop})
+    fgState.enabled=!isSoftwareGl&&(v.frameGen!==false)
+    if(!fgState.enabled)resetFrameGen(fgState)
     const nextRes=Number(v.resolution)||90
     if(resolutionSetting!==nextRes||ratio!==1){
       resolutionSetting=nextRes;ratio=1;resize()
@@ -558,6 +589,7 @@ export async function makeView(canvas,video) {
   resize();addEventListener('resize',resize)
   const viewMoodScratch=evaluateAtmosphereMood({})
   function render(time,where,speed=0,turn=0,velocity){
+    scene.userData._heavyPassUsed=false
     const updateShelter=dirty
     if(weather.update(time))dirty=true
     weather.hide()
@@ -588,9 +620,32 @@ export async function makeView(canvas,video) {
     const horiz=Math.max(.001,Math.hypot(vx,vz))
     uniforms.wake.value.set(vx/horiz,vz/horiz,T.MathUtils.smoothstep(horiz,5,49))
     water.material.uniforms.t.value=time
-    if(skybox.position.distanceToSquared(camera.position)>.0001){skybox.position.copy(camera.position);skybox.updateMatrix()}
+    if(skybox.position.distanceToSquared(camera.position)>.0001){skybox.position.copy(camera.position);skybox.updateMatrix();skybox.updateMatrixWorld(true)}
     const inGarage=where.y<-18&&((Math.abs(where.x-52)<28&&Math.abs(where.z)<22)||(Math.abs(where.x-52)<12&&where.z>=0&&where.z<96))
     scene.userData.inGarage=inGarage
+    const allowFG=!!scene.userData.allowFrameGen
+    scene.userData.allowFrameGen=false
+    const curMap=inArctic?'arctic':'city'
+    fgQuery.isSoftwareGl=isSoftwareGl
+    fgQuery.allow=allowFG
+    fgQuery.width=renderer.domElement.width
+    fgQuery.height=renderer.domElement.height
+    fgQuery.activeMap=curMap
+    fgQuery.inGarage=inGarage
+    fgQuery.time=time
+    fgQuery.pos[0]=camera.position.x;fgQuery.pos[1]=camera.position.y;fgQuery.pos[2]=camera.position.z
+    fgQuery.quat[0]=camera.quaternion.x;fgQuery.quat[1]=camera.quaternion.y;fgQuery.quat[2]=camera.quaternion.z;fgQuery.quat[3]=camera.quaternion.w
+    fgQuery.fov=camera.fov
+    if(shouldGenerateFrame(fgState,fgQuery).generate&&fx.hasRealCapture){
+      const genInfo=fx.renderGenerated(scene,camera)
+      if(genInfo){
+        recordGeneratedFrame(fgState)
+        scene.userData.frameInfo=genInfo
+        scene.userData.lastFrameGenerated=true
+        return
+      }
+    }
+    scene.userData.lastFrameGenerated=false
     if(inGarage){
       water.visible=false
       skybox.visible=false
@@ -607,10 +662,12 @@ export async function makeView(canvas,video) {
     // Enforce shadowInterval cooldown on movement as well so high-speed flight
     // never stalls the GPU by re-rendering the city shadow map repeatedly.
     const moveShadowDist=speed>.35?68:44
-    if(!inGarage&&(time<=lastShadow||((dirty||last.distanceToSquared(where)>moveShadowDist*moveShadowDist)&&time-lastShadow>=shadowInterval))){
+    const firstShadow=time<=lastShadow
+    if(!inGarage&&(firstShadow||((dirty||last.distanceToSquared(where)>moveShadowDist*moveShadowDist)&&time-lastShadow>=shadowInterval))){
       lastShadow=time
       last.copy(where);sun.target.position.copy(where);sun.position.copy(where).addScaledVector(lightDir,335)
       renderer.shadowMap.needsUpdate=true;dirty=false
+      if(!firstShadow)scene.userData._heavyPassUsed=true
     }
     const altFade=1-T.MathUtils.smoothstep(where.y,115,152)
     refStrength.value=inGarage||!reflections||scene.userData.inTunnel?0:(1-T.MathUtils.smoothstep(Math.abs(where.z),110,225))*altFade
@@ -618,10 +675,12 @@ export async function makeView(canvas,video) {
       scene.userData.optimizer.update(camera,inArctic?'arctic':'city')
     }
     const effectiveRefHz=speed>.45?Math.min(reflectionHz,7):reflectionHz
+    const firstRef=time<stamp
     if(refStrength.value<0.02||(isSoftwareGl&&reflections<2))stamp=-Infinity
-    else if(time<stamp||((time-stamp>=1/effectiveRefHz)&&(
+    else if(firstRef||(!scene.userData._heavyPassUsed&&(time-stamp>=1/effectiveRefHz)&&(
       camera.position.distanceToSquared(refEye)>24||Math.abs(camera.quaternion.dot(refAngle))<.994||
       Math.abs(camera.fov-lastFov)>2.0||mirror.aspect!==camera.aspect))){
+      if(!firstRef)scene.userData._heavyPassUsed=true
       stamp=time;lastFov=camera.fov;refEye.copy(camera.position);refAngle.copy(camera.quaternion)
       camera.getWorldDirection(dir)
       camUp.set(0,1,0).applyQuaternion(camera.quaternion)
@@ -631,16 +690,31 @@ export async function makeView(canvas,video) {
       mirror.fov=camera.fov+4;mirror.aspect=camera.aspect;mirror.near=.4;mirror.far=2600
       mirror.updateProjectionMatrix();mirror.updateMatrixWorld()
       reflection.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
-      skybox.position.copy(mirror.position);skybox.updateMatrix()
+      scene.updateMatrixWorld()
+      skybox.position.copy(mirror.position);skybox.updateMatrix();skybox.updateMatrixWorld(true)
       const prevShadowUpdate=renderer.shadowMap.needsUpdate
+      const prevMatrixAuto=scene.matrixWorldAutoUpdate
       renderer.shadowMap.needsUpdate=false
-      water.visible=false;renderer.setRenderTarget(reflected);renderer.render(scene,mirror);renderer.setRenderTarget(null)
-      renderer.shadowMap.needsUpdate=prevShadowUpdate
-      skybox.position.copy(camera.position);skybox.updateMatrix();water.visible=true
+      scene.matrixWorldAutoUpdate=false
+      water.visible=false
+      try{
+        renderer.setRenderTarget(reflected);renderer.render(scene,mirror);renderer.setRenderTarget(null)
+      }finally{
+        scene.matrixWorldAutoUpdate=prevMatrixAuto
+        renderer.shadowMap.needsUpdate=prevShadowUpdate
+        skybox.position.copy(camera.position);skybox.updateMatrix();skybox.updateMatrixWorld(true);water.visible=true
+      }
     }
     if(!inGarage&&scene.userData.rain)scene.userData.rain.render(renderer,camera,skybox,water,where,reflections)
     if(!inGarage)weather.rain(renderer,camera,updateShelter)
+    scene.userData.allowFrameGen=allowFG
     scene.userData.frameInfo=fx.render(scene,camera,speed,turn,dusk.value,time)
+    scene.userData.allowFrameGen=false
+    if(allowFG&&fgState.enabled&&!isSoftwareGl&&fx.hasRealCapture){
+      recordRealFrame(fgState,fgQuery)
+    }else if(!allowFG){
+      resetFrameGen(fgState)
+    }
     weather.hide()
   }
   function afterDraw(cb){
@@ -665,16 +739,48 @@ export async function makeView(canvas,video) {
   }
   // Compile the actual linear-light programs while the hangar is visible.
   // Never reparent the pilot or render the city over the menu during preflight.
+  const SHADER_CACHE_KEY='aegis.shaderCache.v1'
+  const SHADER_CACHE_VERSION='0.37.0'
+  function getGpuSignature(){
+    try{
+      const gl=renderer.getContext()
+      const ext=gl?.getExtension?.('WEBGL_debug_renderer_info')
+      const rendererStr=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl?.getParameter?.(gl.RENDERER)
+      return String(rendererStr||'unknown').slice(0,120)
+    }catch{return 'unknown'}
+  }
+  const gpuSignature=getGpuSignature()
+  function readShaderCache(){
+    try{
+      const raw=globalThis.localStorage?.getItem(SHADER_CACHE_KEY)
+      if(!raw)return null
+      const parsed=JSON.parse(raw)
+      if(parsed?.version===SHADER_CACHE_VERSION&&parsed?.gpu===gpuSignature&&parsed?.compiled>0)return parsed
+    }catch{}
+    return null
+  }
+  function saveShaderCache(stats){
+    try{
+      globalThis.localStorage?.setItem(SHADER_CACHE_KEY,JSON.stringify({
+        version:SHADER_CACHE_VERSION,gpu:gpuSignature,
+        compiled:stats.compiled||0,hiddenRevealed:stats.hiddenRevealed||0,
+        parallel:!!stats.parallel,at:Date.now()
+      }))
+    }catch{}
+  }
+  const isShaderCacheWarm=()=>isSoftwareGl||!!readShaderCache()
   let preparing
-  function warm(lead,active,deck,preload){
+  function warm(lead,active,deck,preload,onProgress){
     if(preparing)return preparing
     if(isSoftwareGl){
       scene.userData.warmStats={compiled:0,hiddenRevealed:0,parallel:false,skipped:true}
       preparing=Promise.resolve(scene.userData.warmStats)
       return preparing
     }
+    const report=(pct,text)=>{try{onProgress?.(pct,text)}catch{}}
     const next=()=>new Promise(done=>setTimeout(()=>requestAnimationFrame(done),16))
     const queue=async()=>{
+      report(12,'Preparing shader cache…')
       await next()
       const extra=[...(scene.userData.flightPrograms||[]),...(preload?.()||[])].filter(Boolean)
       const roots=[scene,...extra,...(lead&&lead.parent!==scene?[lead]:[])]
@@ -683,6 +789,7 @@ export async function makeView(canvas,video) {
       const prev=renderer.getRenderTarget()
       let compiled=0
       try{
+        report(28,'Compiling city & destruction shaders…')
         for(const node of hidden)node.visible=true
         renderer.setRenderTarget(reflected)
         if(hasKhr){
@@ -698,13 +805,15 @@ export async function makeView(canvas,video) {
           renderer.compile(scene,camera)
           compiled++
           for(const node of hidden)node.visible=false
+          let doneIdx=0
           for(const root of extra){
             await next()
             if(!active())break
             for(const node of hidden)node.visible=true
             renderer.compile(root,camera,scene)
             for(const node of hidden)node.visible=false
-            compiled++
+            compiled++;doneIdx++
+            report(28+Math.round(36*(doneIdx/Math.max(1,extra.length))),'Compiling city & destruction shaders…')
           }
           if(lead&&lead.parent!==scene&&active()){
             await next()
@@ -714,35 +823,82 @@ export async function makeView(canvas,video) {
             compiled++
           }
         }
+        report(52,'Pre-calculating optics & volumetric clouds…')
         fx.warmOptics?.(scene,camera)
         fx.warmClouds(scene,camera)
       }finally{
         for(const node of hidden)node.visible=false
         renderer.setRenderTarget(prev)
       }
-      scene.userData.warmStats={compiled,hiddenRevealed:hidden.length,parallel:hasKhr}
-      if(!active())return scene.userData.warmStats
-      // Exercise only the primary launch view offscreen to prime VAOs without freezing startup.
-      const probe=new T.PerspectiveCamera(83,1.78,.2,2600)
-      for(const [x,y,z,fall] of [[deck.x,deck.top+2,deck.spawnZ+3,0],[deck.x,deck.top+3,deck.exit,-12]]){
-        await next()
-        if(!active())break
-        probe.position.set(x,y,z);probe.lookAt(x,y+fall,z-80)
-        const dest=renderer.getRenderTarget(),prior=reflected.viewport.clone(),skyPos=skybox.position.clone()
-        try{
-          if(z===deck.spawnZ+3&&sun.castShadow){
+      scene.userData.warmStats={compiled,hiddenRevealed:hidden.length,parallel:hasKhr,shadowsPrimed:0,reflectionsPrimed:0,sectorsPrimed:0}
+      if(!active()){
+        saveShaderCache(scene.userData.warmStats)
+        report(100,'Shader, lighting & reflection cache ready')
+        return scene.userData.warmStats
+      }
+      const probe=new T.PerspectiveCamera(78,1.78,.2,2800)
+      const dest=renderer.getRenderTarget(),priorVp=reflected.viewport.clone(),skyPos=skybox.position.clone()
+      // 1. Pre-calculate global directional shadows & lighting at key city vantage points
+      const vistas=[
+        [deck.x,deck.top+2,deck.spawnZ+3,deck.x,deck.top+2,deck.spawnZ-90,'Harbor Deck'],
+        [0,16,300,0,18,180,'Midtown Avenue'],
+        [52,165,24,52,155,144,'Stark Tower'],
+        [-6,22,220,0,28,40,'Times Square']
+      ]
+      try{
+        reflected.viewport.set(0,0,128,72)
+        for(let i=0;i<vistas.length;i++){
+          await next()
+          if(!active())break
+          const [px,py,pz,lx,ly,lz,name]=vistas[i]
+          report(58+Math.round((i/vistas.length)*16),'Pre-calculating lighting & shadows · '+name+'…')
+          probe.position.set(px,py,pz);probe.lookAt(lx,ly,lz);probe.updateMatrixWorld()
+          if(sun.castShadow){
             sun.target.position.copy(probe.position)
             sun.position.copy(probe.position).addScaledVector(lightDir,335)
             renderer.shadowMap.needsUpdate=true
+            scene.userData.warmStats.shadowsPrimed++
           }
           skybox.position.copy(probe.position);water.visible=false
-          reflected.viewport.set(0,0,96,54);renderer.setRenderTarget(reflected)
+          renderer.setRenderTarget(reflected)
           renderer.render(scene,probe)
-        }finally{
-          reflected.viewport.copy(prior);water.visible=true;skybox.position.copy(skyPos)
-          renderer.setRenderTarget(dest)
+          scene.userData.warmStats.sectorsPrimed++
         }
+        // 2. Pre-render planar water reflection, wet-street reflection & ray-traced reflection mask
+        if(active()){
+          await next()
+          report(80,'Pre-rendering water & wet-street reflections…')
+          probe.position.set(0,18,220);probe.lookAt(0,14,100);probe.updateMatrixWorld()
+          if(reflections){
+            mirror.position.set(probe.position.x,water.position.y*2-probe.position.y,probe.position.z)
+            mirror.up.set(0,1,0);mirror.lookAt(0,water.position.y*2-14,100)
+            mirror.fov=probe.fov+4;mirror.aspect=probe.aspect;mirror.near=.4;mirror.far=2600
+            mirror.updateProjectionMatrix();mirror.updateMatrixWorld()
+            reflection.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
+            skybox.position.copy(mirror.position);water.visible=false
+            reflected.viewport.copy(priorVp);renderer.setRenderTarget(reflected)
+            const prevSh=renderer.shadowMap.needsUpdate;renderer.shadowMap.needsUpdate=false
+            renderer.render(scene,mirror)
+            renderer.shadowMap.needsUpdate=prevSh
+            scene.userData.warmStats.reflectionsPrimed++
+          }
+          if(scene.userData.rain?.warm){
+            scene.userData.rain.warm(renderer,scene,probe,skybox,water,reflections)
+            scene.userData.warmStats.reflectionsPrimed++
+          }
+        }
+        if(active()){
+          await next()
+          report(92,'Pre-rendering reflection mask & locking cache…')
+          fx.warmReflectMask?.(scene,probe)
+          if(scene.userData.rain?.warm)scene.userData.warmStats.reflectionsPrimed++
+        }
+      }finally{
+        reflected.viewport.copy(priorVp);water.visible=true;skybox.position.copy(skyPos)
+        renderer.setRenderTarget(dest)
       }
+      saveShaderCache(scene.userData.warmStats)
+      report(100,'Shader, lighting & reflection cache ready')
       return scene.userData.warmStats
     }
     preparing=queue()
@@ -769,23 +925,12 @@ export async function makeView(canvas,video) {
       renderer.setRenderTarget(target)
     }
   }
-  let inArctic=false
-  function setArcticMode(on){
-    inArctic=!!on
-    water.visible=!inArctic
-    if(inArctic){
-      scene.fog.color.setHex(0xb8d4ea)
-      scene.fog.density=.00105
-      sun.color.setHex(0xd8ecff);sun.intensity=2.45
-      rim.color.setHex(0x64f2c8);rim.intensity=.85
-      hemi.color.setHex(0xcbe8ff);hemi.groundColor.setHex(0x7ca2bf);hemi.intensity=1.28
-      scene.background=new T.Color(0x0b1a2d)
-    }else{
-      scene.fog.density=.00058
-      scene.background=null
-      weather.apply()
-    }
+  const inArctic=false
+  function setArcticMode(){
+    water.visible=true
+    scene.background=null
+    weather.apply()
     dirty=true
   }
-  return {scene,camera,renderer,render,configure,sunset,setLightPhase,setArcticMode,warm,afterDraw,primePark,weather,platform,get isDesktop(){return platform.isDesktop},get isSoftwareGl(){return isSoftwareGl},get dusk(){return dusk.value===1},get night(){return night.value===1},get arctic(){return inArctic},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(Math.abs(s-ratio)>=0.04){ratio=s;resize()}}}
+  return {scene,camera,renderer,render,configure,sunset,setLightPhase,setArcticMode,warm,isShaderCacheWarm,afterDraw,primePark,weather,platform,get isDesktop(){return platform.isDesktop},get isSoftwareGl(){return isSoftwareGl},get dusk(){return dusk.value===1},get night(){return night.value===1},get arctic(){return inArctic},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(Math.abs(s-ratio)>=0.04){ratio=s;resize()}}}
 }

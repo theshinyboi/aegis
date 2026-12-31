@@ -238,6 +238,11 @@ export function createTrafficSystem(scene, overrides = {}) {
     tailMat.color.setRGB(1.65 * cfg.taillightIntensity * lightGain, 0.14 * cfg.taillightIntensity * lightGain, 0.1 * cfg.taillightIntensity * lightGain)
 
     const safeDt = Math.min(0.067, Math.max(0, dt))
+    if (safeDt <= 0) return
+    const bArr = bodyIM.instanceMatrix.array
+    const cArr = cabIM.instanceMatrix.array
+    const hArr = headIM.instanceMatrix.array
+    const tArr = tailIM.instanceMatrix.array
     for (let i = 0; i < count; i++) {
       const v = vehicles[i]
       const r = v.road
@@ -245,66 +250,56 @@ export function createTrafficSystem(scene, overrides = {}) {
       if (v.pos > r.max) v.pos = r.min + (v.pos - r.max)
       else if (v.pos < r.min) v.pos = r.max - (r.min - v.pos)
 
-      let wx = 0
-      let wz = 0
-      let fx = 0
-      let fz = 0
-      let rx = 0
-      let rz = 0
-      if (r.axis === 'x') {
-        wx = v.pos
-        wz = r.coord + v.laneOffset
-        fx = r.dir
-        fz = 0
-        rx = 0
-        rz = r.dir
-        _quat.copy(r.dir > 0 ? _qPosX : _qNegX)
+      let wx, wz, fx, fz, rx, rz
+      const isX = r.axis === 'x'
+      const d = r.dir
+      if (isX) {
+        wx = v.pos; wz = r.coord + v.laneOffset
+        fx = d; fz = 0; rx = 0; rz = d
       } else {
-        wx = r.coord + v.laneOffset
-        wz = v.pos
-        fx = 0
-        fz = r.dir
-        rx = -r.dir
-        rz = 0
-        _quat.copy(r.dir > 0 ? _qPosZ : _qNegZ)
+        wx = r.coord + v.laneOffset; wz = v.pos
+        fx = 0; fz = d; rx = -d; rz = 0
       }
 
       const a = v.arch
       const groundY = 0.18
-      // Lower chassis
-      _pos.set(wx, groundY + a.lowH * 0.5, wz)
-      _scale.set(a.wid, a.lowH, a.len)
-      _mat.compose(_pos, _quat, _scale)
-      bodyIM.setMatrixAt(i, _mat)
+      const o = i * 16
+      const o0 = i * 32
+      const o1 = o0 + 16
+      const bw = a.wid, bh = a.lowH, bl = a.len
+      const cw = bw * 0.84, ch = a.cabH, cl = a.cabLen
+      const cy = groundY + bh + ch * 0.48
+      const halfL = bl * 0.5 + 0.08
+      const lampY = groundY + bh * 0.62
+      const lampSpread = bw * 0.34
+      const hx0 = wx + fx * halfL + rx * lampSpread, hz0 = wz + fz * halfL + rz * lampSpread
+      const hx1 = wx + fx * halfL - rx * lampSpread, hz1 = wz + fz * halfL - rz * lampSpread
+      const tx0 = wx - fx * halfL + rx * lampSpread, tz0 = wz - fz * halfL + rz * lampSpread
+      const tx1 = wx - fx * halfL - rx * lampSpread, tz1 = wz - fz * halfL - rz * lampSpread
 
-      // Upper cabin
-      _pos.set(wx + fx * a.cabOff, groundY + a.lowH + a.cabH * 0.48, wz + fz * a.cabOff)
-      _scale.set(a.wid * 0.84, a.cabH, a.cabLen)
-      _mat.compose(_pos, _quat, _scale)
-      cabIM.setMatrixAt(i, _mat)
-
-      // Dual headlights (crisp emissive rectangles visible from street level and 250m skyline)
-      const halfL = a.len * 0.5 + 0.08
-      const lampY = groundY + a.lowH * 0.62
-      const lampSpread = a.wid * 0.34
-      _scale.set(0.46, 0.26, 0.44)
-      _pos.set(wx + fx * halfL + rx * lampSpread, lampY, wz + fz * halfL + rz * lampSpread)
-      _mat.compose(_pos, _quat, _scale)
-      headIM.setMatrixAt(i * 2, _mat)
-
-      _pos.set(wx + fx * halfL - rx * lampSpread, lampY, wz + fz * halfL - rz * lampSpread)
-      _mat.compose(_pos, _quat, _scale)
-      headIM.setMatrixAt(i * 2 + 1, _mat)
-
-      // Dual taillights (vivid ruby-red strips readable from above and behind)
-      _scale.set(0.52, 0.24, 0.42)
-      _pos.set(wx - fx * halfL + rx * lampSpread, lampY + 0.06, wz - fz * halfL + rz * lampSpread)
-      _mat.compose(_pos, _quat, _scale)
-      tailIM.setMatrixAt(i * 2, _mat)
-
-      _pos.set(wx - fx * halfL - rx * lampSpread, lampY + 0.06, wz - fz * halfL - rz * lampSpread)
-      _mat.compose(_pos, _quat, _scale)
-      tailIM.setMatrixAt(i * 2 + 1, _mat)
+      if (isX) {
+        const s = d > 0 ? 1 : -1
+        bArr[o]=0;bArr[o+1]=0;bArr[o+2]=-s*bw;bArr[o+3]=0; bArr[o+4]=0;bArr[o+5]=bh;bArr[o+6]=0;bArr[o+7]=0; bArr[o+8]=s*bl;bArr[o+9]=0;bArr[o+10]=0;bArr[o+11]=0;
+        cArr[o]=0;cArr[o+1]=0;cArr[o+2]=-s*cw;cArr[o+3]=0; cArr[o+4]=0;cArr[o+5]=ch;cArr[o+6]=0;cArr[o+7]=0; cArr[o+8]=s*cl;cArr[o+9]=0;cArr[o+10]=0;cArr[o+11]=0;
+        hArr[o0]=0;hArr[o0+1]=0;hArr[o0+2]=-s*0.46;hArr[o0+3]=0; hArr[o0+4]=0;hArr[o0+5]=0.26;hArr[o0+6]=0;hArr[o0+7]=0; hArr[o0+8]=s*0.44;hArr[o0+9]=0;hArr[o0+10]=0;hArr[o0+11]=0;
+        hArr[o1]=0;hArr[o1+1]=0;hArr[o1+2]=-s*0.46;hArr[o1+3]=0; hArr[o1+4]=0;hArr[o1+5]=0.26;hArr[o1+6]=0;hArr[o1+7]=0; hArr[o1+8]=s*0.44;hArr[o1+9]=0;hArr[o1+10]=0;hArr[o1+11]=0;
+        tArr[o0]=0;tArr[o0+1]=0;tArr[o0+2]=-s*0.52;tArr[o0+3]=0; tArr[o0+4]=0;tArr[o0+5]=0.24;tArr[o0+6]=0;tArr[o0+7]=0; tArr[o0+8]=s*0.42;tArr[o0+9]=0;tArr[o0+10]=0;tArr[o0+11]=0;
+        tArr[o1]=0;tArr[o1+1]=0;tArr[o1+2]=-s*0.52;tArr[o1+3]=0; tArr[o1+4]=0;tArr[o1+5]=0.24;tArr[o1+6]=0;tArr[o1+7]=0; tArr[o1+8]=s*0.42;tArr[o1+9]=0;tArr[o1+10]=0;tArr[o1+11]=0;
+      } else {
+        const s = d > 0 ? 1 : -1
+        bArr[o]=s*bw;bArr[o+1]=0;bArr[o+2]=0;bArr[o+3]=0; bArr[o+4]=0;bArr[o+5]=bh;bArr[o+6]=0;bArr[o+7]=0; bArr[o+8]=0;bArr[o+9]=0;bArr[o+10]=s*bl;bArr[o+11]=0;
+        cArr[o]=s*cw;cArr[o+1]=0;cArr[o+2]=0;cArr[o+3]=0; cArr[o+4]=0;cArr[o+5]=ch;cArr[o+6]=0;cArr[o+7]=0; cArr[o+8]=0;cArr[o+9]=0;cArr[o+10]=s*cl;cArr[o+11]=0;
+        hArr[o0]=s*0.46;hArr[o0+1]=0;hArr[o0+2]=0;hArr[o0+3]=0; hArr[o0+4]=0;hArr[o0+5]=0.26;hArr[o0+6]=0;hArr[o0+7]=0; hArr[o0+8]=0;hArr[o0+9]=0;hArr[o0+10]=s*0.44;hArr[o0+11]=0;
+        hArr[o1]=s*0.46;hArr[o1+1]=0;hArr[o1+2]=0;hArr[o1+3]=0; hArr[o1+4]=0;hArr[o1+5]=0.26;hArr[o1+6]=0;hArr[o1+7]=0; hArr[o1+8]=0;hArr[o1+9]=0;hArr[o1+10]=s*0.44;hArr[o1+11]=0;
+        tArr[o0]=s*0.52;tArr[o0+1]=0;tArr[o0+2]=0;tArr[o0+3]=0; tArr[o0+4]=0;tArr[o0+5]=0.24;tArr[o0+6]=0;tArr[o0+7]=0; tArr[o0+8]=0;tArr[o0+9]=0;tArr[o0+10]=s*0.42;tArr[o0+11]=0;
+        tArr[o1]=s*0.52;tArr[o1+1]=0;tArr[o1+2]=0;tArr[o1+3]=0; tArr[o1+4]=0;tArr[o1+5]=0.24;tArr[o1+6]=0;tArr[o1+7]=0; tArr[o1+8]=0;tArr[o1+9]=0;tArr[o1+10]=s*0.42;tArr[o1+11]=0;
+      }
+      bArr[o+12]=wx; bArr[o+13]=groundY+bh*0.5; bArr[o+14]=wz; bArr[o+15]=1
+      cArr[o+12]=wx+fx*a.cabOff; cArr[o+13]=cy; cArr[o+14]=wz+fz*a.cabOff; cArr[o+15]=1
+      hArr[o0+12]=hx0; hArr[o0+13]=lampY; hArr[o0+14]=hz0; hArr[o0+15]=1
+      hArr[o1+12]=hx1; hArr[o1+13]=lampY; hArr[o1+14]=hz1; hArr[o1+15]=1
+      tArr[o0+12]=tx0; tArr[o0+13]=lampY+0.06; tArr[o0+14]=tz0; tArr[o0+15]=1
+      tArr[o1+12]=tx1; tArr[o1+13]=lampY+0.06; tArr[o1+14]=tz1; tArr[o1+15]=1
     }
 
     bodyIM.instanceMatrix.needsUpdate = true
@@ -477,9 +472,15 @@ export function createWaterBoats(scene, overrides = {}) {
     if (!root.visible) return
 
     const safeDt = Math.min(0.067, Math.max(0, dt))
+    if (safeDt <= 0) return
     elapsed += safeDt
     const qCount = cfg.wakeTrailQuadsPerBoat
 
+    const hullArr = hullIM.instanceMatrix.array
+    const cabinArr = cabinIM.instanceMatrix.array
+    const navArr = navIM.instanceMatrix.array
+    const wakeArr = wakeIM.instanceMatrix.array
+    const phaseShift = (elapsed * 0.85) % 1
     for (let i = 0; i < boatCount; i++) {
       const b = boats[i]
       b.x += b.dir * b.speed * safeDt
@@ -488,37 +489,36 @@ export function createWaterBoats(scene, overrides = {}) {
 
       const bob = Math.sin(elapsed * 1.9 + b.bobPhase) * 0.12
       const boatY = waterY + 0.55 + bob
-      _quat.copy(b.dir > 0 ? _qEast : _qWest)
+      const dir = b.dir
+      const off = i * 16
 
-      // Hull
-      _pos.set(b.x, boatY, b.z)
-      _scale.set(b.wid, 1.35, b.len)
-      _mat.compose(_pos, _quat, _scale)
-      hullIM.setMatrixAt(i, _mat)
+      // Pure ±90° Y rotation written directly into instanceMatrix arrays (avoids Matrix4.compose)
+      hullArr[off + 0] = 0; hullArr[off + 1] = 0; hullArr[off + 2] = -dir * b.wid; hullArr[off + 3] = 0
+      hullArr[off + 4] = 0; hullArr[off + 5] = 1.35; hullArr[off + 6] = 0; hullArr[off + 7] = 0
+      hullArr[off + 8] = dir * b.len; hullArr[off + 9] = 0; hullArr[off + 10] = 0; hullArr[off + 11] = 0
+      hullArr[off + 12] = b.x; hullArr[off + 13] = boatY; hullArr[off + 14] = b.z; hullArr[off + 15] = 1
 
-      // Deckhouse / Cabin
-      _pos.set(b.x - b.dir * (b.len * 0.08), boatY + 1.25, b.z)
-      _scale.set(b.wid * 0.78, 1.5, b.len * 0.54)
-      _mat.compose(_pos, _quat, _scale)
-      cabinIM.setMatrixAt(i, _mat)
+      cabinArr[off + 0] = 0; cabinArr[off + 1] = 0; cabinArr[off + 2] = -dir * b.wid * 0.78; cabinArr[off + 3] = 0
+      cabinArr[off + 4] = 0; cabinArr[off + 5] = 1.5; cabinArr[off + 6] = 0; cabinArr[off + 7] = 0
+      cabinArr[off + 8] = dir * b.len * 0.54; cabinArr[off + 9] = 0; cabinArr[off + 10] = 0; cabinArr[off + 11] = 0
+      cabinArr[off + 12] = b.x - dir * (b.len * 0.08); cabinArr[off + 13] = boatY + 1.25; cabinArr[off + 14] = b.z; cabinArr[off + 15] = 1
 
-      // Warm navigation beacon light atop cabin
-      _pos.set(b.x + b.dir * (b.len * 0.12), boatY + 2.25, b.z)
-      _scale.set(1, 1, 1)
-      _mat.compose(_pos, _quat, _scale)
-      navIM.setMatrixAt(i, _mat)
+      navArr[off + 0] = 0; navArr[off + 1] = 0; navArr[off + 2] = -dir; navArr[off + 3] = 0
+      navArr[off + 4] = 0; navArr[off + 5] = 1; navArr[off + 6] = 0; navArr[off + 7] = 0
+      navArr[off + 8] = dir; navArr[off + 9] = 0; navArr[off + 10] = 0; navArr[off + 11] = 0
+      navArr[off + 12] = b.x + dir * (b.len * 0.12); navArr[off + 13] = boatY + 2.25; navArr[off + 14] = b.z; navArr[off + 15] = 1
 
-      // Trailing fading V-wakes behind the stern
-      _quat.copy(b.dir > 0 ? _qWakeEast : _qWakeWest)
       for (let k = 0; k < qCount; k++) {
-        const frac = (k + ((elapsed * 0.85) % 1)) / qCount
+        const frac = (k + phaseShift) / qCount
         const trailDist = b.len * 0.52 + frac * 34.0
         const wScale = (b.wid * 1.05 + frac * 9.5) * (1 - frac * 0.35)
         const fade = Math.max(0.001, (1 - frac) * (1 - frac))
-        _pos.set(b.x - b.dir * trailDist, waterY + 0.07, b.z)
-        _scale.set(wScale, 1, wScale * 0.85 * fade + 1.2)
-        _mat.compose(_pos, _quat, _scale)
-        wakeIM.setMatrixAt(i * qCount + k, _mat)
+        const zScale = wScale * 0.85 * fade + 1.2
+        const wo = (i * qCount + k) * 16
+        wakeArr[wo + 0] = 0; wakeArr[wo + 1] = 0; wakeArr[wo + 2] = -dir * wScale; wakeArr[wo + 3] = 0
+        wakeArr[wo + 4] = 0; wakeArr[wo + 5] = 1; wakeArr[wo + 6] = 0; wakeArr[wo + 7] = 0
+        wakeArr[wo + 8] = dir * zScale; wakeArr[wo + 9] = 0; wakeArr[wo + 10] = 0; wakeArr[wo + 11] = 0
+        wakeArr[wo + 12] = b.x - dir * trailDist; wakeArr[wo + 13] = waterY + 0.07; wakeArr[wo + 14] = b.z; wakeArr[wo + 15] = 1
       }
     }
 
@@ -645,10 +645,14 @@ export function createWaterWakeSystem(scene, overrides = {}) {
     sprayIM.setMatrixAt(i, _zeroMat)
     sprayIM.setColorAt(i, _col.setRGB(1, 1, 1))
   }
+  wakeIM.visible = false
+  sprayIM.visible = false
   wakeIM.instanceMatrix.needsUpdate = true
   if (wakeIM.instanceColor) wakeIM.instanceColor.needsUpdate = true
   sprayIM.instanceMatrix.needsUpdate = true
   if (sprayIM.instanceColor) sprayIM.instanceColor.needsUpdate = true
+  let hadActiveWakes = false
+  let hadActiveSprays = false
 
   function reset() {
     for (let i = 0; i < wakePool; i++) {
@@ -659,6 +663,10 @@ export function createWaterWakeSystem(scene, overrides = {}) {
       sprays[i].active = false
       sprayIM.setMatrixAt(i, _zeroMat)
     }
+    wakeIM.visible = false
+    sprayIM.visible = false
+    hadActiveWakes = false
+    hadActiveSprays = false
     wakeIM.instanceMatrix.needsUpdate = true
     sprayIM.instanceMatrix.needsUpdate = true
     lastEmitX = 1e9
@@ -808,10 +816,18 @@ export function createWaterWakeSystem(scene, overrides = {}) {
 
     _state.activeWakes = activeWakes
     _state.activeSprays = activeSprays
-    wakeIM.instanceMatrix.needsUpdate = true
-    if (wakeIM.instanceColor) wakeIM.instanceColor.needsUpdate = true
-    sprayIM.instanceMatrix.needsUpdate = true
-    if (sprayIM.instanceColor) sprayIM.instanceColor.needsUpdate = true
+    if (activeWakes > 0 || hadActiveWakes) {
+      wakeIM.visible = activeWakes > 0
+      wakeIM.instanceMatrix.needsUpdate = true
+      if (activeWakes > 0 && wakeIM.instanceColor) wakeIM.instanceColor.needsUpdate = true
+      hadActiveWakes = activeWakes > 0
+    }
+    if (activeSprays > 0 || hadActiveSprays) {
+      sprayIM.visible = activeSprays > 0
+      sprayIM.instanceMatrix.needsUpdate = true
+      if (activeSprays > 0 && sprayIM.instanceColor) sprayIM.instanceColor.needsUpdate = true
+      hadActiveSprays = activeSprays > 0
+    }
 
     return _state
   }

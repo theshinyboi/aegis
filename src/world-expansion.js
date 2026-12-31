@@ -1,6 +1,5 @@
 import * as T from 'three'
 import {buildProceduralInstancing} from './procedural-instancing.js'
-import {batchStaticGroup,quantizeGeometry} from './engine-opt.js'
 import {STARK_GARAGE,createStarkGarage} from './stark-garage.js'
 import {buildStarkTower} from './stark-tower.js'
 
@@ -13,25 +12,17 @@ const V=T.Vector3,{sin,cos,PI,hypot,max,min,abs}=Math
 //    - Interactive Stark Penthouse (y = 156) with Cantilevered South Balcony Launch,
 //      Holo-Table, Stark Bar, Command Desk, Dum-E Arm, and Glass Elevator
 //    - Sub-Level B1 Stark Garage & Hall of Armor (y = -42)
-// 2. Dedicated Standalone Arctic Snow Outpost Map (Ctrl + A) — excluded from Manhattan
 // 3. High-Altitude Stratosphere (y > 260 m) with fading starfield dome
 
 export const WORLD_LANDMARKS={
   penthouse:{x:52,y:188,z:144,radius:42},
   hangarY:146,
-  arctic:{x:0,y:8,z:0,radius:520},
   stratosphere:{altMin:260,satelliteY:420},
   turbine:{x:-120,y:178,z:-240,radius:28}
 }
 
-export function biomeAt(pos,activeMap='city'){
+export function biomeAt(pos){
   if(!pos)return {id:'city',label:'MANHATTAN SKYLINE'}
-  if(activeMap==='arctic'){
-    if(pos.y>=WORLD_LANDMARKS.stratosphere.altMin){
-      return {id:'stratosphere',label:'ARCTIC STRATOSPHERE'}
-    }
-    return {id:'arctic',label:'ARCTIC SNOW OUTPOST'}
-  }
   const ph=WORLD_LANDMARKS.penthouse
   const hgY=WORLD_LANDMARKS.hangarY||146
   if(pos.y>=hgY-4&&pos.y<=hgY+18&&hypot(pos.x-ph.x,pos.z-ph.z)<33){
@@ -46,33 +37,10 @@ export function biomeAt(pos,activeMap='city'){
   return {id:'city',label:'MANHATTAN SKYLINE'}
 }
 
-// Sculpted heightfield for the standalone Arctic map (centered at 0,0)
-export function arcticTerrainHeight(x,z){
-  const r=hypot(x,z)
-  const lakeDist=hypot(x-82,z-72)
-  if(lakeDist<74){
-    return 1.2+max(0,(lakeDist-64)/10)*1.6
-  }
-  let h=2.8+sin(x*.012)*1.6+cos(z*.014)*1.5+sin((x+z)*.008)*1.2
-  const baseDist=hypot(x,z+28)
-  if(baseDist<88){
-    const blend=T.MathUtils.smoothstep(baseDist,52,88)
-    h=T.MathUtils.lerp(3.2,h,blend)
-  }
-  if(r>265){
-    const t=min(1,(r-265)/225)
-    const ridge=0.65+0.35*sin(Math.atan2(z,x)*7.0+1.1)*cos(Math.atan2(z,x)*3.0)
-    h+=t*t*(95+ridge*65)
-  }
-  return h
-}
+// Kept as a no-op export for backwards compatibility after Arctic Outpost removal.
+export function arcticTerrainHeight(){return 0}
 
-export function worldExpansionGroundAt(x,z,y=0,activeMap='city'){
-  if(activeMap==='arctic'){
-    if(hypot(x,z+28)<54)return 3.25
-    if(hypot(x-82,z-72)<66)return 1.65
-    return arcticTerrainHeight(x,z)
-  }
+export function worldExpansionGroundAt(x,z,y=0){
   const ph=WORLD_LANDMARKS.penthouse
   const hgY=WORLD_LANDMARKS.hangarY||146
   const dx=x-ph.x,dz=z-ph.z
@@ -99,7 +67,7 @@ export function worldExpansionGroundAt(x,z,y=0,activeMap='city'){
 }
 
 export function createWorldExpansion(scene,{
-  fx,sound,notify,voice,statue,onEnterArctic,onStratosphere,onBalconyJump
+  fx,sound,notify,voice,statue,onStratosphere,onBalconyJump
 }={}){
   const root=new T.Group()
   root.name='AEGIS Global World Expansion'
@@ -109,27 +77,9 @@ export function createWorldExpansion(scene,{
   cityGroup.name='Stark Tower & Harbor'
   root.add(cityGroup)
 
-  const arcticMapGroup=new T.Group()
-  arcticMapGroup.name='Standalone Arctic Outpost Map'
-  arcticMapGroup.visible=false
-  root.add(arcticMapGroup)
-
   const ph=WORLD_LANDMARKS.penthouse
   const phX=ph.x,phY=ph.y,phZ=ph.z
   const hangarY=WORLD_LANDMARKS.hangarY||146
-
-  // Shared materials for Arctic Outpost
-  const steel=new T.MeshStandardMaterial({color:0x607084,metalness:.84,roughness:.28})
-  const steelLight=new T.MeshStandardMaterial({color:0xa8bacd,metalness:.88,roughness:.20})
-  const darkMetal=new T.MeshStandardMaterial({color:0x27313f,metalness:.82,roughness:.34})
-  const marbleLight=new T.MeshStandardMaterial({color:0xdce5ee,metalness:.14,roughness:.26})
-  const cyanGlow=new T.MeshStandardMaterial({color:0x7cf4ff,emissive:0x38dcff,emissiveIntensity:2.8})
-  const redGlow=new T.MeshStandardMaterial({color:0xff3b2f,emissive:0xff2820,emissiveIntensity:2.8})
-  const amberGlow=new T.MeshStandardMaterial({color:0xffbe55,emissive:0xff9822,emissiveIntensity:2.4})
-  const snowMat=new T.MeshStandardMaterial({color:0xeaf4fc,roughness:.86,metalness:.04})
-  const glacierMat=new T.MeshStandardMaterial({color:0xaed8f2,roughness:.28,metalness:.18})
-  const iceMat=new T.MeshStandardMaterial({color:0x8fd2f4,metalness:.28,roughness:.14})
-  const mountainMat=new T.MeshStandardMaterial({color:0xd8e8f6,roughness:.82,metalness:.08})
 
   // =========================================================================
   // 1. ICONIC STARK TOWER SKYSCRAPER, PLAZA LOBBY, HANGAR & PENTHOUSE (x:52, z:0)
@@ -141,133 +91,6 @@ export function createWorldExpansion(scene,{
   // --- Sub-Level B1 Stark Garage & Hall of Armor (hidden until entered) ---
   const garage=createStarkGarage(scene,{statue})
   if(garage?.root)garage.root.visible=false
-
-  // =========================================================================
-  // 2. STANDALONE ARCTIC SNOW OUTPOST MAP (centered at 0,0 — excluded from city)
-  // =========================================================================
-  const terrSize=1080,terrSeg=72
-  const terrGeo=new T.PlaneGeometry(terrSize,terrSize,terrSeg,terrSeg)
-  terrGeo.rotateX(-PI/2)
-  const tPos=terrGeo.attributes.position
-  for(let i=0;i<tPos.count;i++){
-    const x=tPos.getX(i),z=tPos.getZ(i)
-    tPos.setY(i,arcticTerrainHeight(x,z))
-  }
-  terrGeo.computeVertexNormals()
-  quantizeGeometry(terrGeo,{quantizePosition:false,quantizeNormal:true,quantizeUv:true})
-  const arcticTerrain=new T.Mesh(terrGeo,snowMat)
-  arcticTerrain.userData.noBatch=true
-  arcticTerrain.receiveShadow=true
-  arcticMapGroup.add(arcticTerrain)
-
-  const frozenLake=new T.Mesh(new T.CylinderGeometry(68,70,.35,36),iceMat)
-  frozenLake.position.set(82,1.5,72)
-  frozenLake.receiveShadow=true
-  arcticMapGroup.add(frozenLake)
-
-  for(let i=0;i<22;i++){
-    const a=(i/22)*PI*2+(i%3)*.06
-    const dist=355+(i%2)*48
-    const pH=135+(i%4)*34
-    const pR=72+(i%3)*22
-    const px=cos(a)*dist,pz=sin(a)*dist
-    const peak=new T.Mesh(new T.ConeGeometry(pR,pH,7),mountainMat)
-    peak.position.set(px,arcticTerrainHeight(px,pz)+pH*.34-12,pz)
-    peak.rotation.y=a*1.7
-    arcticMapGroup.add(peak)
-  }
-
-  for(let i=0;i<16;i++){
-    const a=(i/16)*PI*2+.18
-    const dist=130+(i%3)*46
-    const spireH=20+(i%4)*10
-    const sx=cos(a)*dist,sz=sin(a)*dist
-    const spire=new T.Mesh(new T.ConeGeometry(3.8+(i%2)*1.6,spireH,5),glacierMat)
-    spire.position.set(sx,arcticTerrainHeight(sx,sz)+spireH*.32-2.0,sz)
-    spire.rotation.z=(i%2?1:-1)*.18
-    arcticMapGroup.add(spire)
-  }
-
-  const baseGroup=new T.Group()
-  baseGroup.position.set(0,3.25,-28)
-
-  const baseApron=new T.Mesh(new T.CylinderGeometry(52,58,6.0,28),darkMetal)
-  baseApron.position.y=-2.9
-  baseGroup.add(baseApron)
-
-  const hangar=new T.Mesh(new T.BoxGeometry(34,13,20),steel)
-  hangar.position.set(-6,6.5,-16)
-  const hangarDoor=new T.Mesh(new T.BoxGeometry(16,9.5,.4),darkMetal)
-  hangarDoor.position.set(-6,4.8,-5.9)
-  const hangarBand=new T.Mesh(new T.BoxGeometry(34.4,1.2,20.4),amberGlow)
-  hangarBand.position.set(-6,12.2,-16)
-  baseGroup.add(hangar,hangarDoor,hangarBand)
-
-  const helipad=new T.Mesh(new T.CylinderGeometry(12,12.6,.4,24),darkMetal)
-  helipad.position.set(22,.2,8)
-  const heliRing=new T.Mesh(new T.TorusGeometry(9.6,.22,6,28),amberGlow)
-  heliRing.rotation.x=PI/2;heliRing.position.set(22,.45,8)
-  baseGroup.add(helipad,heliRing)
-  for(let b=0;b<8;b++){
-    const ba=(b/8)*PI*2
-    const bl=new T.Mesh(new T.CylinderGeometry(.35,.35,.6,8),cyanGlow)
-    bl.position.set(22+cos(ba)*11.5,.45,8+sin(ba)*11.5)
-    baseGroup.add(bl)
-  }
-
-  for(const [dx,dz,rad] of [[-26,-6,11],[18,-22,7.5]]){
-    const plinth=new T.Mesh(new T.CylinderGeometry(rad*.92,rad,4,16),darkMetal)
-    plinth.position.set(dx,2,dz)
-    const dome=new T.Mesh(new T.SphereGeometry(rad,18,12,0,PI*2,0,PI*.52),marbleLight)
-    dome.position.set(dx,4,dz)
-    baseGroup.add(plinth,dome)
-  }
-  const commsMast=new T.Mesh(new T.CylinderGeometry(.45,1.2,34,8),steelLight)
-  commsMast.position.set(-26,22,-6)
-  const outpostBeacon=new T.Mesh(new T.SphereGeometry(.85,12,10),cyanGlow)
-  outpostBeacon.position.set(-26,39.5,-6)
-  baseGroup.add(commsMast,outpostBeacon)
-
-  for(const fxOff of [-32,-23,-14]){
-    const tank=new T.Mesh(new T.CylinderGeometry(2.6,2.8,9,14),steelLight)
-    tank.position.set(fxOff,4.5,14)
-    const band=new T.Mesh(new T.TorusGeometry(2.7,.14,6,14),redGlow)
-    band.rotation.x=PI/2;band.position.set(fxOff,6.5,14)
-    baseGroup.add(tank,band)
-  }
-  for(const [lx,lz] of [[-40,26],[40,26],[0,-44]]){
-    const pole=new T.Mesh(new T.CylinderGeometry(.3,.45,18,8),darkMetal)
-    pole.position.set(lx,9,lz)
-    const lamp=new T.Mesh(new T.BoxGeometry(2.2,.8,1.1),cyanGlow)
-    lamp.position.set(lx,18,lz)
-    baseGroup.add(pole,lamp)
-  }
-  arcticMapGroup.add(baseGroup)
-
-  const auroraRibbons=[]
-  const auroraMatG=new T.MeshBasicMaterial({color:0x4cffbe,transparent:true,opacity:.32,side:T.DoubleSide,blending:T.AdditiveBlending,depthWrite:false})
-  const auroraMatB=new T.MeshBasicMaterial({color:0x5cecff,transparent:true,opacity:.26,side:T.DoubleSide,blending:T.AdditiveBlending,depthWrite:false})
-  for(let r=0;r<3;r++){
-    const ribGeo=new T.PlaneGeometry(580,82,14,1)
-    const rib=new T.Mesh(ribGeo,r%2?auroraMatB:auroraMatG)
-    rib.position.set((r-1)*140,210+r*22,-240-r*45)
-    rib.rotation.y=(r-1)*.32
-    rib.userData.baseX=rib.position.x
-    arcticMapGroup.add(rib)
-    auroraRibbons.push(rib)
-  }
-
-  const snowCount=620
-  const snowPositions=new Float32Array(snowCount*3)
-  for(let i=0;i<snowCount;i++){
-    snowPositions[i*3]=(Math.random()-.5)*460
-    snowPositions[i*3+1]=4+Math.random()*135
-    snowPositions[i*3+2]=(Math.random()-.5)*460
-  }
-  const snowGeo=new T.BufferGeometry()
-  snowGeo.setAttribute('position',new T.BufferAttribute(snowPositions,3))
-  const snowField=new T.Points(snowGeo,new T.PointsMaterial({color:0xffffff,size:1.4,transparent:true,opacity:.84}))
-  arcticMapGroup.add(snowField)
 
   // =========================================================================
   // 3. HIGH-ALTITUDE STRATOSPHERE (Starfield dome)
@@ -438,23 +261,11 @@ export function createWorldExpansion(scene,{
   }
 
   let activeMap='city'
-  let arcticTriggered=false,stratoTriggered=false,balconyLatch=false
-  let auroraTick=0
+  let stratoTriggered=false,balconyLatch=false
 
-  function setActiveMap(mapId){
-    const next=mapId==='arctic'?'arctic':'city'
-    activeMap=next
-    cityGroup.visible=next==='city'
-    arcticMapGroup.visible=next==='arctic'
-    if(next!=='city'&&garage?.root)garage.root.visible=false
-    if(next==='arctic'){
-      if(!arcticTriggered){
-        arcticTriggered=true
-        onEnterArctic?.()
-      }
-    }else{
-      arcticTriggered=false
-    }
+  function setActiveMap(){
+    activeMap='city'
+    cityGroup.visible=true
     return activeMap
   }
 
@@ -539,13 +350,13 @@ export function createWorldExpansion(scene,{
   let hangarArmorsReady=false
   function update(dt,time,playerPos,flying=false){
     if(!playerPos)return
-    instancing.update(time,activeMap==='arctic')
+    instancing.update(time,false)
 
     // Subtle Stark Tower animations (holo-table, Dum-E, elevator, beacons — zero allocations)
     if(activeMap==='city'){
       if(!hangarArmorsReady&&typeof statue==='function'&&playerPos.y>hangarY-25){
-        const placed=starkBuilt.populateHangarArmors?.(statue)||0
-        if(placed>0)hangarArmorsReady=true
+        const placed=starkBuilt.populateHangarArmors?.(statue,1)||0
+        if(placed===0)hangarArmorsReady=true
       }
       starkBuilt.update(time,playerPos)
       if(garage?.root?.visible)garage.update?.(dt,time,playerPos)
@@ -560,7 +371,7 @@ export function createWorldExpansion(scene,{
       }
     }
 
-    const starAlpha=activeMap==='arctic'?max(.35,min(1,(playerPos.y-100)/120)):max(0,min(1,(playerPos.y-220)/120))
+    const starAlpha=max(0,min(1,(playerPos.y-220)/120))
     starMat.opacity=starAlpha
     stars.visible=starAlpha>.01
     if(playerPos.y>=WORLD_LANDMARKS.stratosphere.altMin&&!stratoTriggered){
@@ -570,46 +381,21 @@ export function createWorldExpansion(scene,{
       stratoTriggered=false
     }
 
-    if(activeMap==='arctic'){
-      const arr=snowGeo.attributes.position.array
-      for(let i=0;i<snowCount;i++){
-        arr[i*3]-=dt*3.5
-        arr[i*3+1]-=dt*15
-        if(arr[i*3]<-230)arr[i*3]=230
-        if(arr[i*3+1]<4)arr[i*3+1]=136
-      }
-      snowGeo.attributes.position.needsUpdate=true
-      auroraTick=(auroraTick+1)&1
-      if(auroraTick===0){
-        for(let r=0;r<auroraRibbons.length;r++){
-          const rib=auroraRibbons[r]
-          const verts=rib.geometry.attributes.position
-          for(let i=0;i<verts.count;i++){
-            const x=verts.getX(i)
-            verts.setZ(i,sin(x*.018+time*.65+r*1.7)*22)
-          }
-          verts.needsUpdate=true
-        }
-      }
-    }
   }
 
   function reset(){
-    arcticTriggered=false;stratoTriggered=false;balconyLatch=false
+    stratoTriggered=false;balconyLatch=false
   }
 
   const instancing=buildProceduralInstancing({
-    arcticMapGroup,cityGroup,arcticTerrainHeight,
-    phX,phZ,includeStarkTower:true,
-    materials:{ice:iceMat}
+    cityGroup,
+    phX,phZ,includeStarkTower:true
   })
 
-  const skipStatic=new Set([arcticTerrain])
-  const arcticBatch=batchStaticGroup(arcticMapGroup,{skipObjects:skipStatic,quantize:true,bakeLighting:false,label:'ArcticBatched'})
   const batchStats={
-    savedDraws:arcticBatch.savedDraws,
-    batchedMeshes:arcticBatch.batchedMeshes,
-    bytesSaved:arcticBatch.bytesSaved+(instancing.quantizedBytesSaved||0)
+    savedDraws:0,
+    batchedMeshes:0,
+    bytesSaved:instancing.quantizedBytesSaved||0
   }
 
   return {
@@ -621,14 +407,12 @@ export function createWorldExpansion(scene,{
     get structParts(){return structParts},
     get activeMap(){return activeMap},
     get cityGroup(){return cityGroup},
-    get arcticMapGroup(){return arcticMapGroup},
     get tower(){return tower},
     get hangarY(){return hangarY},
     get hangarPos(){return new V(phX,hangarY+.19,phZ-11.5)},
     get penthousePos(){return new V(phX,phY+.02,phZ+4.5)},
     get garagePos(){return new V(phX,hangarY+.19,phZ-11.5)},
     get garageGantryPos(){return new V(STARK_GARAGE.x+STARK_GARAGE.gantryLocalX,STARK_GARAGE.y+.24,STARK_GARAGE.z+STARK_GARAGE.gantryLocalZ)},
-    get arcticPos(){return new V(0,12,72)},
     get turbineActive(){return false},
     STARK_GARAGE
   }

@@ -1662,6 +1662,8 @@ export function createCity(scene) {
     streets29.advance(dt,player)
     surfaceKit(player,roadSurface)
     streetDebris.update(dt)
+    let trafficMoved=false
+    for(const type of trafficBatches)type._trafficDirty=false
     for(const c of cars){
       if(c.dead||c.wreck||tossed.has(c))continue
       // Only untouched parking bays are static. A released vehicle may
@@ -1678,6 +1680,7 @@ export function createCity(scene) {
       }
       if(!moving&&Math.abs(base-floor)<.001)continue
       c.x=x;c.y=floor+c.h*.5
+      if(moving)trafficMoved=true
       if(moving&&c.coach)c.turn=(c.turn+dt*Math.abs(c.drive)/(c.model==='atlas'?.368:.345))%(Math.PI*2)
       for(const {type,i} of c.parts){
         const k=i*16+12
@@ -1693,6 +1696,7 @@ export function createCity(scene) {
         if(c.toss)type.mesh.instanceMatrix.array[k+1]+=floor-base
         else type.mesh.instanceMatrix.array[k+1]=type.base[k+1]+floor
         if(!moving)type.mesh.instanceMatrix.needsUpdate=true
+        else type._trafficDirty=true
       }
     }
     drift(dt)
@@ -1700,7 +1704,7 @@ export function createCity(scene) {
     wrecks.update(dt,contact.support,tossed,splash)
     trafficTop=1.8
     for(const c of cars)if(!c.dead&&c!==cargo)trafficTop=Math.max(trafficTop,c.y+c.h*.5)
-    for(const type of trafficBatches)type.mesh.instanceMatrix.needsUpdate=true
+    if(trafficMoved)for(const type of trafficBatches)if(type._trafficDirty)type.mesh.instanceMatrix.needsUpdate=true
     fleet.update(dt,elapsed,roadSurface)
     walks.refresh()
     if(player&&velocity)fleet.separate(player,velocity)

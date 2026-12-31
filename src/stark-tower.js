@@ -775,13 +775,15 @@ export function buildStarkTower({
     tower.add(carPad,carPadRing,car)
   }
 
-  function populateHangarArmors(getStatue){
-    if(typeof getStatue!=='function')return 0
-    let count=0
+  let allHangarPodsPopulated=false
+  function populateHangarArmors(getStatue,maxPerCall=Infinity){
+    if(allHangarPodsPopulated||typeof getStatue!=='function')return 0
+    let count=0,pending=0
     for(const pod of towerHangarPods){
       if(pod.populated)continue
+      if(count>=maxPerCall){pending++;continue}
       const st=getStatue(pod.suitIdx)
-      if(!st)continue
+      if(!st){pending++;continue}
       const holder=new T.Group()
       holder.rotation.y=PI
       holder.add(st)
@@ -789,6 +791,7 @@ export function buildStarkTower({
       pod.populated=true
       count++
     }
+    if(pending===0)allHangarPodsPopulated=true
     return count
   }
   if(typeof statue==='function')populateHangarArmors(statue)

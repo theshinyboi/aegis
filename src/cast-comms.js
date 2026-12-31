@@ -6,7 +6,6 @@ export const CAST_LINES={
   balcony_launch:{speaker:'J.A.R.V.I.S.',text:'Balcony drop confirmed, sir. Deploying armor mid-flight.'},
   roxxon_alert:{speaker:'PEPPER POTTS',text:'Tony, Roxxon’s coastal refinery just brought illegal rail turrets online!'},
   roxxon_clear:{speaker:'PEPPER POTTS',text:'Roxxon power core is offline. Stark legal will handle the rest.'},
-  arctic_entry:{speaker:'J.A.R.V.I.S.',text:'Entering Arctic Outpost airspace. Cryo-signatures detected ahead.'},
   stratosphere:{speaker:'J.A.R.V.I.S.',text:'Stratosphere reached. Veronica orbital satellite in direct line of sight.'},
   veronica_drop:{speaker:'J.A.R.V.I.S.',text:'Veronica pod released from orbit. Deploying Hulkbuster Mark 44!'},
   ultron_hack:{speaker:'ULTRON',text:'There are no strings on me, Tony. Your precious J.A.R.V.I.S. is mine.'},

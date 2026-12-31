@@ -838,7 +838,14 @@ export function createCrowd(scene,city) {
   // Keep the entire crowd simulated. Only skip the expensive limb transforms
   // when the body and its reflections are all outside the current view.
   const frustum=new T.Frustum(),projection=new T.Matrix4(),body=new T.Sphere(new T.Vector3(),2.3)
+  const _fvPos=new T.Vector3(1e9,0,0),_fvQuat=new T.Quaternion()
+  let _fvFov=-1,_fvAspect=-1
   function frameView(camera){
+    if(camera.fov===_fvFov&&camera.aspect===_fvAspect&&
+      camera.position.distanceToSquared(_fvPos)<1e-4&&
+      Math.abs(camera.quaternion.dot(_fvQuat))>0.99999)return
+    _fvFov=camera.fov;_fvAspect=camera.aspect
+    _fvPos.copy(camera.position);_fvQuat.copy(camera.quaternion)
     const y=.05*Math.tan((camera.fov+8)*Math.PI/360),x=y*camera.aspect
     projection.makePerspective(-x,x,y,-y,.05,480)
     frustum.setFromProjectionMatrix(projection.multiply(camera.matrixWorldInverse))

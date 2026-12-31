@@ -31,6 +31,7 @@ export function optics(renderer){
  const reflectMask=new T.WebGLRenderTarget(1,1,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:true})
  const glow=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
  const ping=glow.clone()
+ const realFrame=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:false})
  const full=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const quad=new T.Mesh(new T.PlaneGeometry(2,2))
  quad.frustumCulled=false;full.add(quad)
@@ -43,9 +44,13 @@ export function optics(renderer){
  const skipMask=new T.MeshBasicMaterial({color:new T.Color(0,1,1),fog:false,toneMapped:false,depthWrite:false})
  function getMaskMaterial(mat){
    if(!mat)return defaultMatteMask
-   if(mat.userData?.reflectMaskMaterial)return mat.userData.reflectMaskMaterial
+   const ud=mat.userData
+   if(ud){
+     if(ud.reflectMaskMaterial)return ud.reflectMaskMaterial
+     if(ud._cachedMaskMat)return ud._cachedMaskMat
+   }
    let cached=maskMatCache.get(mat.uuid)
-   if(cached)return cached
+   if(cached){if(ud)ud._cachedMaskMat=cached;return cached}
    const cls=classifyMaterialReflectivity(mat)
    if(cls.skip){
      cached=skipMask
@@ -64,6 +69,7 @@ export function optics(renderer){
      }
    }
    maskMatCache.set(mat.uuid,cached)
+   if(ud)ud._cachedMaskMat=cached
    return cached
  }
  const maskMeshes=[]
@@ -79,7 +85,7 @@ export function optics(renderer){
    scene.userData.maskDirty=false
  }
  function renderReflectMask(scene,camera){
-   if(scene.children.length!==maskChildCount||scene.userData.maskDirty||++maskScanFrame>=180){
+   if(scene.children.length!==maskChildCount||scene.userData.maskDirty||++maskScanFrame>=900){
      maskScanFrame=0
      collectMaskMeshes(scene)
    }
@@ -89,20 +95,27 @@ export function optics(renderer){
    const prevShadows=renderer.shadowMap.enabled
    const prevTarget=renderer.getRenderTarget()
    const prevAutoClear=renderer.autoClear
+   const prevMatrixAuto=scene.matrixWorldAutoUpdate
    const camPos=camera.position
    const maxDistSq=760*760
    try{
      for(let i=0;i<maskMeshes.length;i++){
        const obj=maskMeshes[i]
-       if(!obj.visible||!obj.material||!obj.parent)continue
-       // Skip distant single-mesh objects well past SSR cutoff (680m)
+       if(!obj.visible||!obj.parent)continue
+       const origMat=obj.material
+       if(!origMat)continue
+       // Hide distant single-mesh objects past SSR cutoff (680m) so reflectMask
+       // never draws them with their full original PBR shaders.
        if(!obj.isInstancedMesh&&obj.frustumCulled!==false){
          const m=obj.matrixWorld.elements
          const dx=m[12]-camPos.x,dy=m[13]-camPos.y,dz=m[14]-camPos.z
          const r=obj.geometry?.boundingSphere?.radius
-         if(r!==undefined&&r<120&&dx*dx+dy*dy+dz*dz>maxDistSq+r*r)continue
+         if(r!==undefined&&r<120&&dx*dx+dy*dy+dz*dz>maxDistSq+r*r){
+           savedObjs[savedCount]=obj;savedMats[savedCount]=origMat;savedVis[savedCount]=true;savedCount++
+           obj.visible=false
+           continue
+         }
        }
-       const origMat=obj.material
        if(Array.isArray(origMat)){
          savedObjs[savedCount]=obj;savedMats[savedCount]=origMat;savedVis[savedCount]=false;savedCount++
          const arr=obj.userData._maskArr||(obj.userData._maskArr=new Array(origMat.length))
@@ -123,11 +136,13 @@ export function optics(renderer){
      scene.fog=null
      scene.background=blackClear
      renderer.shadowMap.enabled=false
+     scene.matrixWorldAutoUpdate=false
      renderer.autoClear=true
      renderer.setRenderTarget(reflectMask)
      renderer.clear(true,true,false)
      renderer.render(scene,camera)
    }finally{
+     scene.matrixWorldAutoUpdate=prevMatrixAuto
      for(let i=0;i<savedCount;i++){
        const o=savedObjs[i]
        o.material=savedMats[i]
@@ -183,6 +198,7 @@ export function optics(renderer){
    depth:{value:main.depthTexture},
    pixel:{value:texel},
    speedLines:{value:0},
+   deferOutput:{value:0},
    // Hybrid Ray Tracing uniforms (material-gated SSR + RTGI + RT contact)
    rtEnabled:{value:false},
    rtSsrSteps:{value:0},
@@ -206,7 +222,7 @@ export function optics(renderer){
    uChromaticMaxPx:{value:RADIAL_BLUR_CONFIG.chromaticMaxPx}
  },vertexShader:vert,
  fragmentShader:`varying vec2 v;uniform sampler2D src,depth,lights,mist,reflectMask;
- uniform float weather,night,adapt,speedLines,cloudTime,sharpenAmt,fogMaxAmt;
+ uniform float weather,night,adapt,speedLines,deferOutput,cloudTime,sharpenAmt,fogMaxAmt;
  uniform float uRadialIntensity,uAspect,uChromaticMaxPx;
  uniform int uRadialSamples;
  uniform vec2 uRadialCenter;
@@ -388,9 +404,13 @@ export function optics(renderer){
      float occlusion=0.;
      float rng=min(2.4,.15+z*.055);
      float reach=clamp(.65*rng/max(z,.65),.002,.052);
+     float aspectR=pixel.x/pixel.y;
+     vec2 dirA=vec2(sin(angle),cos(angle));
+     const float CA=-0.73736888;
+     const float SA=0.67549029;
      for(int i=0;i<4;i++){
-       angle+=2.39996;
-       vec2 dis=vec2(sin(angle)*pixel.x/pixel.y,cos(angle))*reach*(.14+.21*float(i));
+       dirA=vec2(dirA.x*CA+dirA.y*SA,-dirA.x*SA+dirA.y*CA);
+       vec2 dis=vec2(dirA.x*aspectR,dirA.y)*reach*(.14+.21*float(i));
        float p=zAt(v+dis),q2=zAt(v-dis);
        float diff=abs((p+q2)-2.*z);
        occlusion+=(occ(z,p,rng)+occ(z,q2,rng))*smoothstep(.013,.18,diff/rng);
@@ -485,18 +505,178 @@ export function optics(renderer){
    gl_FragColor=vec4(max(c,.0),1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
-   if(speedLines>.005){
-     vec2 q=v-.5;
-     float fade=smoothstep(.46,.74,length(q));
-     if(fade>0.){
-       float a=fract(atan(q.x*pixel.y/pixel.x,q.y)*5.729578);
-       float rays=1.-smoothstep(.0,.018,a);
-       rays+=.65*(1.-smoothstep(.0,.015,abs(a-.369)));
-       gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.84,.96,1.),.018*rays*fade*speedLines);
+   if(deferOutput<.5){
+     if(speedLines>.005){
+       vec2 q=v-.5;
+       float fade=smoothstep(.46,.74,length(q));
+       if(fade>0.){
+         float a=fract(atan(q.x*pixel.y/pixel.x,q.y)*5.729578);
+         float rays=1.-smoothstep(.0,.018,a);
+         rays+=.65*(1.-smoothstep(.0,.015,abs(a-.369)));
+         gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.84,.96,1.),.018*rays*fade*speedLines);
+       }
+     }
+     gl_FragColor.rgb+=.0105*(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5);
+   }
+ }`})
+ const copyMat=new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:true,
+   uniforms:{src:{value:realFrame.texture},pixel:{value:texel},speedLines:{value:0}},
+   vertexShader:vert,
+   fragmentShader:`varying vec2 v;uniform sampler2D src;uniform vec2 pixel;uniform float speedLines;void main(){
+     gl_FragColor=vec4(max(texture2D(src,v).rgb,0.),1.);
+     #include <tonemapping_fragment>
+     #include <colorspace_fragment>
+     if(speedLines>.005){
+       vec2 q=v-.5;
+       float fade=smoothstep(.46,.74,length(q));
+       if(fade>0.){
+         float a=fract(atan(q.x*pixel.y/pixel.x,q.y)*5.729578);
+         float rays=1.-smoothstep(.0,.018,a);
+         rays+=.65*(1.-smoothstep(.0,.015,abs(a-.369)));
+         gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.84,.96,1.),.018*rays*fade*speedLines);
+       }
+     }
+     gl_FragColor.rgb+=.0105*(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5);
+   }`})
+ const fgMat=new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:true,
+   uniforms:{
+     prevColor:{value:realFrame.texture},
+     prevDepth:{value:main.depthTexture},
+     prevViewProj:{value:new T.Matrix4()},
+     prevInvViewProj:{value:new T.Matrix4()},
+     currViewProj:{value:new T.Matrix4()},
+     currInvViewProj:{value:new T.Matrix4()},
+     prevCamPos:{value:new T.Vector3()},
+     currCamPos:{value:new T.Vector3()},
+     camNear:{value:0.2},
+     camFar:{value:9200.0},
+     speedLines:{value:0},
+     texel:{value:texel}
+   },
+   vertexShader:vert,
+   fragmentShader:`varying vec2 v;
+     uniform sampler2D prevColor;
+     uniform sampler2D prevDepth;
+     uniform mat4 prevViewProj;
+     uniform mat4 prevInvViewProj;
+     uniform mat4 currViewProj;
+     uniform mat4 currInvViewProj;
+     uniform vec3 prevCamPos;
+     uniform vec3 currCamPos;
+     uniform float camNear;
+     uniform float camFar;
+     uniform float speedLines;
+     uniform vec2 texel;
+     float linDepth(float d){
+       float z=d*2.-1.;
+       return (2.*camNear*camFar)/max(camFar+camNear-z*(camFar-camNear),1e-4);
+     }
+     vec3 unproject(vec2 uv,float d,mat4 invVP){
+       vec4 ndc=vec4(uv*2.-1.,d*2.-1.,1.);
+       vec4 w=invVP*ndc;
+       return w.xyz/(abs(w.w)>1e-5?w.w:(w.w<0.?-1e-5:1e-5));
+     }
+     vec2 project(vec3 wp,mat4 vp){
+       vec4 c=vp*vec4(wp,1.);
+       if(c.w<=1e-4)return vec2(-2.);
+       return (c.xy/c.w)*.5+.5;
+     }
+     void main(){
+       // 1. Exact rotation-only anchor for infinite sky & distant skyline
+       vec3 farW=unproject(v,1.,currInvViewProj);
+       vec3 rayDir=normalize(farW-currCamPos);
+       vec2 uvRot=project(prevCamPos+rayDir*4000.,prevViewProj);
+       vec2 uvBase=(uvRot.x>=0.&&uvRot.x<=1.&&uvRot.y>=0.&&uvRot.y<=1.)?uvRot:v;
+       // 2. Conservative depth-aware world reprojection (hero is rendered live separately!)
+       float d0=texture2D(prevDepth,uvBase).r;
+       vec2 uvSample=uvBase;
+       if(d0<.99992){
+         float ld0=linDepth(d0);
+         vec3 w0=unproject(uvBase,d0,prevInvViewProj);
+         vec2 land0=project(w0,currViewProj);
+         vec2 flow0=land0-uvBase;
+         if(land0.x>=-.2&&land0.x<=1.2&&land0.y>=-.2&&land0.y<=1.2&&dot(flow0,flow0)<.025){
+           vec2 uv1=clamp(v-flow0,vec2(0.),vec2(1.));
+           float d1=texture2D(prevDepth,uv1).r;
+           if(d1<.99992){
+             float ld1=linDepth(d1);
+             // Reject discontinuous depth jumps (prevents skyscraper edge tearing)
+             if(abs(ld1-ld0)<=max(ld0,1.)*0.25){
+               vec3 w1=unproject(uv1,d1,prevInvViewProj);
+               vec2 land1=project(w1,currViewProj);
+               vec2 err1=land1-v;
+               if(dot(err1,err1)<.0036){
+                 uvSample=clamp(uv1-err1*.5,vec2(0.),vec2(1.));
+               }
+             }
+           }
+         }
+       }
+       // 3. Soft edge clamp fallback avoids black borders during fast camera pans
+       vec2 clamped=clamp(uvSample,texel*.5,vec2(1.)-texel*.5);
+       vec2 oob=abs(uvSample-clamped);
+       float edgeFade=1.-smoothstep(0.,.03,max(oob.x,oob.y));
+       vec2 finalUv=mix(uvBase,clamped,edgeFade);
+       gl_FragColor=vec4(max(texture2D(prevColor,finalUv).rgb,0.),1.);
+       #include <tonemapping_fragment>
+       #include <colorspace_fragment>
+       if(speedLines>.005){
+         vec2 q=v-.5;
+         float fade=smoothstep(.46,.74,length(q));
+         if(fade>0.){
+           float a=fract(atan(q.x*texel.y/texel.x,q.y)*5.729578);
+           float rays=1.-smoothstep(.0,.018,a);
+           rays+=.65*(1.-smoothstep(.0,.015,abs(a-.369)));
+           gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.84,.96,1.),.018*rays*fade*speedLines);
+         }
+       }
+       gl_FragColor.rgb+=.0105*(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5);
+     }`})
+ const heroHidden=[]
+ function renderHeroOverlay(scene,camera){
+   const heroRoot=scene.userData.heroRoot
+   if(!heroRoot||!heroRoot.visible||heroRoot.parent!==scene)return
+   heroHidden.length=0
+   const children=scene.children
+   for(let i=0;i<children.length;i++){
+     const c=children[i]
+     if(c!==heroRoot&&!c.isLight&&c.visible){
+       c.visible=false
+       heroHidden.push(c)
      }
    }
-   gl_FragColor.rgb+=.0105*(fract(412.219*sin(dot(gl_FragCoord.xy,vec2(71.3,124.1))))-.5);
- }`})
+   const prevAutoClear=renderer.autoClear
+   const prevAutoClearColor=renderer.autoClearColor
+   const prevBg=scene.background
+   const prevFog=scene.fog
+   const prevShadowNeed=renderer.shadowMap.needsUpdate
+   const prevMatrixAuto=scene.matrixWorldAutoUpdate
+   try{
+     heroRoot.updateMatrixWorld(true)
+     scene.background=null
+     scene.fog=null
+     renderer.shadowMap.needsUpdate=false
+     scene.matrixWorldAutoUpdate=false
+     renderer.autoClear=false
+     renderer.autoClearColor=false
+     renderer.setRenderTarget(null)
+     renderer.clearDepth()
+     renderer.render(scene,camera)
+   }finally{
+     scene.matrixWorldAutoUpdate=prevMatrixAuto
+     renderer.shadowMap.needsUpdate=prevShadowNeed
+     renderer.autoClear=prevAutoClear
+     renderer.autoClearColor=prevAutoClearColor
+     scene.background=prevBg
+     scene.fog=prevFog
+     for(let i=0;i<heroHidden.length;i++)heroHidden[i].visible=true
+     heroHidden.length=0
+   }
+ }
+ let frameGenOn=true
+ let hasRealCapture=false
+ const _currVP=new T.Matrix4()
+ const _currInvVP=new T.Matrix4()
  let w=0,h=0,maskDiv=2
  let clouds=2,cloudFrame=0,maskFrame=0,lastCloudTime=-1
  const lastCloudPos=new T.Vector3(1e6,0,0),lastCloudQuat=new T.Quaternion()
@@ -508,7 +688,9 @@ export function optics(renderer){
   u.bloomOn.value=!!v.bloom
   u.contactOn.value=!!v.occlusion
   clouds=v.clouds??2;u.cloudsOn.value=clouds>0
-  maskDiv=isDesktop?2:2.5
+  const nextMaskDiv=isDesktop?2:2.5
+  const maskChanged=nextMaskDiv!==maskDiv
+  maskDiv=nextMaskDiv
   const rt=computeRayTraceParams(v.rayTracing??0,{isSoftwareGl,isDesktop})
   u.rtEnabled.value=rt.enabled
   u.rtSsrSteps.value=rt.ssrSteps
@@ -519,13 +701,21 @@ export function optics(renderer){
   u.rtMaxDist.value=rt.maxDist
   u.sharpenAmt.value=isSoftwareGl?0:Math.max(0,Math.min(1,Number(v.sharpen)||0))
   u.uRadialEnabled.value=v.radialBlur!==false
+  frameGenOn=!isSoftwareGl&&(v.frameGen!==false)
+  if(!frameGenOn){
+    hasRealCapture=false
+    if(realFrame.width>1||realFrame.height>1){realFrame.dispose();realFrame.setSize(1,1)}
+  }
   const maxAa=isSoftwareGl?0:Math.min(renderer.capabilities.maxSamples||4,8)
   const samples=Math.max(0,Math.min(maxAa,Number(v.aa)||0))
-  if(main.samples!==samples){
+  const samplesChanged=main.samples!==samples
+  if(samplesChanged){
    main.dispose()
    main.samples=samples
   }
-  w=0;h=0
+  if(samplesChanged||maskChanged){
+   w=0;h=0
+  }
  }
  function pass(mat,target){
   quad.material=mat;renderer.setRenderTarget(target);renderer.render(full,eye)
@@ -538,6 +728,8 @@ export function optics(renderer){
    reflectMask.setSize(Math.max(1,Math.ceil(w/maskDiv)),Math.max(1,Math.ceil(h/maskDiv)))
    glow.setSize(Math.max(1,Math.ceil(w/4)),Math.max(1,Math.ceil(h/4)))
    ping.setSize(glow.width,glow.height)
+   if(frameGenOn&&!isSoftwareGl)realFrame.setSize(w,h)
+   hasRealCapture=false
    texel.set(1/w,1/h)
    lens.uniforms.uAspect.value=w/Math.max(1,h)
    lastCloudTime=-1
@@ -547,20 +739,31 @@ export function optics(renderer){
   u.speedLines.value=scene.userData.speedLines||0
   u.projMat.value.copy(camera.projectionMatrix)
   u.projInv.value.copy(camera.projectionMatrixInverse)
-  renderer.setRenderTarget(main);renderer.render(scene,camera)
-  const ri=renderer.info.render
-  frameInfo.calls=ri.calls;frameInfo.triangles=ri.triangles;frameInfo.points=ri.points;frameInfo.lines=ri.lines;frameInfo.frame=ri.frame
+  const capture=frameGenOn&&!isSoftwareGl&&!!scene.userData.allowFrameGen
+  const heroRoot=capture?scene.userData.heroRoot:null
+  const hideHero=!!(heroRoot&&heroRoot.visible&&heroRoot.parent===scene)
+  if(hideHero)heroRoot.visible=false
   const inGarage=!!scene.userData.inGarage
-  u.uRadialIntensity.value=inGarage?0:(scene.userData.radialBlurIntensity||0)
-  if(u.rtEnabled.value&&!isSoftwareGl&&!inGarage){
-    maskFrame++
-    const movedMask=camera.position.distanceToSquared(lastMaskPos)>2.25||Math.abs(camera.quaternion.dot(lastMaskQuat))<0.9994
-    const maskDue=lastMaskPos.x>1e5||(movedMask&&(maskFrame%3===0))||(maskFrame%6===0)
-    if(maskDue){
-      lastMaskPos.copy(camera.position)
-      lastMaskQuat.copy(camera.quaternion)
-      renderReflectMask(scene,camera)
+  try{
+    renderer.setRenderTarget(main);renderer.render(scene,camera)
+    const ri=renderer.info.render
+    frameInfo.calls=ri.calls;frameInfo.triangles=ri.triangles;frameInfo.points=ri.points;frameInfo.lines=ri.lines;frameInfo.frame=ri.frame
+    u.uRadialIntensity.value=inGarage?0:(scene.userData.radialBlurIntensity||0)
+    if(u.rtEnabled.value&&!isSoftwareGl&&!inGarage){
+      maskFrame++
+      const firstMask=lastMaskPos.x>1e5
+      const movedMask=camera.position.distanceToSquared(lastMaskPos)>2.25||Math.abs(camera.quaternion.dot(lastMaskQuat))<0.9994
+      const maskDue=firstMask||(!scene.userData._heavyPassUsed&&((movedMask&&(maskFrame%4===0))||(maskFrame%12===0)))
+      if(maskDue){
+        if(!firstMask)scene.userData._heavyPassUsed=true
+        else if(maskFrame>1)scene.userData._heavyPassUsed=true
+        lastMaskPos.copy(camera.position)
+        lastMaskQuat.copy(camera.quaternion)
+        renderReflectMask(scene,camera)
+      }
     }
+  }finally{
+    if(hideHero)heroRoot.visible=true
   }
   u.adapt.value=inGarage?0:(scene.userData.sunAdapt||0)
   u.weather.value=inGarage?-1:weather
@@ -587,10 +790,12 @@ export function optics(renderer){
     u.fogMaxAmt.value=ATMOSPHERE_CONFIG.fog.maxFogAmount
     if(clouds){
       cloudFrame++
+      const firstCloud=lastCloudTime<0
       const moved=camera.position.distanceToSquared(lastCloudPos)>.04||Math.abs(camera.quaternion.dot(lastCloudQuat))<0.99995
       const cloudElapsed=time-lastCloudTime
-      const shouldUpdate=!isSoftwareGl||lastCloudTime<0||cloudElapsed>0.12||(moved&&(cloudFrame%2===0))
+      const shouldUpdate=(firstCloud&&(!scene.userData._heavyPassUsed||cloudFrame<=1))||(!scene.userData._heavyPassUsed&&(cloudElapsed>(isSoftwareGl?0.12:0.042)||(moved&&(cloudFrame%2===0&&cloudElapsed>(isSoftwareGl?0.05:0.028)))))
       if(shouldUpdate){
+        scene.userData._heavyPassUsed=true
         lastCloudTime=time
         lastCloudPos.copy(camera.position)
         lastCloudQuat.copy(camera.quaternion)
@@ -603,7 +808,49 @@ export function optics(renderer){
     copy.set(1/glow.width,0);blur.uniforms.src.value=glow.texture;pass(blur,ping)
     copy.set(0,1/glow.height);blur.uniforms.src.value=ping.texture;pass(blur,glow)
   }
-  pass(lens,null)
+  if(capture){
+    if(realFrame.width!==w||realFrame.height!==h)realFrame.setSize(w,h)
+    u.deferOutput.value=1
+    pass(lens,realFrame)
+    u.deferOutput.value=0
+    copyMat.uniforms.speedLines.value=u.speedLines.value
+    fgMat.uniforms.speedLines.value=u.speedLines.value
+    pass(copyMat,null)
+    if(hideHero)renderHeroOverlay(scene,camera)
+    fgMat.uniforms.prevViewProj.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    fgMat.uniforms.prevInvViewProj.value.copy(fgMat.uniforms.prevViewProj.value).invert()
+    fgMat.uniforms.prevCamPos.value.copy(camera.position)
+    fgMat.uniforms.camNear.value=camera.near
+    fgMat.uniforms.camFar.value=camera.far
+    hasRealCapture=true
+  }else{
+    u.deferOutput.value=0
+    pass(lens,null)
+    hasRealCapture=false
+  }
+  return frameInfo
+ }
+ function renderGenerated(scene,camera){
+  if(!hasRealCapture||isSoftwareGl)return null
+  const next=renderer.domElement
+  if(w!==next.width||h!==next.height)return null
+  camera.updateMatrixWorld()
+  _currVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+  _currInvVP.copy(_currVP).invert()
+  const fu=fgMat.uniforms
+  fu.currViewProj.value.copy(_currVP)
+  fu.currInvViewProj.value.copy(_currInvVP)
+  fu.currCamPos.value.copy(camera.position)
+  fu.camNear.value=camera.near
+  fu.camFar.value=camera.far
+  fu.speedLines.value=scene.userData.speedLines||0
+  pass(fgMat,null)
+  renderHeroOverlay(scene,camera)
+  frameInfo.calls=2
+  frameInfo.triangles=2
+  frameInfo.points=0
+  frameInfo.lines=0
+  frameInfo.frame=renderer.info.render.frame
   return frameInfo
  }
  function warmClouds(scene,camera){
@@ -623,10 +870,28 @@ export function optics(renderer){
       quad.material=mat
       renderer.compile(full,eye)
     }
+    renderer.setRenderTarget(null)
+    for(const mat of [lens,copyMat,fgMat]){
+      quad.material=mat
+      renderer.compile(full,eye)
+    }
+    renderer.setRenderTarget(reflectMask)
+    for(const mat of [defaultMatteMask,skipMask]){
+      quad.material=mat
+      renderer.compile(full,eye)
+    }
   }finally{
     quad.material=priorMat
     renderer.setRenderTarget(priorTarget)
   }
  }
- return {render,configure,warmClouds,warmOptics,get isSoftwareGl(){return isSoftwareGl}}
+ function warmReflectMask(scene,camera){
+  if(isSoftwareGl||!lens.uniforms.rtEnabled.value)return
+  const prevTarget=renderer.getRenderTarget()
+  try{
+    reflectMask.setSize(Math.max(1,Math.ceil((w||640)/maskDiv)),Math.max(1,Math.ceil((h||360)/maskDiv)))
+    renderReflectMask(scene,camera)
+  }finally{renderer.setRenderTarget(prevTarget)}
+ }
+ return {render,renderGenerated,configure,warmClouds,warmOptics,warmReflectMask,get isSoftwareGl(){return isSoftwareGl},get hasRealCapture(){return hasRealCapture}}
 }

@@ -214,6 +214,9 @@ export function createBakedLightmapTexture({
   return tex
 }
 
+const compareLightDist = (a, b) => a.distSq - b.distSq
+const compareOccluderScore = (a, b) => (a.distSq / Math.max(1, a.score)) - (b.distSq / Math.max(1, b.score))
+
 export function createPointLightCuller(scene, { maxActive = 6, maxDistance = 135 } = {}) {
   const lights = []
   const maxDistSq = maxDistance * maxDistance
@@ -230,6 +233,8 @@ export function createPointLightCuller(scene, { maxActive = 6, maxDistance = 135
       if (obj.userData._baseIntensity === undefined) {
         obj.userData._baseIntensity = obj.intensity
       }
+      // Leave dynamic VFX lights (baseIntensity === 0) untouched so flashes never get suppressed.
+      if (!(obj.userData._baseIntensity > 0)) return
       lights.push({ light: obj, distSq: Infinity })
     })
     _lastCamPos.set(1e9, 0, 0)
@@ -251,18 +256,20 @@ export function createPointLightCuller(scene, { maxActive = 6, maxDistance = 135
       e.light.getWorldPosition(_vA)
       e.distSq = _vA.distanceToSquared(camPos)
     }
-    lights.sort((a, b) => a.distSq - b.distSq)
+    lights.sort(compareLightDist)
 
+    // Modulate intensity instead of toggling .visible so Three.js keeps numPointLights
+    // constant and never triggers mid-flight WebGL program recompilation hitches.
     let active = 0
     let culled = 0
     for (let i = 0; i < lights.length; i++) {
       const e = lights[i]
       const keep = active < maxActive && e.distSq <= maxDistSq
       if (keep) {
-        e.light.visible = true
+        e.light.intensity = e.light.userData._baseIntensity
         active++
       } else {
-        e.light.visible = false
+        e.light.intensity = 0
         culled++
       }
     }
@@ -553,20 +560,23 @@ export function createFrustumCuller() {
 // 5. SOFTWARE HI-Z OCCLUSION CULLING
 // ---------------------------------------------------------------------------
 
-export function createOcclusionCuller({ width = 32, height = 18, maxOccluders = 24 } = {}) {
+export function createOcclusionCuller({ width = 48, height = 27, maxOccluders = 36 } = {}) {
   const depthBuf = new Float32Array(width * height)
   const occluders = []
+  const byId = new Map()
   const activeOccluders = []
   const corners = Array.from({ length: 8 }, () => new T.Vector3())
 
-  function addOccluder({ minX, minY, minZ, maxX, maxY, maxZ, map = 'city' }) {
+  function addOccluder({ minX, minY, minZ, maxX, maxY, maxZ, map = 'city', id = null }) {
     const sx = maxX - minX, sy = maxY - minY, sz = maxZ - minZ
     if (sx < 6 || sy < 14 || sz < 6) return null
     // Shrink occluder bounds conservatively to eliminate false-positive culling at corners
-    const insetX = sx * 0.12
-    const insetY = sy * 0.08
-    const insetZ = sz * 0.12
+    const insetX = sx * 0.10
+    const insetY = sy * 0.06
+    const insetZ = sz * 0.10
     const occ = {
+      id,
+      active: true,
       minX: minX + insetX,
       minY,
       minZ: minZ + insetZ,
@@ -581,7 +591,50 @@ export function createOcclusionCuller({ width = 32, height = 18, maxOccluders = 
       distSq: 0
     }
     occluders.push(occ)
+    if (id != null) byId.set(id, occ)
     return occ
+  }
+
+  function disableOccluder(id) {
+    const occ = byId.get(id)
+    if (occ) occ.active = false
+  }
+
+  function resetOccluders() {
+    for (let i = 0; i < occluders.length; i++) occluders[i].active = true
+  }
+
+  function rasterizeQuad(c0, c1, c2, c3) {
+    let minNx = Infinity, maxNx = -Infinity
+    let minNy = Infinity, maxNy = -Infinity
+    let maxNdcZ = -Infinity
+    for (let i = 0; i < 4; i++) {
+      const pt = i === 0 ? c0 : i === 1 ? c1 : i === 2 ? c2 : c3
+      _vProj.set(pt.x, pt.y, pt.z, 1).applyMatrix4(_projScreenMat)
+      if (_vProj.w <= 0.1) return false
+      const invW = 1 / _vProj.w
+      const nx = _vProj.x * invW
+      const ny = _vProj.y * invW
+      const nz = _vProj.z * invW
+      if (nx < minNx) minNx = nx
+      if (nx > maxNx) maxNx = nx
+      if (ny < minNy) minNy = ny
+      if (ny > maxNy) maxNy = ny
+      if (nz > maxNdcZ) maxNdcZ = nz
+    }
+    if (maxNx < -1 || minNx > 1 || maxNy < -1 || minNy > 1 || maxNdcZ >= 1) return false
+    const x0 = Math.max(0, Math.ceil((minNx * 0.5 + 0.5) * width))
+    const x1 = Math.min(width - 1, Math.floor((maxNx * 0.5 + 0.5) * width) - 1)
+    const y0 = Math.max(0, Math.ceil((minNy * 0.5 + 0.5) * height))
+    const y1 = Math.min(height - 1, Math.floor((maxNy * 0.5 + 0.5) * height) - 1)
+    if (x0 > x1 || y0 > y1) return false
+    for (let y = y0; y <= y1; y++) {
+      const row = y * width
+      for (let x = x0; x <= x1; x++) {
+        if (maxNdcZ < depthBuf[row + x]) depthBuf[row + x] = maxNdcZ
+      }
+    }
+    return true
   }
 
   function update(camera, activeMap = 'city') {
@@ -592,18 +645,18 @@ export function createOcclusionCuller({ width = 32, height = 18, maxOccluders = 
     _projScreenMat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     const camPos = camera.position
 
-    // Pick closest large occluders
+    // Pick closest large active occluders
     activeOccluders.length = 0
     for (let i = 0; i < occluders.length; i++) {
       const o = occluders[i]
-      if (o.map !== 'all' && o.map !== activeMap) continue
+      if (!o.active || (o.map !== 'all' && o.map !== activeMap)) continue
       const dx = o.cx - camPos.x, dy = o.cy - camPos.y, dz = o.cz - camPos.z
       const dSq = dx * dx + dy * dy + dz * dz
-      if (dSq > 750 * 750 || dSq < 25) continue
+      if (dSq > 820 * 820 || dSq < 16) continue
       o.distSq = dSq
       activeOccluders.push(o)
     }
-    activeOccluders.sort((a, b) => (a.distSq / Math.max(1, a.score)) - (b.distSq / Math.max(1, b.score)))
+    activeOccluders.sort(compareOccluderScore)
     const count = Math.min(maxOccluders, activeOccluders.length)
     let rasterized = 0
 
@@ -642,22 +695,32 @@ export function createOcclusionCuller({ width = 32, height = 18, maxOccluders = 
         if (nz > maxNdcZ) maxNdcZ = nz
       }
 
-      if (behindAny || maxNx < -1 || minNx > 1 || maxNy < -1 || minNy > 1 || maxNdcZ >= 1) continue
-
-      // Conservative inner pixel rect (ceil min, floor max)
-      const x0 = Math.max(0, Math.ceil((minNx * 0.5 + 0.5) * width))
-      const x1 = Math.min(width - 1, Math.floor((maxNx * 0.5 + 0.5) * width) - 1)
-      const y0 = Math.max(0, Math.ceil((minNy * 0.5 + 0.5) * height))
-      const y1 = Math.min(height - 1, Math.floor((maxNy * 0.5 + 0.5) * height) - 1)
-      if (x0 > x1 || y0 > y1) continue
-
-      rasterized++
-      for (let y = y0; y <= y1; y++) {
-        const row = y * width
-        for (let x = x0; x <= x1; x++) {
-          if (maxNdcZ < depthBuf[row + x]) depthBuf[row + x] = maxNdcZ
+      if (!behindAny) {
+        if (maxNx < -1 || minNx > 1 || maxNy < -1 || minNy > 1 || maxNdcZ >= 1) continue
+        // Conservative inner pixel rect (ceil min, floor max)
+        const x0 = Math.max(0, Math.ceil((minNx * 0.5 + 0.5) * width))
+        const x1 = Math.min(width - 1, Math.floor((maxNx * 0.5 + 0.5) * width) - 1)
+        const y0 = Math.max(0, Math.ceil((minNy * 0.5 + 0.5) * height))
+        const y1 = Math.min(height - 1, Math.floor((maxNy * 0.5 + 0.5) * height) - 1)
+        if (x0 > x1 || y0 > y1) continue
+        rasterized++
+        for (let y = y0; y <= y1; y++) {
+          const row = y * width
+          for (let x = x0; x <= x1; x++) {
+            if (maxNdcZ < depthBuf[row + x]) depthBuf[row + x] = maxNdcZ
+          }
         }
+        continue
       }
+
+      // When a close skyscraper's back corners clip behind the camera, rasterize its
+      // nearest camera-facing vertical wall quad(s) conservatively instead of dropping it.
+      let faceHit = false
+      if (camPos.z < o.minZ) faceHit = rasterizeQuad(corners[0], corners[1], corners[2], corners[3]) || faceHit
+      else if (camPos.z > o.maxZ) faceHit = rasterizeQuad(corners[4], corners[5], corners[6], corners[7]) || faceHit
+      if (camPos.x < o.minX) faceHit = rasterizeQuad(corners[0], corners[4], corners[2], corners[6]) || faceHit
+      else if (camPos.x > o.maxX) faceHit = rasterizeQuad(corners[1], corners[5], corners[3], corners[7]) || faceHit
+      if (faceHit) rasterized++
     }
     return rasterized
   }
@@ -701,6 +764,8 @@ export function createOcclusionCuller({ width = 32, height = 18, maxOccluders = 
 
   return {
     addOccluder,
+    disableOccluder,
+    resetOccluders,
     update,
     isSphereOccluded,
     get occluderCount() { return occluders.length },
@@ -1034,7 +1099,7 @@ export function createSceneOptimizer(scene, {
   shadowDist = 140
 } = {}) {
   const frustum = createFrustumCuller()
-  const occlusion = createOcclusionCuller({ width: 32, height: 18, maxOccluders: 24 })
+  const occlusion = createOcclusionCuller({ width: 48, height: 27, maxOccluders: 36 })
   const lod = createLODManager({ lod1Dist, lod2Dist, cullDist, shadowDist })
   const pointLights = createPointLightCuller(scene, { maxActive: maxActivePointLights, maxDistance: pointLightDistance })
 
@@ -1068,7 +1133,7 @@ export function createSceneOptimizer(scene, {
         r = r != null ? r : 18
       }
     }
-    const target = { object, center: c, radius: Math.max(2, r), map, allowOcclusion }
+    const target = { object, center: c, radius: Math.max(2, r), map, allowOcclusion, occluded: false, frustumCulled: false }
     cullTargets.push(target)
     return target
   }
@@ -1086,10 +1151,15 @@ export function createSceneOptimizer(scene, {
       const cz = lot.z ?? lot.cz ?? 0
       const baseY = lot.y ?? 0
       if (w >= 8 && d >= 8 && h >= 22) {
+        const b = lot.bounds
+        const minX = b ? b[0] : cx - w * 0.5
+        const minY = b ? b[1] : baseY
+        const minZ = b ? b[2] : cz - d * 0.5
+        const maxX = b ? b[3] : cx + w * 0.5
+        const maxY = b ? b[4] : baseY + h
+        const maxZ = b ? b[5] : cz + d * 0.5
         if (occlusion.addOccluder({
-          minX: cx - w * 0.5, minY: baseY, minZ: cz - d * 0.5,
-          maxX: cx + w * 0.5, maxY: baseY + h, maxZ: cz + d * 0.5,
-          map
+          minX, minY, minZ, maxX, maxY, maxZ, map, id: lot.id ?? null
         })) added++
       }
     }
@@ -1124,34 +1194,28 @@ export function createSceneOptimizer(scene, {
       // 1. Update 6-plane frustum
       frustum.updateCamera(camera)
 
-      // 2. Rasterize conservative Hi-Z skyscraper occlusion buffer at most every 3rd frame
-      const updateHiZ = mapChanged || frameCounter <= 2 || (frameCounter % 3 === 0)
-      if (updateHiZ) {
-        stats.rasterizedOccluders = occlusion.update(camera, activeMap)
-      }
-
-      // 3. Combined Frustum + Hi-Z Occlusion culling pass on registered targets
+      // 2. Hardware 6-plane frustum culling pass (CPU Hi-Z occlusion culling removed
+      //    to avoid mid-flight rasterization stalls and static chunk visibility thrashing).
       let fCulled = 0
-      let oCulled = 0
       for (let i = 0; i < cullTargets.length; i++) {
         const t = cullTargets[i]
         if (t.map !== 'all' && t.map !== activeMap) continue
-        if (t.object.userData?.forceHidden) continue
+        if (t.object.userData?.forceHidden) { t.occluded = false; continue }
         const inFrustum = frustum.testSphere(t.center, t.radius)
         if (!inFrustum) {
-          t.object.visible = false
+          t.frustumCulled = true
+          t.occluded = false
+          if (t.object.visible) t.object.visible = false
           fCulled++
           continue
         }
-        if (updateHiZ && t.allowOcclusion && stats.rasterizedOccluders > 0 && occlusion.isSphereOccluded(t.center, t.radius, camera)) {
-          t.object.visible = false
-          oCulled++
-          continue
-        }
-        t.object.visible = true
+        t.frustumCulled = false
+        t.occluded = false
+        if (!t.object.visible) t.object.visible = true
       }
+      stats.rasterizedOccluders = 0
       stats.frustumCulled = fCulled
-      stats.occlusionCulled = oCulled
+      stats.occlusionCulled = 0
     }
 
     // 4. LOD switching + shadow-radius culling (every 2nd frame for ultra-low CPU cost)
@@ -1171,11 +1235,15 @@ export function createSceneOptimizer(scene, {
     return stats
   }
 
+  function applyOcclusion() {}
+  function restoreOcclusion() {}
   return {
     frustum,
     occlusion,
     lod,
     pointLights,
+    applyOcclusion,
+    restoreOcclusion,
     registerCullTarget,
     registerSkyscraperOccluders,
     optimizeStaticSubtree,

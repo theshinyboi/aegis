@@ -103,7 +103,7 @@ export function createRadialWheel({actions=[],sound}={}){
     el=document.createElement('div')
     el.id='radialWheelOverlay'
     el.hidden=true
-    el.style.cssText='position:fixed;inset:0;z-index:86;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 50%,rgba(8,38,76,.62),rgba(2,8,20,.86));backdrop-filter:blur(10px) saturate(145%);-webkit-backdrop-filter:blur(10px) saturate(145%);'
+    el.style.cssText='position:fixed;inset:0;z-index:86;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 50%,rgba(8,38,76,.62),rgba(2,8,20,.86));backdrop-filter:none;'
     el.addEventListener('click',e=>{if(e.target===el)close()})
     document.body.appendChild(el)
   }

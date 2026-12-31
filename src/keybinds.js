@@ -121,7 +121,7 @@ export function createKeybindManager({storage=globalThis.localStorage,notify,sou
     el=document.createElement('div')
     el.id='keybindsOverlay'
     el.hidden=true
-    el.style.cssText='position:fixed;inset:0;z-index:92;display:none;align-items:center;justify-content:center;background:rgba(4,8,16,.66);backdrop-filter:blur(6px);'
+    el.style.cssText='position:fixed;inset:0;z-index:92;display:none;align-items:center;justify-content:center;background:rgba(4,8,16,.66);backdrop-filter:none;'
     el.addEventListener('click',e=>{if(e.target===el)close()})
     document.body.appendChild(el)
   }

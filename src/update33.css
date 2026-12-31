@@ -49,12 +49,12 @@ h1,h2,#menu .intro h2.paused,#menu .picker strong,#menu #gallery .button-label{
     radial-gradient(ellipse 42% 66% at 15% 50%,rgba(56,220,255,.18),rgba(14,132,255,.06) 52%,transparent 78%),
     linear-gradient(96deg,rgba(3,18,40,.62) 0%,rgba(4,26,56,.34) 24%,rgba(8,52,96,.08) 42%,transparent 60%),
     linear-gradient(0deg,rgba(3,18,40,.66) 0%,transparent 22%,transparent 84%,rgba(3,18,40,.52) 100%)!important;
-  transition:opacity .28s var(--p5-snap),backdrop-filter .28s var(--p5-snap);
+  transition:opacity .28s var(--p5-snap));
 }
 #menu:before{display:none!important}
 body[data-mode=pause] #menu{
-  backdrop-filter:blur(16px) saturate(155%);
-  -webkit-backdrop-filter:blur(16px) saturate(155%);
+  backdrop-filter:none;
+  
   background:
     radial-gradient(ellipse 52% 72% at 18% 48%,rgba(78,238,255,.24),transparent 70%),
     linear-gradient(108deg,rgba(4,24,52,.78) 0%,rgba(6,34,72,.58) 42%,rgba(4,26,56,.42) 78%,rgba(20,152,255,.18) 100%)!important;
@@ -168,8 +168,8 @@ body[data-mode=pause] #menu header .brand{
   background:
     linear-gradient(135deg,rgba(190,250,255,.18) 0%,transparent 48%),
     linear-gradient(155deg,rgba(10,48,92,.56),rgba(5,26,56,.62));
-  backdrop-filter:blur(16px) saturate(160%);
-  -webkit-backdrop-filter:blur(16px) saturate(160%);
+  backdrop-filter:none;
+  
   border:1px solid var(--holo-rim);
   border-radius:10px;
   padding:7px 16px;
@@ -218,8 +218,8 @@ body.overview #menu .intro{
     repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 3px),
     linear-gradient(132deg,rgba(205,252,255,.22) 0%,rgba(90,224,255,.08) 38%,transparent 68%),
     linear-gradient(160deg,rgba(10,50,94,.46) 0%,rgba(4,24,52,.56) 100%);
-  backdrop-filter:blur(18px) saturate(165%);
-  -webkit-backdrop-filter:blur(18px) saturate(165%);
+  backdrop-filter:none;
+  
   border:1px solid var(--holo-rim);
   box-shadow:
     inset 0 1px 0 rgba(235,254,255,.65),
@@ -259,8 +259,8 @@ body[data-mode=pause] #menu .intro h2.paused{
   background:
     repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 3px),
     linear-gradient(138deg,rgba(78,238,255,.28) 0%,rgba(20,152,255,.36) 56%,rgba(5,28,60,.58) 100%);
-  backdrop-filter:blur(16px) saturate(165%);
-  -webkit-backdrop-filter:blur(16px) saturate(165%);
+  backdrop-filter:none;
+  
   border:1px solid var(--holo-rim-bright);
   box-shadow:inset 0 1px 0 rgba(235,254,255,.68),0 0 32px rgba(78,238,255,.36),0 10px 26px var(--holo-shadow);
   transform:none;
@@ -284,8 +284,8 @@ body.overview .p5-group-tabs{
   border-radius:10px;
   background:
     linear-gradient(145deg,rgba(180,248,255,.1) 0%,rgba(8,38,74,.38) 100%);
-  backdrop-filter:blur(16px) saturate(160%);
-  -webkit-backdrop-filter:blur(16px) saturate(160%);
+  backdrop-filter:none;
+  
   border:1px solid var(--holo-rim-soft);
   box-shadow:inset 0 1px 0 rgba(210,252,255,.32),0 8px 20px var(--holo-shadow);
 }
@@ -393,8 +393,8 @@ body[data-mode=pause] #menu .intro .actions{
     repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 4px),
     linear-gradient(128deg,rgba(235,254,255,.28) 0%,rgba(130,242,255,.14) 55%,rgba(20,152,255,.2) 100%),
     linear-gradient(155deg,rgba(10,50,94,.48),rgba(4,24,52,.58))!important;
-  backdrop-filter:blur(16px) saturate(165%);
-  -webkit-backdrop-filter:blur(16px) saturate(165%);
+  backdrop-filter:none;
+  
   color:var(--holo-ice)!important;
   border:1px solid var(--holo-rim-bright)!important;
   box-shadow:
@@ -547,8 +547,8 @@ body.overview #menu .intro #hangarSwitch{
     repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 4px),
     linear-gradient(128deg,rgba(235,254,255,.28) 0%,rgba(130,242,255,.14) 55%,rgba(20,152,255,.2) 100%),
     linear-gradient(155deg,rgba(10,50,94,.48),rgba(4,24,52,.58))!important;
-  backdrop-filter:blur(16px) saturate(165%);
-  -webkit-backdrop-filter:blur(16px) saturate(165%);
+  backdrop-filter:none;
+  
   border:1px solid var(--holo-rim-bright)!important;
   box-shadow:inset 0 1px 0 rgba(240,255,255,.65),0 0 24px rgba(78,238,255,.26),0 10px 24px var(--holo-shadow)!important;
   transform:none;
@@ -594,8 +594,8 @@ body.overview #menu .intro #hangarSwitch{
     repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 4px),
     linear-gradient(128deg,rgba(235,254,255,.28) 0%,rgba(130,242,255,.14) 55%,rgba(20,152,255,.2) 100%),
     linear-gradient(155deg,rgba(10,50,94,.48),rgba(4,24,52,.58))!important;
-  backdrop-filter:blur(16px) saturate(165%);
-  -webkit-backdrop-filter:blur(16px) saturate(165%);
+  backdrop-filter:none;
+  
   border:1px solid var(--holo-rim-bright)!important;
   color:var(--holo-ice)!important;
   box-shadow:inset 0 1px 0 rgba(240,255,255,.65),0 0 24px rgba(78,238,255,.24),0 10px 24px var(--holo-shadow)!important;
@@ -676,8 +676,8 @@ body.overview #menu .picker{
     repeating-linear-gradient(0deg,rgba(145,248,255,.04) 0 1px,transparent 1px 4px),
     linear-gradient(135deg,rgba(195,252,255,.16),transparent 42%),
     var(--holo-glass-strong);
-  backdrop-filter:blur(16px) saturate(160%);
-  -webkit-backdrop-filter:blur(16px) saturate(160%);
+  backdrop-filter:none;
+  
   border:1px solid var(--holo-rim);
   box-shadow:inset 0 1px 0 rgba(235,254,255,.52),0 0 30px rgba(32,188,255,.28),0 12px 30px var(--holo-shadow);
   transform:translateX(-50%);
@@ -737,8 +737,8 @@ body.inspecting[data-mode=home] .stats{
   background:
     repeating-linear-gradient(0deg,rgba(145,248,255,.035) 0 1px,transparent 1px 4px),
     var(--holo-glass);
-  backdrop-filter:blur(14px) saturate(155%);
-  -webkit-backdrop-filter:blur(14px) saturate(155%);
+  backdrop-filter:none;
+  
   border:1px solid var(--holo-rim-soft);
   box-shadow:inset 0 1px 0 rgba(220,252,255,.35),0 8px 20px var(--holo-shadow);
 }
@@ -754,8 +754,8 @@ body.inspecting[data-mode=home] .stats dd{color:var(--holo-cyan)}
 }
 #statistics::backdrop,#guide::backdrop,#suitForge::backdrop{
   background:rgba(2,14,32,.68)!important;
-  backdrop-filter:blur(12px) saturate(140%);
-  -webkit-backdrop-filter:blur(12px) saturate(140%);
+  backdrop-filter:none;
+  
 }
 #statistics,#guide{
   background:
@@ -899,8 +899,8 @@ body.inspecting[data-mode=home] .stats dd{color:var(--holo-cyan)}
     repeating-linear-gradient(0deg,rgba(145,248,255,.035) 0 1px,transparent 1px 4px),
     linear-gradient(135deg,rgba(195,252,255,.16),transparent 42%),
     var(--holo-glass-strong)!important;
-  backdrop-filter:blur(16px) saturate(160%);
-  -webkit-backdrop-filter:blur(16px) saturate(160%);
+  backdrop-filter:none;
+  
   border:1px solid var(--holo-rim)!important;
   box-shadow:inset 0 1px 0 rgba(235,254,255,.5),0 0 26px rgba(32,188,255,.26),0 10px 26px var(--holo-shadow)!important;
 }
@@ -998,8 +998,8 @@ body.inspecting[data-mode=home] .stats dd{color:var(--holo-cyan)}
   background:
     linear-gradient(135deg,rgba(180,250,255,.14),transparent 40%),
     linear-gradient(155deg,rgba(8,44,86,.82),rgba(4,20,44,.9))!important;
-  backdrop-filter:blur(18px) saturate(160%);
-  -webkit-backdrop-filter:blur(18px) saturate(160%);
+  backdrop-filter:none;
+  
   box-shadow:inset 0 1px 0 rgba(235,254,255,.52),0 0 42px rgba(20,165,255,.32),0 18px 48px var(--holo-shadow)!important;
   font-family:var(--font-ui)!important;
 }
@@ -1043,8 +1043,8 @@ body.inspecting[data-mode=home] .stats dd{color:var(--holo-cyan)}
   position:fixed;inset:0;z-index:90;
   display:grid;place-items:center;
   background:radial-gradient(circle at 50% 45%,rgba(8,36,72,.78),rgba(2,10,24,.9));
-  backdrop-filter:blur(14px) saturate(150%);
-  -webkit-backdrop-filter:blur(14px) saturate(150%);
+  backdrop-filter:none;
+  
   pointer-events:auto;
 }
 #invasionLoader[hidden],#cityLoader[hidden]{display:none!important}

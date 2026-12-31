@@ -1360,9 +1360,10 @@ function rubble(scene,traces) {
   function scatter(p,r,dir,count=24) {
     for(let i=0;i<count;i++)throwPiece(i%8===0&&r>2?1+floor(random()*2):i%2===0?0:3,p,r,dir);
   }
+  const _spallPos=new V(),_spallVel=new V();
   function spall(t,y,direction) {
     const n=clamp(ceil((t.w+t.d)/2.1),14,49);
-    const p=new V(),v=new V();
+    const p=_spallPos,v=_spallVel;
     for(let i=0;i<n;i++){
       const along=random()<.5, sign=spin()>.0?1:-1;
       p.set(t.x+(along?sign:spin())*t.w*.51,max(1.5,y+spin()*2),t.z+(along?spin():sign)*t.d*.51);
@@ -1701,6 +1702,7 @@ export function createBuildings(scene,lots) {
     for(const t of group)t.chunk=mesh;
     if(isDeck(group[0]))towerLOD(mesh,group[0]);
     if(group[0].astoria)astoriaLOD(mesh,group[0]);
+    mesh.matrixAutoUpdate=false;mesh.updateMatrix();
     scene.add(mesh);chunks.push(mesh);
   }
   // A 32 m arc used to test every city block once per interpolated ray.
@@ -1777,8 +1779,9 @@ export function createBuildings(scene,lots) {
       if(!queue?.length){tornEdges(batch,t);exposedFloors(batch,t)}
       t.mesh=batch.mesh(mat);
       t.mesh.name='Damaged structure '+t.id;
+      t.mesh.matrixAutoUpdate=false;t.mesh.updateMatrix();
       scene.add(t.mesh);
-      if(t.shell&&t.shell!==prevShell)scene.add(t.shell);
+      if(t.shell&&t.shell!==prevShell){t.shell.matrixAutoUpdate=false;t.shell.updateMatrix();scene.add(t.shell);}
     }
     if(t.shell!==prevShell)remove(prevShell);
     const ix=t.chunk.geometry.index;
@@ -2126,7 +2129,8 @@ export function createBuildings(scene,lots) {
           vent:47,cistern:82,spire:54,canopy:53,wall:48,deck:54})[p.kind]??58
         p.stress=(p.stress||0)+radius*radius
         if(p.stress<mass){
-          dust.scatter(point,min(4,radius),dir,5);removed++
+          const burst=falling.length>=2||damageCost>4?2:5;
+          dust.scatter(point,min(4,radius),dir,burst);removed++
           continue
         }
         p.gone=true;lost++;
@@ -2416,11 +2420,12 @@ export function createBuildings(scene,lots) {
         part.vented=true;
         const lip=rows.find(row=>row.y>=a.bearing&&row.edge>=2);
         if(lip&&lip.y<=a.bearing+4){
-          const p=new V(lip.x-start.x,lip.y-start.y+.85,lip.z-start.z)
+          const p=localOrigin.set(lip.x-start.x,lip.y-start.y+.85,lip.z-start.z)
             .applyQuaternion(mesh.quaternion).add(mesh.position);
-          const dir=new V(...normals[lip.face]).applyQuaternion(mesh.quaternion).setY(0).normalize();
+          const ln=normals[lip.face];
+          const dir=ribOrigin.set(ln[0],ln[1],ln[2]).applyQuaternion(mesh.quaternion).setY(0).normalize();
           scene.userData.onFloorPressure?.(p,lip.span,{dir,width:lip.span,speed:14,ground:false});
-          if(!part.wet)dust.scatter(p,3.8,dir,6);
+          if(!part.wet)dust.scatter(p,3.8,dir,falling.length>=2?3:6);
         }
       }
       let count=0;
@@ -2481,17 +2486,18 @@ export function createBuildings(scene,lots) {
     if(pending.size||surfaces.size){
       // Keep time for rendering the new geometry on frames that have
       // already evaluated one or more large impacts.
+      // Strictly budget collapse assembly per frame so simultaneous destructions
+      // spread smoothly across frames instead of freezing the PC. Only remove the
+      // time cap if a tower has been waiting >0.45s on a heavily loaded machine.
       const until=performance.now()+max(.65,3.15-damageCost*.67);
+      const hardUntil=until+4.5;
       for(const [t,job] of pending){
         if(!built){
           built=true;
-          // A cold shader or a slow device must not hold an unsupported
-          // roof in the air beyond the initial compression interval.
-          // A single short building has only a few branches. Its rooftop
-          // sockets and falling equipment must switch within two ticks.
+          const overdue=job.age>=.45;
           const due=job.age>=.1||(job.started&&pending.size===1&&t.floors<=10&&!t.astoria);
           job.started=true;
-          startDrop(t,due?Infinity:until);
+          startDrop(t,overdue?Infinity:due?hardUntil:until);
         }
         job.age+=dt;
       }
@@ -2515,7 +2521,7 @@ export function createBuildings(scene,lots) {
       }
       if(!a.parts.length&&a.age>=(a.releaseEnd??0))finish(i);
     }
-    const refined=!built&&damageCost<2.5&&refine(dt),heavy=salvage.update(dt);
+    const refined=!built&&damageCost<2.0&&!scene.userData._heavyPassUsed&&refine(dt),heavy=salvage.update(dt);
     damageCost=0;
     field.flush();borough.sync();
     return dust.update(dt)||moved||refined||heavy||built;

@@ -522,6 +522,7 @@ export function createAtmosphereClouds(scene, config = ATMOSPHERE_CONFIG.clouds)
   scene.add(mesh)
 
   let enabled = config.enabledDefault !== false
+  let lastDusk = -1, lastNight = -1, lastStorm = -1, lastRain = -1, lastMist = -1
 
   function setEnabled(flag) {
     enabled = !!flag
@@ -538,12 +539,16 @@ export function createAtmosphereClouds(scene, config = ATMOSPHERE_CONFIG.clouds)
     const storm = climate?.storm?.value ?? 0
     const rain = climate?.rain?.value ?? 0
     const mist = climate?.mist?.value ?? 0
-    evaluateAtmosphereMood({ dusk, night, storm, rain, mist }, moodState)
-
-    uniforms.uSunColor.value.setRGB(moodState.cloudSun[0], moodState.cloudSun[1], moodState.cloudSun[2])
-    uniforms.uShadeColor.value.setRGB(moodState.cloudShade[0], moodState.cloudShade[1], moodState.cloudShade[2])
-    uniforms.uOpacity.value = moodState.cloudOpacity
-    if (climate?.sunDir?.value) uniforms.uSunDir.value.copy(climate.sunDir.value)
+    if (dusk !== lastDusk || night !== lastNight || storm !== lastStorm || rain !== lastRain || mist !== lastMist) {
+      lastDusk = dusk; lastNight = night; lastStorm = storm; lastRain = rain; lastMist = mist
+      evaluateAtmosphereMood({ dusk, night, storm, rain, mist }, moodState)
+      uniforms.uSunColor.value.setRGB(moodState.cloudSun[0], moodState.cloudSun[1], moodState.cloudSun[2])
+      uniforms.uShadeColor.value.setRGB(moodState.cloudShade[0], moodState.cloudShade[1], moodState.cloudShade[2])
+      uniforms.uOpacity.value = moodState.cloudOpacity
+    }
+    if (climate?.sunDir?.value && uniforms.uSunDir.value.distanceToSquared(climate.sunDir.value) > 1e-9) {
+      uniforms.uSunDir.value.copy(climate.sunDir.value)
+    }
 
     // Drift along wind vector, wrapping seamlessly across city bounds
     const wx = climate?.wind?.value?.x ?? -2.9
@@ -552,7 +557,8 @@ export function createAtmosphereClouds(scene, config = ATMOSPHERE_CONFIG.clouds)
     const dirX = (wx / windLen) * config.windSpeed * (1 + storm * 0.45)
     const dirZ = (wz / windLen) * config.windSpeed * (1 + storm * 0.45)
     const clampedDt = Math.min(0.1, Math.max(0, dt || 0))
-
+    if (clampedDt <= 0) return
+    const arr = mesh.instanceMatrix.array
     for (let i = 0; i < ribbons.length; i++) {
       const r = ribbons[i]
       r.x += dirX * r.speedMult * clampedDt
@@ -563,7 +569,6 @@ export function createAtmosphereClouds(scene, config = ATMOSPHERE_CONFIG.clouds)
       else if (r.z > config.boundsZMax) r.z -= spanZ
 
       // Update only translation components in-place (avoids full TRS rebuild!)
-      const arr = mesh.instanceMatrix.array
       const off = i * 16
       arr[off + 12] = r.x
       arr[off + 13] = r.y

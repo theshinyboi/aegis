@@ -28,10 +28,14 @@ export async function makeRain(scene,city){
       vec2 blocks=mod(vec2(streetCoord.x,abs(streetCoord.z)-92.)+52.,104.)-52.;
       float isRoad=1.-step(9.,min(abs(blocks.x),abs(blocks.y)));
       float coat=isRoad*(1.-smoothstep(.0,.13,abs(streetCoord.y)));
-      float patchiness=sin(streetCoord.x*.31+sin(streetCoord.z*.48))*.34+sin(streetCoord.z*.38+sin(streetCoord.x*.44))*.28+sin(dot(streetCoord.xz,vec2(.14,.22)))*.24;
-      float pools=smoothstep(.04,.66,patchiness+(stain-stain2)*1.65+.22*(grain-.48));
       float wetMask=smoothstep(.04,.22,wetness);
-      float blend=coat*wetMask*mix(.0,.78,wetness)*pools*(1.-.42*smoothstep(.16,.33,diffuseColor.g));
+      float pools=0.;
+      float blend=0.;
+      if(coat*wetMask>.002){
+        float patchiness=sin(streetCoord.x*.31+sin(streetCoord.z*.48))*.34+sin(streetCoord.z*.38+sin(streetCoord.x*.44))*.28+sin(dot(streetCoord.xz,vec2(.14,.22)))*.24;
+        pools=smoothstep(.04,.66,patchiness+(stain-stain2)*1.65+.22*(grain-.48));
+        blend=coat*wetMask*mix(.0,.78,wetness)*pools*(1.-.42*smoothstep(.16,.33,diffuseColor.g));
+      }
       // Bevels, worn thermoplastic, sealed joints and wheel polishing all
       // follow the street grid and fade out before they become subpixel.
       vec2 curb=abs(blocks);
@@ -55,23 +59,26 @@ export async function makeRain(scene,city){
       diffuseColor.rgb*=vec3(1.,.98,.95)*(1.-blend*.38-.09*wetness);
      `)
      .replace('#include <opaque_fragment>',`
-      vec4 rpos=mirrorMatrix*vec4(streetCoord,1.);
-      vec2 ruv=rpos.xy/max(.001,rpos.w)*.5+.5;
       vec3 axis=normalize(cameraPosition-streetCoord);
-      float fres=pow(max(1.-axis.y,0.),2.);
-      float spread=(1.07-pools)*.17+mix(.095,.037,wetness);
-      ruv+=slopes*spread+vec2(.0003,stain*.002);
-      // Small capillary waves break the mirror on wet pavement.
-      if(rain>.01&&pools>.08&&distToCam<75.){
-        vec2 shift=sin(streetCoord.zx*9.14+clock*5.+stain2*9.);
-        shift+=cos(streetCoord.xz*11.87-clock*3.1+grain*5.);
-        ruv+=.0012*rain*shift;
+      if(blend*wet>.002){
+        vec4 rpos=mirrorMatrix*vec4(streetCoord,1.);
+        vec2 ruv=rpos.xy/max(.001,rpos.w)*.5+.5;
+        float fres=pow(max(1.-axis.y,0.),2.);
+        float spread=(1.07-pools)*.17+mix(.095,.037,wetness);
+        ruv+=slopes*spread+vec2(.0003,stain*.002);
+        // Small capillary waves break the mirror on wet pavement.
+        if(rain>.01&&pools>.08&&distToCam<75.){
+          vec2 shift=sin(streetCoord.zx*9.14+clock*5.+stain2*9.);
+          shift+=cos(streetCoord.xz*11.87-clock*3.1+grain*5.);
+          ruv+=.0012*rain*shift;
+        }
+        vec2 pad=smoothstep(vec2(.0),vec2(.04),min(ruv,1.-ruv));
+        float factor=clamp((.123+.565*fres)*blend*wet*pad.x*pad.y,0.,.54)*clamp(1.05-roughRock*.24,.6,1.);
+        if(factor>.002){
+          vec3 glance=texture2D(reflectedRoad,ruv).rgb;
+          outgoingLight=mix(outgoingLight,glance*vec3(.92,.93,.97),factor);
+        }
       }
-      vec2 pad=smoothstep(vec2(.0),vec2(.04),min(ruv,1.-ruv));
-      vec3 glance=texture2D(reflectedRoad,ruv).rgb;
-      float factor=clamp((.123+.565*fres)*blend*wet*pad.x*pad.y,0.,.54);
-      factor*=clamp(1.05-roughRock*.24,.6,1.);
-      outgoingLight=mix(outgoingLight,glance*vec3(.92,.93,.97),factor);
       vec3 roadNorm=normalize(vec3(slopes.x*.48,1.,slopes.y*.48));
       vec3 reflectedDir=reflect(-axis,roadNorm);
       // Dry asphalt sun-grazing aggregate & wheel-polished lane sheen + crisp wet puddle sun glint
@@ -83,15 +90,22 @@ export async function makeRain(scene,city){
    }
  }
  let lastRainRef=0,lastRefW=0,lastRefH=0
+ const lastRefPos=new T.Vector3(1e9,0,0),lastRefQuat=new T.Quaternion()
  function render(renderer,camera,sky,water,where,reflections=2){
    if(!reflections||scene.userData.isSoftwareGl){active.value=0;return}
    const rw=384*reflections,rh=216*reflections
-   if(rw!==lastRefW||rh!==lastRefH){lastRefW=rw;lastRefH=rh;target.setSize(rw,rh)}
+   if(rw!==lastRefW||rh!==lastRefH){lastRefW=rw;lastRefH=rh;target.setSize(rw,rh);lastRefPos.set(1e9,0,0)}
    active.value=(1-T.MathUtils.smoothstep(where.y,20,78))*T.MathUtils.smoothstep(climate.wetness.value,.02,.22)
    if(camera.position.y<.03||Math.abs(where.z)<61||active.value<.001){active.value=0;return}
+   const moved=camera.position.distanceToSquared(lastRefPos)>0.5||Math.abs(camera.quaternion.dot(lastRefQuat))<0.9994
+   const firstRain=lastRefPos.x>1e8
+   if(!firstRain&&scene.userData._heavyPassUsed)return
    const now=performance.now()
+   if(!moved&&now-lastRainRef<600)return
    if(now-lastRainRef<125)return
+   if(!firstRain)scene.userData._heavyPassUsed=true
    lastRainRef=now
+   lastRefPos.copy(camera.position);lastRefQuat.copy(camera.quaternion)
    mirror.position.copy(camera.position);mirror.position.y=-camera.position.y
    forward.copy(camera.getWorldDirection(forward));forward.y*=-1
    vertical.set(0,1,0).applyQuaternion(camera.quaternion);vertical.y*=-1
@@ -108,14 +122,45 @@ export async function makeRain(scene,city){
    m[2]=c.x*factor;m[6]=c.y*factor;m[10]=c.z*factor+1;m[14]=plane.constant*factor
    mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert()
    tilt.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
+   scene.updateMatrixWorld()
    const prevNeed=renderer.shadowMap.needsUpdate
+   const prevMatrixAuto=scene.matrixWorldAutoUpdate
    renderer.shadowMap.needsUpdate=false
+   scene.matrixWorldAutoUpdate=false
    for(const mat of materials)mat.visible=false
-   sky.position.copy(mirror.position);water.visible=false
-   renderer.setRenderTarget(target);renderer.render(scene,mirror);renderer.setRenderTarget(null)
-   sky.position.copy(camera.position);water.visible=true
-   for(const mat of materials)mat.visible=true
-   renderer.shadowMap.needsUpdate=prevNeed
+   sky.position.copy(mirror.position);sky.updateMatrix();sky.updateMatrixWorld(true);water.visible=false
+   try{
+     renderer.setRenderTarget(target);renderer.render(scene,mirror);renderer.setRenderTarget(null)
+   }finally{
+     scene.matrixWorldAutoUpdate=prevMatrixAuto
+     sky.position.copy(camera.position);sky.updateMatrix();sky.updateMatrixWorld(true);water.visible=true
+     for(const mat of materials)mat.visible=true
+     renderer.shadowMap.needsUpdate=prevNeed
+   }
  }
- return {render}
+ function warm(renderer,scene,camera,sky,water,reflections=1){
+   if(!reflections||scene.userData.isSoftwareGl)return
+   const rw=384*reflections,rh=216*reflections
+   if(rw!==lastRefW||rh!==lastRefH){lastRefW=rw;lastRefH=rh;target.setSize(rw,rh)}
+   const prevTarget=renderer.getRenderTarget(),prevNeed=renderer.shadowMap.needsUpdate
+   const prevSky=sky?.position?.clone()
+   try{
+     renderer.shadowMap.needsUpdate=false
+     for(const mat of materials)mat.visible=false
+     if(sky)sky.position.copy(camera.position)
+     if(water)water.visible=false
+     mirror.position.set(camera.position.x,-Math.max(4,Math.abs(camera.position.y)),camera.position.z)
+     mirror.fov=Math.min(camera.fov+7,120);mirror.aspect=camera.aspect;mirror.near=.2;mirror.far=900
+     mirror.up.set(0,1,0);mirror.lookAt(mirror.position.x,mirror.position.y,mirror.position.z-100)
+     mirror.updateProjectionMatrix();mirror.updateMatrixWorld()
+     renderer.setRenderTarget(target);renderer.render(scene,mirror)
+   }finally{
+     if(sky&&prevSky)sky.position.copy(prevSky)
+     if(water)water.visible=true
+     for(const mat of materials)mat.visible=true
+     renderer.shadowMap.needsUpdate=prevNeed
+     renderer.setRenderTarget(prevTarget)
+   }
+ }
+ return {render,warm}
 }

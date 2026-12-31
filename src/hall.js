@@ -813,6 +813,13 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
   ]
   const bayCount=12
   const bays=[]
+  const bayLightPool=Array.from({length:6},()=>{
+    const pl=new T.PointLight(0x88eeff,.95,5.8)
+    pl.visible=false
+    room.add(pl)
+    return pl
+  })
+  const bayLightRanked=[]
   const bayBaseGeo=new T.CylinderGeometry(1.24,1.34,.12,8)
   const bayGeo=new T.CylinderGeometry(1.06,1.16,.18,24)
   const archGeo=new T.BoxGeometry(2.16,.22,1.86)
@@ -951,8 +958,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     const glass=new T.Mesh(glassGeo,glassMat);glass.position.set(0,1.92,.64);bay.add(glass)
     const ring=new T.Mesh(new T.TorusGeometry(1.06,.034,8,32),trimMat)
     ring.rotation.x=PI/2;ring.position.y=.28;bay.add(ring)
-    const baySpot=new T.PointLight(0x88eeff,.95,5.8)
-    baySpot.position.set(0,3.28,.35);bay.add(baySpot)
+    // Light fixture emitted by capGlow/rearCore/ring; actual PointLight pooled below (6 nearest bays)
 
     const plaque=makeBayPlaque()
     plaque.mesh.position.set(0,3.5,.86)
@@ -1506,9 +1512,13 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     }
     nearBay=null
     let bestD=2.85
+    bayLightRanked.length=0
     for(const b of bays){
       if(!b.bay.visible||b.suitIdx<0)continue
-      const d=Math.hypot(px-b.x,pz-b.z)
+      const dx=px-b.x,dz=pz-b.z
+      const d2=dx*dx+dz*dz
+      const d=Math.sqrt(d2)
+      bayLightRanked.push({b,d2})
       const hot=d<2.85||b.suitIdx===selectedSuit
       b.ring.material=hot?goldMat:trimMat
       if(b.figure){
@@ -1523,6 +1533,18 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
       }
       if(d<bestD){bestD=d;nearBay=b}
     }
+    bayLightRanked.sort((a,b)=>a.d2-b.d2)
+    for(let i=0;i<bayLightPool.length;i++){
+      const pl=bayLightPool[i]
+      if(i<bayLightRanked.length){
+        const nb=bayLightRanked[i].b
+        const ang=nb.bay.rotation.y
+        pl.position.set(nb.x+sin(ang)*.35,3.28,nb.z+cos(ang)*.35)
+        pl.visible=true
+      }else{
+        pl.visible=false
+      }
+    }
     syncPrompt()
 
     const sy=sin(yaw),cy=cos(yaw)
@@ -1532,8 +1554,11 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     camera.position.set(camX,max(.6,min(6.6,camY)),camZ)
     camera.lookAt(px-sy*2.5,1.55+sin(pitch)*2.2,pz-cy*2.5)
     const w=typeof innerWidth==='number'?innerWidth:1280,h=typeof innerHeight==='number'?innerHeight:720
-    camera.aspect=w/max(1,h)
-    camera.updateProjectionMatrix()
+    const nextAspect=w/max(1,h)
+    if(Math.abs(camera.aspect-nextAspect)>1e-4){
+      camera.aspect=nextAspect
+      camera.updateProjectionMatrix()
+    }
     renderer?.render(scene,camera)
   }
 

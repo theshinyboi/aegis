@@ -43,16 +43,8 @@ function shelters(){
     for(const [index,revision] of roofs)if(index.version!==revision)return true
     return false
   }
-  let stamp=-1e4,area=-1,frames=0
-  function redraw(renderer,scene,camera,city,blocks,time,dirty){
-    const p=camera.position
-    if(!dirty&&area===blocks?.stats.area&&time>=stamp&&time-stamp<.34&&
-      (p.x-origin.x)**2+(p.z-origin.y)**2<6*6&&!roofChanged())return
-    area=blocks?.stats.area;stamp=time;frames++
-    origin.set(p.x,p.z)
-    eye.position.set(p.x,h,p.z);eye.lookAt(p.x,0,p.z)
-    // Keep sprites, aerial effects and the hero's own body out of the map.
-    // The extra layer is reserved for this orthographic camera only.
+  let stamp=-1e4,area=-1,frames=0,cacheStamp=-1e4,cacheChildren=-1
+  function refreshShelterMeshes(scene,city){
     roofs.clear()
     scene.traverseVisible(o=>{
       if(!o.isMesh||o.material?.transparent||o.material?.visible===false)return
@@ -63,14 +55,38 @@ function shelters(){
         if(g.attributes.skinUVW&&g.index)roofs.set(g.index,g.index.version)
       }
     })
+    cacheChildren=scene.children.length
+  }
+  function redraw(renderer,scene,camera,city,blocks,time,dirty){
+    const p=camera.position
+    const isFirst=stamp<-1e3
+    if(!dirty&&!isFirst&&p.y>260)return
+    if(!dirty&&!isFirst&&scene.userData._heavyPassUsed)return
+    const nextArea=blocks?.stats.area
+    const areaChanged=area!==nextArea
+    if(!dirty&&!isFirst&&!areaChanged&&time>=stamp&&time-stamp<.38&&
+      (p.x-origin.x)**2+(p.z-origin.y)**2<14*14&&!roofChanged())return
+    area=nextArea;stamp=time;frames++
+    origin.set(p.x,p.z)
+    eye.position.set(p.x,h,p.z);eye.lookAt(p.x,0,p.z)
+    // Refresh the shelter layer cache only when topology changes or every few seconds,
+    // avoiding repeated full-scene traversals during high-speed rain flight.
+    if(dirty||isFirst||areaChanged||scene.children.length!==cacheChildren||time-cacheStamp>3.5){
+      cacheStamp=time
+      refreshShelterMeshes(scene,city)
+    }
+    if(!isFirst)scene.userData._heavyPassUsed=true
     const old=scene.overrideMaterial,prev=renderer.getRenderTarget()
     const pending=renderer.shadowMap.needsUpdate
+    const prevMatrixAuto=scene.matrixWorldAutoUpdate
     try{
       scene.overrideMaterial=mask
       renderer.shadowMap.needsUpdate=false
+      scene.matrixWorldAutoUpdate=false
       renderer.setRenderTarget(target)
       renderer.render(scene,eye)
     }finally{
+      scene.matrixWorldAutoUpdate=prevMatrixAuto
       renderer.setRenderTarget(prev)
       renderer.shadowMap.needsUpdate=pending
       scene.overrideMaterial=old

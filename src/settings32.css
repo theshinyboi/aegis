@@ -8,16 +8,16 @@ body[data-mode=pause] #settingsOpen{display:none}
 }
 #settings32::backdrop{
   background:rgba(1,12,28,.72);
-  backdrop-filter:blur(12px) saturate(140%);
-  -webkit-backdrop-filter:blur(12px) saturate(140%);
+  backdrop-filter:none;
+  
 }
 .s-shell{
   background:
     linear-gradient(128deg,rgba(160,248,255,.14) 0%,transparent 34%),
     radial-gradient(ellipse at 12% 0%,rgba(56,236,255,.2),transparent 58%),
     linear-gradient(148deg,rgba(7,36,70,.84),rgba(3,16,36,.9) 84%);
-  backdrop-filter:blur(14px) saturate(150%);
-  -webkit-backdrop-filter:blur(14px) saturate(150%);
+  backdrop-filter:none;
+  
   border:1.5px solid rgba(92,240,255,.68);
   border-left:6px solid #38ecff;
   border-radius:2px;overflow:hidden;

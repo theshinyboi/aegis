@@ -60,8 +60,9 @@ export function createStats({pos,vel,city,actions,blocks,enabled=true,storage,cl
   }
   anchor()
 
-  function save(){
-    untilWrite=15
+  let idleSavePending=false
+  function writeNow(){
+    idleSavePending=false
     if(!dirty||!store)return
     // Merge the latest browser totals, including other open game tabs.
     load()
@@ -72,9 +73,21 @@ export function createStats({pos,vel,city,actions,blocks,enabled=true,storage,cl
       saved=next;pending=empty();dirty=false
     }catch{store=null}
   }
+  function save(sync=false){
+    untilWrite=15
+    if(!dirty||!store)return
+    if(sync){writeNow();return}
+    if(idleSavePending)return
+    idleSavePending=true
+    if(typeof globalThis.requestIdleCallback==='function'){
+      globalThis.requestIdleCallback(writeNow,{timeout:1500})
+    }else{
+      setTimeout(writeNow,0)
+    }
+  }
   function flush(){
     sample()
-    save()
+    save(true)
   }
   function read(scope='session'){
     sample()

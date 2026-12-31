@@ -170,7 +170,7 @@ body.overview #menu #gallery .button-icon svg{display:none}
  body.overview #menu #stats{width:var(--edge);padding:0}
 }
 /* Flight manual */
-#guide{max-width:none;max-height:none;padding:0;border:0;color:#f5fbff;margin:0;background:#0309169e;backdrop-filter:blur(8px)}
+#guide{max-width:none;max-height:none;padding:0;border:0;color:#f5fbff;margin:0;background:#0309169e;backdrop-filter:none;}
 #guide::backdrop{background:#01071052}
 .sheet{
  --gap:clamp(16px,3vh,36px);--title:clamp(32px,5.9vh,63px);

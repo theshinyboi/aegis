@@ -179,6 +179,7 @@ export function createCityLandmarks(scene, _cityData = {}, config = CITY_LANDMAR
   const steelPool = buildInstancedPool(unitBox, darkSteelMat, bridgeSteel, 'Landmarks / Bridge Steel Trusses')
   const concretePool = buildInstancedPool(unitBox, concreteMat, bridgeConcrete, 'Landmarks / Bridge Concrete Piers')
   const lightPool = buildInstancedPool(unitBox, amberGlowMat, bridgeUnderLights, 'Landmarks / Under-Bridge Sodium Lights')
+  for (const m of [steelPool.mesh, concretePool.mesh, lightPool.mesh]) { m.matrixAutoUpdate = false; m.updateMatrix() }
   root.add(steelPool.mesh, concretePool.mesh, lightPool.mesh)
 
   function update(_dt, _camY = 0, activeMap = 'city') {

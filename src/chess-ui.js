@@ -214,7 +214,7 @@ function injectStyles() {
       align-items: center;
       justify-content: center;
       background: rgba(14, 15, 17, 0.84);
-      backdrop-filter: blur(8px);
+      backdrop-filter:none;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       color: #f0eeeb;
       user-select: none;
